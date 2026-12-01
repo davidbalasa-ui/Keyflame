@@ -97,6 +97,7 @@ export const settings = (root: HTMLElement): (() => void) => {
         {},
         h('h2', {}, 'Backup'),
         h('p', {}, isGuest() ? 'You’re playing as a guest, so your dragons last until this tab closes. Tap your picture on Home and pick Keep me to save them.' : 'Your progress is saved on this device only. Make a backup code to move it to another device, or to keep it safe if the browser is cleared.'),
+        !isGuest() && isAppleTouch() && !isInstalled() ? h('p', { class: 'fine warn' }, 'Safari clears saves after a week away. Add Keyflame to your Home Screen to keep them.') : '',
         button('Make a backup code', () => {
           code.value = exportBackupCode(p);
           p.lastBackupAt = Date.now();
@@ -124,7 +125,7 @@ export const settings = (root: HTMLElement): (() => void) => {
           }, 'btn ghost'),
           copied,
         ),
-        h('div', { class: 'row' }, button('Restore from a backup code', () => restore(root), 'btn ghost')),
+        h('div', { class: 'row' }, button('Restore from a backup', () => root.append(parentGate(() => restore(root))), 'btn ghost')),
       ),
       offlineSection(),
       h(
@@ -158,7 +159,13 @@ export const settings = (root: HTMLElement): (() => void) => {
 /** Brings back a rider from a backup code, including codes made on the old address. */
 function restore(root: HTMLElement): void {
   const input = h('textarea', { rows: 4, placeholder: 'Paste a code that starts with KF1-', class: 'code-box', 'aria-label': 'Backup code to restore' });
-  const msg = h('p', { class: 'fine' });
+  const msg = h('p', { class: 'fine', role: 'status' });
+  // The save file from "Download save file" holds the same code, so it can be opened here.
+  const file = h('input', { type: 'file', accept: '.txt,text/plain', class: 'visually-hidden', 'aria-label': 'Save file' });
+  file.addEventListener('change', () => {
+    const f = file.files?.[0];
+    if (f) void f.text().then((t) => ((input.value = t.trim()), (msg.textContent = '')));
+  });
   const modal = h(
     'div',
     { class: 'modal-backdrop' },
@@ -167,6 +174,7 @@ function restore(root: HTMLElement): void {
       { class: 'modal' },
       h('h2', {}, 'Restore a rider'),
       input,
+      h('label', { class: 'btn ghost small file-btn' }, '📂 Open save file', file),
       msg,
       h(
         'div',
@@ -180,6 +188,9 @@ function restore(root: HTMLElement): void {
             return;
           }
           const existing = save.profiles.findIndex((x) => x.id === p.id);
+          // An older code never quietly replaces newer progress.
+          const here = save.profiles[existing];
+          if (here && here.totals.embersEarned > p.totals.embersEarned && !confirm(`${riderLabel(here)} has more progress on this device than this backup. Replace it with the backup?`)) return;
           if (existing >= 0) save.profiles[existing] = p;
           else if (!roomForRider()) {
             msg.textContent = 'This device already has 4 riders. Remove one first.';
@@ -193,6 +204,9 @@ function restore(root: HTMLElement): void {
   );
   root.append(modal);
 }
+
+/** iPad and iPhone, where only a Home Screen icon stops Safari clearing saves after a week. */
+const isAppleTouch = (): boolean => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 function offlineSection(): HTMLElement {
   const body = h('div');
@@ -208,7 +222,9 @@ function offlineSection(): HTMLElement {
               h('p', {}, 'Install Keyflame to open it like any other app on this computer, from the Start menu or the dock.'),
               button('Install Keyflame', () => void installApp()),
             )
-          : h('p', { class: 'fine' }, 'To install it like an app: in Chrome or Edge, click the install icon at the right end of the address bar. In Safari on a Mac, choose File, then Add to Dock.'),
+          : isAppleTouch()
+            ? h('p', {}, 'On iPad or iPhone: tap Share, then Add to Home Screen. Open Keyflame from that icon so Safari keeps your dragons.')
+            : h('p', { class: 'fine' }, 'To install it like an app: in Chrome or Edge, click the install icon at the right end of the address bar. In Safari on a Mac, choose File, then Add to Dock.'),
       h(
         'p',
         { class: 'fine' },

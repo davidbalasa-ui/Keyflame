@@ -291,6 +291,14 @@ function riderSheet(t: TeacherClass, row: Row, changed: () => void): HTMLElement
           lessonGrid(rows, r.placed),
           h('h3', {}, 'Recent'),
           activityList(rows),
+          // A cleared browser lost this rider's dragons: rebuild them here from the history.
+          rows.length
+            ? h('div', { class: 'row center rs-restore' }, button('↺ Restore on this device', () => {
+                sheet.remove();
+                // Loaded on tap: this file is also used by tests that run without a browser.
+                void import('../restoreRider').then(({ openRestore }) => openRestore(t, row.badge, row.student || undefined, rows));
+              }, 'btn ghost small'))
+            : '',
         ),
       )
       .catch(() => body.replaceChildren(h('p', { class: 'fine' }, 'Can’t load this rider right now. Check the Wi-Fi.')));

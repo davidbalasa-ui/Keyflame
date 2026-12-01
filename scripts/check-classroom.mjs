@@ -410,6 +410,23 @@ try {
   check(names.join(',') === 'Ava R,Dev,Ben', `code + password bring back every name (${names.join(', ')})`);
   await shot(fresh, '10-ipad-restored');
 
+  // Safari cleared Ava's iPad: a grown-up brings her progress back from the class history.
+  await fresh.locator('.rt-row', { hasText: 'Ava' }).click();
+  await fresh.click('.rider-sheet >> text=Restore on this device', { timeout: 6000 });
+  await fresh.waitForSelector('.restore-sheet');
+  await fresh.waitForTimeout(500);
+  await shot(fresh, '10b-ipad-restore-pick');
+  await fresh.click('.restore-sheet >> text=New rider');
+  await fresh.waitForSelector('.restore-sheet', { state: 'detached', timeout: 6000 });
+  const back = await fresh.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('keyflame-save'));
+    const p = s.profiles.find((x) => x.id === s.activeId);
+    return { races: p.totals.races, embers: p.embers, badge: p.classBadge, seats: p.restoredSeats };
+  });
+  check(back.races >= 1 && back.embers > 0 && back.badge === 1 && back.seats?.length === 1, `Restore on this device rebuilds Ava from her history (${JSON.stringify(back)})`);
+  await fresh.waitForTimeout(600);
+  await shot(fresh, '10c-ipad-restored-nest');
+
   // The same iPad becomes a class iPad: Ava joins on it, so the class now needs the password.
   await fresh.goto(`http://localhost:${PORT}/#join=${newCode}-1-${wordFor(1)}&name=Ava`);
   await fresh.waitForSelector('.wing-card', { timeout: 6000 });

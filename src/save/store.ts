@@ -131,6 +131,8 @@ export interface Profile {
   setsClaimed: string[];
   /** Achievements already announced. Missing on saves from before achievements. */
   achievements?: string[];
+  /** Wing seats (CODE-badge) whose history was already replayed into this rider. */
+  restoredSeats?: string[];
   /** True once copies hatched before evolution existed have been turned into stars. */
   starsBackfilled?: boolean;
   /** Season challenge progress by month (YYYY-MM). Missing on saves from before seasons. */
@@ -327,6 +329,7 @@ export function normalizeProfile(raw: unknown): Profile | null {
     demo: r.demo === true ? true : undefined,
     challenges: r.challenges && typeof r.challenges === 'object' ? Object.fromEntries(Object.entries(r.challenges).filter(([k, v]) => /^C-[a-z]+-[123]$/.test(k) && v && Number.isInteger(v.stars))) : undefined,
     keysMastered: Array.isArray(r.keysMastered) ? [...new Set(r.keysMastered.filter((k) => typeof k === 'string' && k.length === 1))] : undefined,
+    restoredSeats: Array.isArray(r.restoredSeats) ? r.restoredSeats.filter((x) => typeof x === 'string' && /^[A-Z]{6}-\d{1,2}$/.test(x)) : undefined,
     improveDay: r.improveDay && typeof r.improveDay.date === 'string' && Number.isInteger(r.improveDay.faster) ? { date: r.improveDay.date, faster: Math.max(0, r.improveDay.faster) } : undefined,
   } as Profile;
   return starglintDragon(p);
@@ -480,7 +483,22 @@ export async function loadSave(): Promise<SaveData> {
   return picked ? migrate(picked) : emptySave();
 }
 
+// Safari clears a website's saved data after 7 days without a visit unless it is opened
+// from the Home Screen. Asking for persistent storage once a rider is saved keeps the save
+// wherever the browser allows it (Chrome, Edge, Firefox, Safari 17+ for installed sites).
+let askedPersist = false;
+function askPersist(data: SaveData): void {
+  if (askedPersist || !data.profiles.length) return;
+  askedPersist = true;
+  try {
+    void navigator.storage?.persist?.().catch(() => false);
+  } catch {
+    // Not offered here: nothing to do.
+  }
+}
+
 export async function writeSave(data: SaveData): Promise<void> {
+  askPersist(data);
   const copy = { ...(JSON.parse(JSON.stringify(data)) as SaveData), writtenAt: Date.now() };
   // localStorage first: it is written before this returns, so a reload right after a save
   // (say, just after "Keep me") can't lose it.
