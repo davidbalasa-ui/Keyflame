@@ -199,7 +199,7 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
 .tms-panel h3 { margin: 14px 0 6px; font-size: 1rem; }
 .tms-chosen { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .tms-chip {
-  min-height: 36px; padding: 4px 10px; border-radius: 18px; font: inherit; font-size: 0.9rem; color: #fff; cursor: pointer;
+  min-height: 44px; padding: 4px 12px; border-radius: 22px; font: inherit; font-size: 0.9rem; color: #fff; cursor: pointer;
   background: #1f5359; border: 2px solid #2b8a7e; max-width: 100%; text-align: left;
 }
 .tms-chip small { color: #ffd43b; font-weight: 700; }

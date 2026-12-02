@@ -133,7 +133,7 @@ for (const size of SIZES) {
   await page.goto(`${URL}math/`);
   // Math opens on the tab picked last time; Facts holds the Spark facts rounds.
   await page.waitForSelector('.grade-tabs');
-  await page.click('.grade-tab >> nth=0');
+  await page.click('.grade-tab[aria-label="Spark facts"]');
   await page.click('.drill-go');
   for (let i = 0; i < 10; i++) {
     const q = await page.locator('.mq-text').textContent();
