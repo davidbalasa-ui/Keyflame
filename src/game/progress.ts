@@ -7,6 +7,7 @@ import { mergeKeyStats, type SessionSummary } from '../engine/typing';
 import { MARKINGS, NAME_ENDS, NAME_STARTS, TRIBES, rollMarking, rollPalette, stageFor, type Stage, type TribeId } from './dragons';
 import { LESSON_LOG_MAX, isStarglint, today, type InputMode, type OwnedDragon, type Profile } from '../save/store';
 import { courseById } from './courses';
+import { growthLevel } from './dragonGrowth';
 import { bumpStreak } from './streak';
 import { noteSeasonLesson, noteSeasonRace, rollSeasonPalette, type ChallengeState } from './seasons';
 
@@ -171,6 +172,59 @@ function applySession(p: Profile, s: SessionSummary): Omit<TypingRewards, 'ember
 /** Practice that is neither a race nor a lesson, like the placement check. */
 export function recordPractice(p: Profile, s: SessionSummary): Omit<TypingRewards, 'embers' | 'newEgg'> {
   return applySession(p, s);
+}
+
+/**
+ * What a Math or Spelling answer pays. Points go to the dragon (Strength from Math, Power
+ * from Spelling); embers go to the rider. Eggs stay typing's job: these never warm the nest.
+ */
+export const DRILL_PAY = { firstTry: 10, retry: 5, embersBase: 3 };
+
+export interface DrillRound {
+  mode: 'math' | 'spelling';
+  firstTry: number;
+  retry: number;
+  durationMs: number;
+}
+
+export interface DrillRewards {
+  embers: number;
+  /** Strength (math) or Power (spelling) added to the dragon, banked when there is none. */
+  points: number;
+  dragonId: string | null;
+  /** Level before and after, so the finish card can celebrate a level up. */
+  levelBefore: number;
+  levelAfter: number;
+  newEgg: TribeId | null;
+}
+
+export const drillPoints = (firstTry: number, retry: number): number => firstTry * DRILL_PAY.firstTry + retry * DRILL_PAY.retry;
+
+/** A finished Math or Spelling round. It never changes typing records, lessons, races, eggs or the daily flight. */
+export function recordDrill(p: Profile, r: DrillRound): DrillRewards {
+  rollDaily(p);
+  p.totals.minutes += r.durationMs / 60000;
+  const mode = (p[r.mode] ??= { log: {}, rounds: 0 });
+  mode.rounds++;
+  let points = drillPoints(r.firstTry, r.retry);
+  const key = r.mode === 'math' ? 'might' : 'spark';
+  const d = activeDragon(p);
+  let levelBefore = 0;
+  let levelAfter = 0;
+  if (d) {
+    // Points earned before the first hatch go to the first dragon.
+    points += mode.bank ?? 0;
+    mode.bank = 0;
+    levelBefore = growthLevel(d[key] ?? 0);
+    d[key] = (d[key] ?? 0) + points;
+    levelAfter = growthLevel(d[key]!);
+  } else {
+    mode.bank = (mode.bank ?? 0) + points;
+  }
+  const embers = DRILL_PAY.embersBase + r.firstTry;
+  p.embers += embers;
+  p.totals.embersEarned += embers;
+  return { embers, points, dragonId: d?.id ?? null, levelBefore, levelAfter, newEgg: checkMilestones(p) };
 }
 
 /** Embers for a race: a floor for finishing, more for clean typing and placing well. */

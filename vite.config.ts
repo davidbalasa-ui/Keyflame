@@ -33,6 +33,8 @@ function precacheList(): Plugin {
       walk(outDir);
       // The tour at /tour/ is a web page for grown-ups, not part of the offline game.
       const urls = ['./', ...files.filter((f) => f !== 'sw.js' && !f.endsWith('.woff') && !f.startsWith('tour/')).sort().map((f) => `./${f}`)];
+      // keyflame.org/math/ and /spelling/ open offline too: cache them by their folder address.
+      for (const f of files) if (/^(math|spelling)\/index\.html$/.test(f)) urls.push(`./${f.replace('index.html', '')}`);
       const swPath = join(outDir, 'sw.js');
       const sw = readFileSync(swPath, 'utf8');
       if (!MARKER.test(sw)) throw new Error('sw.js is missing its PRECACHE_LIST marker');
@@ -51,6 +53,8 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         tour: fileURLToPath(new URL('./tour/index.html', import.meta.url)),
+        math: fileURLToPath(new URL('./math/index.html', import.meta.url)),
+        spelling: fileURLToPath(new URL('./spelling/index.html', import.meta.url)),
       },
     },
   },

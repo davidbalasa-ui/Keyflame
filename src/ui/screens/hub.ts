@@ -19,6 +19,8 @@ import { seasonButton } from './seasonPage';
 import { wing } from './wing';
 import { openRiders } from './riders';
 import { riderLabel } from '../../game/wing';
+import { mathHome } from './math';
+import { spellingHome } from './spelling';
 
 /** Rider rank grows with total practice, so it always moves forward. */
 export function riderRank(correctKeys: number): { level: number; progress: number } {
@@ -159,6 +161,13 @@ export const hub = (root: HTMLElement): (() => void) => {
         { class: 'play-cards' },
         card('Race', 'Beat rival dragons', 'tile-race', RACE_ART(), dragonSvg('emberback', 0, 'adult', ''), () => go(raceMap)),
         card('Lessons', 'Learn new keys', 'tile-lessons', LESSON_ART(), dragonSvg('frostspine', 0, 'adult', ''), () => go(lessons)),
+      ),
+      // Math and Spelling share the nest: their rounds warm the same egg.
+      h(
+        'div',
+        { class: 'mode-chips' },
+        button(h('span', {}, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), () => (sfx.click(), go(mathHome)), 'mode-chip chip-math'),
+        button(h('span', {}, h('span', { 'aria-hidden': 'true' }, '🔤 '), 'Spelling'), () => (sfx.click(), go(spellingHome)), 'mode-chip chip-spell'),
       ),
     ),
   );
