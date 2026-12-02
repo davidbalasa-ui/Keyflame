@@ -100,3 +100,49 @@ export function choice(rand: Rand, right: string, wrong: string[]): Answer {
   const options = shuffle(rand, opts.slice(0, 4));
   return { kind: 'choice', options, correct: options.indexOf(right) };
 }
+
+const PLACES = ['Ones', 'Tens', 'Hundreds', 'Thousands', 'Ten thousands', 'Hundred thousands', 'Millions'];
+
+/** Column by column steps for adding or taking away whole numbers, ones first, with carries and borrows. */
+export function columnSteps(a: number, b: number, op: '+' | '−'): string[] {
+  const da = String(a).split('').reverse().map(Number);
+  const db = String(b).split('').reverse().map(Number);
+  const steps: string[] = [];
+  let carry = 0;
+  for (let i = 0; i < da.length || (op === '+' && (i < db.length || carry)); i++) {
+    const x = da[i] ?? 0;
+    const y = db[i] ?? 0;
+    const place = PLACES[i] ?? `Place ${i + 1}`;
+    if (op === '+') {
+      const sum = x + y + carry;
+      if (i >= da.length && i >= db.length) {
+        steps.push(`${place}: write the carried 1.`);
+        break;
+      }
+      const parts = `${x} + ${y}${carry ? ' + 1 carried' : ''}`;
+      steps.push(sum >= 10 ? `${place}: ${parts} = ${sum}. Write ${sum % 10}, carry 1.` : `${place}: ${parts} = ${sum}.`);
+      carry = sum >= 10 ? 1 : 0;
+    } else {
+      const top = x - carry;
+      if (i >= db.length && !carry) {
+        if (i === da.length - 1 && top === 0) break;
+        steps.push(`${place}: bring down ${top}.`);
+        continue;
+      }
+      if (top < 0) {
+        // A 0 that has to lend: it borrows from the next place first.
+        steps.push(`${place}: 0 has to lend, so it borrows too: 10 − 1 = 9, then 9 − ${y} = ${9 - y}.`);
+        carry = 1;
+      } else if (i === da.length - 1 && top - y === 0 && i >= db.length - 1) {
+        steps.push(`${place}: ${carry ? `${x} − 1 borrowed = ${top}, ` : ''}nothing left here.`);
+      } else if (top < y) {
+        steps.push(`${place}: ${carry ? `${x} − 1 borrowed = ${top}, ` : ''}${top} is less than ${y}, so borrow: ${top + 10} − ${y} = ${top + 10 - y}.`);
+        carry = 1;
+      } else {
+        steps.push(`${place}: ${carry ? `${x} − 1 borrowed = ${top}, ` : ''}${top} − ${y} = ${top - y}.`);
+        carry = 0;
+      }
+    }
+  }
+  return steps;
+}

@@ -54,6 +54,7 @@ function playSheet(skill: MathSkill, rec: SkillRecord | undefined, from: HTMLEle
   const close = sheet(
     h('div', { class: 'ps-title skill-sheet-title' }, h('strong', {}, skill.title), h('small', {}, `${gradeLabel(skill.grade)} · ${skill.sample}`)),
     h('div', { class: 'skill-sheet-score' }, scoreBar(score).el),
+    h('p', { class: 'ss-legend' }, h('span', { class: 'ss-legend-zone' }, '90+ Challenge Zone'), ' · ⭐ 100 = mastered'),
     h('div', { class: 'play-picks' }, meteor, practice),
     from,
   );
