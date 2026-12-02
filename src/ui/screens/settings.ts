@@ -1,10 +1,11 @@
-import { exportBackupCode, importBackupCode, type Settings } from '../../save/store';
+import { carryIn, exportBackupCode, importCarryCode, type Settings } from '../../save/store';
 import { READING_LEVEL_LABEL, type ReadingLevel } from '../../content/facts';
 import { parentGate } from './supporter';
 import { applySettings, go, isGuest, persist, persistNow, playAsGuest, profile, roomForRider, saveData, switchRider } from '../app';
 import { button, h } from '../dom';
 import { choiceList } from '../picker';
-import { canInstall, installApp, isInstalled, isOfflineReady, onInstallChange } from '../install';
+import { canInstall, installApp, isAppleTouch, isInstalled, isOfflineReady, onInstallChange } from '../install';
+import { openHomeScreenSteps, openPasteDragons } from '../keepSafe';
 import { hub, topBar } from './hub';
 import { openRiders } from './riders';
 import { feedbackPage } from './feedbackPage';
@@ -97,7 +98,10 @@ export const settings = (root: HTMLElement): (() => void) => {
         {},
         h('h2', {}, 'Backup'),
         h('p', {}, isGuest() ? 'You’re playing as a guest, so your dragons last until this tab closes. Tap your picture on Home and pick Keep me to save them.' : 'Your progress is saved on this device only. Make a backup code to move it to another device, or to keep it safe if the browser is cleared.'),
-        !isGuest() && isAppleTouch() && !isInstalled() ? h('p', { class: 'fine warn' }, 'Safari clears saves after a week away. Add Keyflame to your Home Screen to keep them.') : '',
+        !isGuest() && isAppleTouch() && !isInstalled()
+          ? h('div', {}, h('p', { class: 'fine warn' }, 'Safari clears saves after a week away. Add Keyflame to your Home Screen to keep them.'), button('🛡️ Keep my dragons safe', () => openHomeScreenSteps(root), 'btn'))
+          : '',
+        isAppleTouch() && isInstalled() ? h('div', { class: 'row' }, button('📋 Paste dragons from Safari', () => openPasteDragons(root), 'btn ghost')) : '',
         button('Make a backup code', () => {
           code.value = exportBackupCode(p);
           p.lastBackupAt = Date.now();
@@ -181,8 +185,20 @@ function restore(root: HTMLElement): void {
         { class: 'row' },
         button('Cancel', () => modal.remove(), 'btn ghost'),
         button('Restore', () => {
-          const p = importBackupCode(input.value);
+          const all = importCarryCode(input.value);
           const save = saveData();
+          // Several riders at once (copied with Keep my dragons safe).
+          if (all.length > 1) {
+            const landed = carryIn(save, all);
+            if (!landed.length) {
+              msg.textContent = 'This device already has 4 riders. Remove one first.';
+              return;
+            }
+            switchRider(landed[0]);
+            go(hub);
+            return;
+          }
+          const p = all[0];
           if (!p) {
             msg.textContent = 'That code did not work. Check that you copied all of it.';
             return;
@@ -205,9 +221,6 @@ function restore(root: HTMLElement): void {
   root.append(modal);
 }
 
-/** iPad and iPhone, where only a Home Screen icon stops Safari clearing saves after a week. */
-const isAppleTouch = (): boolean => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
 function offlineSection(): HTMLElement {
   const body = h('div');
   const render = (): boolean => {
@@ -223,7 +236,7 @@ function offlineSection(): HTMLElement {
               button('Install Keyflame', () => void installApp()),
             )
           : isAppleTouch()
-            ? h('p', {}, 'On iPad or iPhone: tap Share, then Add to Home Screen. Open Keyflame from that icon so Safari keeps your dragons.')
+            ? h('p', {}, 'On iPad or iPhone: tap Keep my dragons safe in Backup, then open Keyflame from its Home Screen icon.')
             : h('p', { class: 'fine' }, 'To install it like an app: in Chrome or Edge, click the install icon at the right end of the address bar. In Safari on a Mac, choose File, then Add to Dock.'),
       h(
         'p',

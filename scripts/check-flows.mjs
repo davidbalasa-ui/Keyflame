@@ -5,6 +5,7 @@
 //   grown rider (all 20 lessons passed, egg ready): Daily flight Go opens a word challenge,
 //              finish it -> next level opens, hatch the egg with taps, pick a name with
 //              the dice, Done, then rename it from the nest card, then get a new egg in one tap
+//   keep safe: Safari copies the riders, the Home Screen app pastes them back
 //   full basket (egg in the nest, 3 waiting): the Codex still sells eggs, the 4th waits too,
 //              and waiting eggs of one tribe show as one egg with a count
 // Sizes: iPad upright, iPad sideways and a phone.
@@ -100,8 +101,9 @@ let steps = 0;
 for (const size of SIZES) {
   const label = `${size.name} (${size.width}x${size.height})`;
   const errors = [];
-  const fresh = async (seed) => {
+  const fresh = async (seed, init) => {
     const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: true, isMobile: ENGINE !== 'firefox', userAgent: size.ua, serviceWorkers: 'block' });
+    if (init) await init(ctx);
     if (seed) await ctx.addInitScript((s) => localStorage.getItem('keyflame-save') || localStorage.setItem('keyflame-save', s), seed);
     // Count sounds that really play (audio woken up by a tap, not left locked).
     await ctx.addInitScript(() => {
@@ -277,6 +279,44 @@ for (const size of SIZES) {
       if (left !== '×4') throw new Error(`after a swap the waiting eggs say "${left}"`);
     });
     await ctx.close();
+  }
+  // Keep my dragons safe: Safari copies every rider, the Home Screen app (its own empty
+  // storage) pastes them back. The clipboard is stubbed so both engines run the same taps.
+  {
+    const clip = (text) => async (ctx) =>
+      ctx.addInitScript((t) => {
+        localStorage.setItem('kf-keep-safe-check', '1');
+        let held = t;
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s) => void (held = s, (window.__kfClip = s)), readText: async () => held } });
+      }, text);
+    let code = '';
+    {
+      const { ctx, page } = await fresh(grownSave(), clip(''));
+      await step(page, 'Safari: Keep your dragons safe, Copy', async () => {
+        await must(page, '.keep-safe', 'Home did not offer to keep the dragons safe');
+        await page.getByRole('button', { name: /Copy my dragons/ }).click();
+        await must(page, '.keep-safe .carry-status:has-text("Copied")', 'Copy did not say Copied');
+        code = await page.evaluate(() => window.__kfClip ?? '');
+        if (!code.startsWith('KF1-')) throw new Error('Copy did not copy a dragons code');
+        await page.getByRole('button', { name: 'Later' }).click();
+        await page.reload();
+        await page.waitForSelector('.play-cards');
+        await page.waitForTimeout(500);
+        if (await page.locator('.keep-safe').count()) throw new Error('Later did not wait');
+      });
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await fresh(null, async (c) => (await clip(code)(c), c.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }))));
+      await step(page, 'Home Screen app: Paste my dragons', async () => {
+        await must(page, '.keep-safe', 'the Home Screen app did not offer Paste');
+        await page.getByRole('button', { name: /Paste my dragons/ }).click();
+        await page.waitForFunction(() => document.querySelector('.home-who strong')?.textContent === 'Brave Flyer' && !document.querySelector('.keep-safe'), null, { timeout: 6000 }).catch(() => {
+          throw new Error('the pasted rider is not playing');
+        });
+      });
+      await ctx.close();
+    }
   }
   for (const e of new Set(errors)) failures.push(`${label} page error: ${e}`);
 }

@@ -105,3 +105,12 @@
 .cl-card.on .cl-dot::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
 .cl-text { min-width: 0; overflow-wrap: anywhere; }
 
+
+/* Keep my dragons safe: Copy, Add to Home Screen, Paste. */
+.keep-safe .carry-steps { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 10px; text-align: left; }
+.keep-safe .carry-steps li { display: flex; align-items: center; gap: 12px; background: rgba(255, 255, 255, 0.05); border: 2px solid var(--line); border-radius: 16px; padding: 10px 12px; }
+.keep-safe .carry-num { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--gold); color: #2a1600; }
+.keep-safe .carry-do { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.keep-safe .carry-icon { display: inline-grid; place-items: center; color: #4da3ff; }
+.keep-safe .carry-status { font-weight: 600; color: var(--gold); }
+.keep-safe .btn.done { opacity: 0.75; }
