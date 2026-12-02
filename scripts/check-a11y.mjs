@@ -38,6 +38,9 @@ const SCREENS = [
   ['wing', ['.class-chip']],
   ['nest', ['.tab-dragon']],
   ['codex', ['.tab-dragon', '.seg >> nth=1']],
+  ['rune tower', ['.chip-spell']],
+  ['spelling round', ['.chip-spell', '.drill-go', '.rt-start']],
+  ['tricky words', ['.chip-spell', '.rt-tricky-btn']],
 ];
 // Rules about things a kids' game decides on purpose: the decorative race scene and
 // art inside buttons are hidden from screen readers already.
@@ -89,7 +92,7 @@ for (const size of SIZES) {
         .filter((el) => {
           const r = el.getBoundingClientRect();
           if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return false;
-          if (el.closest('.keyboard, .type-text, .tab-mid')) return false; // keys follow the real keyboard layout
+          if (el.closest('.keyboard, .type-text, .tab-mid, .letter-pad')) return false; // keys follow the real keyboard layout
           if (el.classList.contains('link')) return false; // inline text links
           return r.width < 43.5 || r.height < 43.5;
         })

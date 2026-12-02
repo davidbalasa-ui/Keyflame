@@ -31,6 +31,8 @@ export interface OwnedDragon {
   might?: number;
   /** Power from Spelling: unlocks breath, bolt, trail and aura effects (game/dragonGrowth.ts). */
   spark?: number;
+  /** Runes carved in the Rune Tower while this dragon flew: glowing markings (unit ids). */
+  runes?: string[];
 }
 
 /** The supporter pack's own dragon. It sits outside every tribe, set and perk. */
@@ -183,6 +185,12 @@ export interface DrillProgress {
   bank?: number;
   /** The level picked last time. */
   level?: string;
+  /** Spelling: words missed or added by the rider, newest first (My tricky words). */
+  tricky?: string[];
+  /** Spelling: units mastered, each a rune. */
+  runes?: string[];
+  /** Spelling: runes carved before the rider had a dragon; the next dragon wears them. */
+  runeBank?: string[];
 }
 
 export interface StartSpeed {

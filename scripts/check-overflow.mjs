@@ -79,6 +79,7 @@ const SCREENS = [
   ['math round', ['.chip-math', '.drill-go']],
   ['spelling', ['.chip-spell']],
   ['spelling round', ['.chip-spell', '.drill-go']],
+  ['spelling tricky words', ['.chip-spell', '.rt-tricky-btn']],
 ];
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });

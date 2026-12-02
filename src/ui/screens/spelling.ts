@@ -1,15 +1,22 @@
-// Keyflame Spelling: Hear it, spell it. Opens from keyflame.org/spelling or the Spelling chip
-// on Home. The game says a word, the rider spells it on big letter keys. A miss shows the
-// word with the wrong letters marked, then hides it for one more try.
+// Keyflame Spelling: the Rune Tower. Opens from keyflame.org/spelling or the Spelling chip on
+// Home. Seven floors of spelling patterns (about grades 1 to 7); each unit is a rune door.
+// A round mixes four kinds of question: Hear it, Look-hide-spell, Fix the dragon's mistake and
+// Unscramble. Right answers carve runes and give the dragon Power, which unlocks looks
+// (breath, bolt, race trail, aura). Mastering a unit puts its rune on the dragon for good.
 
-import { SPELL_LEVELS, spellLevel } from '../../content/spelling';
-import { noteAnswer, pickRound } from '../../game/drill';
-import { drillPoints, recordDrill } from '../../game/progress';
-import { letterMarks, spellProgress, spelledRight, suggestedSpellLevel } from '../../game/spelling';
+import { FLOORS, SPELL_UNITS, unitById, unitsOnFloor, type SpellUnit } from '../../content/spellingWords';
+import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
+import { growthLevel, growthProgress } from '../../game/dragonGrowth';
+import { addMyWord, currentFloor, extraLists, isMastered, noteRunes, noteSpell, planRound, removeTricky, startFloor, suggestedUnit, unitStats, type TowerQuestion } from '../../game/runeTower';
+import { letterMarks, spelledRight } from '../../game/spelling';
+import { nextPower, powerLevel, powersBetween } from '../../game/spellPowers';
+import type { DrillProgress, Profile } from '../../save/store';
 import { go, persist, profile } from '../app';
-import { button, h, replay } from '../dom';
-import { ROUND_SIZE, drillResult, drillState, growthMeter, letterPad, levelGrid, roundDots } from '../drillParts';
+import { button, h, replay, svg } from '../dom';
+import { ROUND_SIZE, drillState, letterPad, roundDots } from '../drillParts';
+import { finishBar } from '../finishBar';
 import { sfx } from '../sound';
+import { powerDragon, runeSvg } from '../spellFx';
 import { hub, refreshEmbers, topBar } from './hub';
 
 /** True when this browser can read words out loud. */
@@ -36,127 +43,380 @@ export function sayWord(word: string): void {
   speechSynthesis.speak(u);
 }
 
-export const spellingHome = (root: HTMLElement): (() => void) => {
-  document.body.classList.add('theme-spelling');
-  const p = profile();
-  const st = drillState(p, 'spelling');
-  const tiles = SPELL_LEVELS.map((l) => ({ id: l.id, label: l.label, sample: l.sample, ...spellProgress(st.log, l) }));
-  const suggested = st.level && SPELL_LEVELS.some((l) => l.id === st.level) ? st.level : suggestedSpellLevel(st.log).id;
-  root.append(
-    topBar(() => go(hub), 'Home'),
-    h('main', { class: 'drill-home spell-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔤 '), 'Spelling'), levelGrid(tiles, suggested, (id) => go(spellRound(id)))),
-  );
-  return () => document.body.classList.remove('theme-spelling');
+const THEME = ['theme-spelling', 'theme-rune'];
+
+/** Where a round's words come from: a tower unit, or a list (My tricky words, later a teacher's). */
+type Source = { unit: string } | { list: string };
+
+const sourceOf = (st: DrillProgress, src: Source): { label: string; words: string[]; tip: string; rune: string | null } | null => {
+  if ('unit' in src) {
+    const u = unitById(src.unit);
+    return u ? { label: u.label, words: u.words, tip: u.tip, rune: u.id } : null;
+  }
+  const l = extraLists(st).find((x) => x.id === src.list);
+  return l && l.words.length ? { label: l.label, words: l.words, tip: 'Words you are working on. Look, say, cover, spell.', rune: null } : null;
 };
 
-const PEEK_MS = 1600;
+/** The Power bar beside the dragon: level, fill, and what the next level unlocks. */
+function powerBar(p: Profile, st: DrillProgress): { el: HTMLElement; update: (earned: number) => void } {
+  const d = activeDragon(p);
+  const base = d ? d.spark ?? 0 : st.bank ?? 0;
+  const fill = h('span', {});
+  const label = h('small', { class: 'gm-label' });
+  const el = h('div', { class: 'growth-meter gm-spelling rt-power' }, h('span', { class: 'gm-bar', 'aria-hidden': 'true' }, fill), label);
+  const update = (earned: number): void => {
+    const pts = base + earned;
+    fill.style.width = `${Math.round(growthProgress(pts) * 100)}%`;
+    label.textContent = d ? `✨ Power ${growthLevel(pts)}` : `✨ ${pts}`;
+  };
+  update(0);
+  return { el, update };
+}
 
-export const spellRound = (levelId: string) => (root: HTMLElement): (() => void) => {
+// ---------- The tower ----------
+
+export const spellingHome = (root: HTMLElement): (() => void) => {
+  document.body.classList.add(...THEME);
   const p = profile();
   const st = drillState(p, 'spelling');
-  const level = spellLevel(levelId);
-  st.level = level.id;
-  // With sound off or no voice, every word starts as a quick look instead.
+  const from = startFloor(p.settings.readingLevel);
+  const sug = suggestedUnit(st, from);
+  let open = st.level && unitById(st.level) ? unitById(st.level)!.floor : currentFloor(st, from);
+  const d = activeDragon(p);
+  const dragon = powerDragon(d, 'rt-hero', 'flap bob');
+  const next = d ? nextPower(d) : null;
+  const pw = powerBar(p, st);
+
+  const goBtn = button(
+    h('span', { class: 'drill-go-in' }, h('strong', {}, '▶ Go'), h('small', {}, sug.label)),
+    () => (sfx.click(), go(towerRound({ unit: sug.id }))),
+    'btn drill-go',
+  );
+
+  const door = (u: SpellUnit): HTMLElement => {
+    const s = unitStats(st, u);
+    const done = isMastered(st, u);
+    return button(
+      h(
+        'span',
+        { class: 'level-in' },
+        svg(runeSvg(u.id, 'rune door-rune'), ''),
+        h('span', { class: 'level-sample' }, u.sample, ' '),
+        h('strong', {}, u.label),
+        h('span', { class: 'level-bar', 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round(s.known * 100)}%` })),
+        h('span', { class: 'sr-only' }, `${Math.round(s.known * 100)}% known${done ? ', rune carved' : ''}`),
+      ),
+      () => (sfx.click(), go(towerRound({ unit: u.id }))),
+      `level-tile rt-door${u.id === sug.id ? ' suggested' : ''}${done ? ' known' : ''}`,
+    );
+  };
+
+  const tower = h('div', { class: 'rt-tower' });
+  const draw = (): void => {
+    tower.replaceChildren(
+      h('div', { class: 'rt-beacon', 'aria-hidden': 'true' }),
+      ...[...FLOORS].reverse().map((f) => {
+        const units = unitsOnFloor(f);
+        const lit = units.filter((u) => isMastered(st, u)).length;
+        const head = button(
+          h(
+            'span',
+            { class: 'rt-floor-in' },
+            h('strong', {}, `Floor ${f}`),
+            h('span', { class: 'rt-windows', 'aria-hidden': 'true' }, ...units.map((u) => h('span', { class: `rt-win${isMastered(st, u) ? ' lit' : unitStats(st, u).seen > 0 ? ' warm' : ''}` }))),
+          ),
+          () => {
+            sfx.click();
+            open = open === f ? 0 : f;
+            draw();
+          },
+          `rt-floor-btn${f === open ? ' open' : ''}`,
+          { 'aria-expanded': String(f === open), 'aria-label': `Floor ${f}. ${lit} of ${units.length} runes` },
+        );
+        return h('section', { class: `rt-floor${f === open ? ' open' : ''}` }, head, f === open ? h('div', { class: 'level-grid rt-doors' }, ...units.map(door)) : null);
+      }),
+    );
+  };
+  draw();
+
+  const lists = extraLists(st);
+  const trickyBtn = button(h('span', {}, '📜 My tricky words', h('small', { class: 'rt-count' }, String(st.tricky?.length ?? 0))), () => (sfx.click(), go(trickyScreen)), 'btn ghost rt-tricky-btn');
+
+  root.append(
+    topBar(() => go(hub), 'Home'),
+    h(
+      'main',
+      { class: 'drill-home spell-home rt-home' },
+      h('h1', { class: 'drill-title' }, 'Rune Tower'),
+      h(
+        'div',
+        { class: 'rt-hero-row' },
+        dragon.el,
+        h('div', { class: 'rt-hero-side' }, pw.el, next ? h('small', { class: 'rt-next' }, `Next: ${next.icon} ${next.name}`) : null, h('small', { class: 'rt-runes' }, `${st.runes?.length ?? 0}/${SPELL_UNITS.length} runes`)),
+      ),
+      goBtn,
+      tower,
+      trickyBtn,
+      lists.length > 1 ? h('div', { class: 'rt-lists' }, ...lists.slice(1).map((l) => button(l.label, () => go(towerRound({ list: l.id })), 'btn ghost small'))) : null,
+    ),
+  );
+  dragon.el.addEventListener('click', () => dragon.blast(true));
+  return () => document.body.classList.remove(...THEME);
+};
+
+// ---------- My tricky words ----------
+
+const ADD_ERRORS: Record<string, string> = { empty: '', letters: 'Letters a to z only', long: '2 to 20 letters', unsafe: 'Try another word', have: 'Already on your list' };
+
+export const trickyScreen = (root: HTMLElement): (() => void) => {
+  document.body.classList.add(...THEME);
+  const p = profile();
+  const st = drillState(p, 'spelling');
+  const list = h('div', { class: 'rt-chips' });
+  const msg = h('small', { class: 'rt-msg', 'aria-live': 'polite' });
+  const input = h('input', { type: 'text', class: 'rt-add-input', maxlength: '20', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Add a word' }) as HTMLInputElement;
+  const practice = button('▶ Practice', () => (sfx.click(), go(towerRound({ list: 'tricky' }))), 'btn drill-go');
+  const draw = (): void => {
+    const words = st.tricky ?? [];
+    list.replaceChildren(
+      ...(words.length
+        ? words.map((w) => h('span', { class: 'rt-chip' }, w, button('×', () => (removeTricky(st, w), persist(), draw()), 'rt-chip-x', { 'aria-label': `Remove ${w}` })))
+        : [h('p', { class: 'rt-empty' }, 'Missed words land here.')]),
+    );
+    practice.hidden = !words.length;
+  };
+  const add = (): void => {
+    const why = addMyWord(st, input.value);
+    msg.textContent = why ? ADD_ERRORS[why] : '';
+    if (!why) {
+      sfx.coin();
+      input.value = '';
+      persist();
+      draw();
+    }
+  };
+  const form = h('form', { class: 'rt-add' }, input, button('+ Add', () => undefined, 'btn small', { type: 'submit' }));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    add();
+  });
+  draw();
+  root.append(topBar(() => go(spellingHome), 'Tower'), h('main', { class: 'drill-home rt-tricky' }, h('h1', { class: 'drill-title' }, '📜 My tricky words'), practice, list, form, msg));
+  return () => document.body.classList.remove(...THEME);
+};
+
+// ---------- A round ----------
+
+const KIND_LABEL: Record<TowerQuestion['kind'], string> = { hear: '🔊 Hear it', look: '👀 Look, hide, spell', fix: '🐉 Fix the mistake', scramble: '🔀 Unscramble' };
+const lookMs = (word: string): number => 1800 + word.length * 150;
+
+export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => {
+  const p = profile();
+  const st = drillState(p, 'spelling');
+  const from = sourceOf(st, src);
+  if (!from) {
+    go(spellingHome);
+    return () => undefined;
+  }
+  if ('unit' in src) st.level = src.unit;
   const speak = canSpeak() && p.settings.sound !== false;
-  const words = pickRound(st.log, level.words, ROUND_SIZE);
+  const qs = planRound(st, from.words, Math.min(ROUND_SIZE, Math.max(from.words.length, 'list' in src ? 1 : ROUND_SIZE)), { speak });
+  const d = activeDragon(p);
+  const levelBefore = powerLevel(d);
   const started = Date.now();
-  let i = 0;
+  let i = -1;
   let typed = '';
   let tries = 0;
+  let helped = false;
   let firstTry = 0;
   let retry = 0;
-  let waiting = false;
-  let peekTimer = 0;
+  let streak = 0;
+  let bestStreak = 0;
+  let waiting = true;
+  let timer = 0;
+  let used: boolean[] = [];
 
-  const dots = roundDots(words.length);
-  const meter = growthMeter(p, 'spelling');
-  const slots = h('div', { class: 'spell-slots', 'aria-live': 'polite' });
-  const reveal = h('div', { class: 'spell-reveal', 'aria-live': 'polite' });
-  const hear = button(h('span', {}, '🔊 Hear it'), () => (sfx.click(), sayWord(words[i])), 'btn spell-hear');
-  const peek = button(h('span', {}, '👀 Peek'), () => peekWord(), 'btn ghost spell-peek');
-  hear.hidden = !speak;
-  const card = h('div', { class: 'drill-card spell-card' }, h('div', { class: 'spell-tools' }, hear, peek), reveal, slots);
+  const dots = roundDots(qs.length);
+  const pw = powerBar(p, st);
+  const dragon = powerDragon(d, 'rt-mini');
+  const kind = h('div', { class: 'rt-kind' });
+  const shown = h('div', { class: 'spell-reveal', 'aria-live': 'polite' });
+  const slots = h('div', { class: 'spell-slots', role: 'status', 'aria-live': 'polite' });
+  const tools = h('div', { class: 'spell-tools' });
+  const card = h('div', { class: 'drill-card spell-card rt-card' });
   const note = h('p', { class: 'drill-note', 'aria-live': 'polite' });
   const gotIt = button('Got it ›', () => hideAndRetry(), 'btn drill-next');
   const next = button('Next ›', () => advance(), 'btn drill-next');
   gotIt.hidden = true;
   next.hidden = true;
+  const letters = letterPad((k) => onKey(k));
+  const tiles = h('div', { class: 'tap-pad tile-pad' });
+  tiles.hidden = true;
 
-  const word = (): string => words[i];
+  const q = (): TowerQuestion => qs[i];
+  const word = (): string => q().word;
+  const isScramble = (): boolean => q().kind === 'scramble';
+
   const drawSlots = (): void => {
     const w = word();
     slots.replaceChildren(...w.split('').map((_, n) => h('span', { class: `slot${typed[n] ? ' on' : ''}${n === typed.length ? ' cur' : ''}` }, typed[n] ?? '')));
-    // Letters past the word's length still show, so nothing typed goes missing.
     if (typed.length > w.length) slots.append(...typed.slice(w.length).split('').map((ch) => h('span', { class: 'slot on extra' }, ch)));
     slots.setAttribute('aria-label', typed ? `Typed ${typed.split('').join(' ')}` : `${w.length} letters`);
   };
   const showWord = (marks?: boolean[]): void => {
-    reveal.replaceChildren(...word().split('').map((ch, n) => h('span', { class: marks && !marks[n] ? 'bad' : '' }, ch)));
-    reveal.classList.add('on');
+    shown.className = 'spell-reveal on';
+    shown.replaceChildren(...word().split('').map((ch, n) => h('span', { class: marks && !marks[n] ? 'bad' : '' }, ch)));
   };
   const hideWord = (): void => {
-    clearTimeout(peekTimer);
-    reveal.classList.remove('on');
-    reveal.replaceChildren();
+    clearTimeout(timer);
+    shown.className = 'spell-reveal';
+    shown.replaceChildren();
   };
-  const peekWord = (): void => {
-    if (waiting) return;
-    sfx.click();
+  const showWrong = (): void => {
+    shown.className = 'spell-reveal on rt-wrong';
+    shown.replaceChildren(h('span', { class: 'rt-crack' }, q().wrong ?? ''));
+  };
+  const say = (): void => {
+    if (speak) sayWord(word());
+  };
+
+  // Look, hide, spell: the word shows, then hides by itself (or on Ready), then the kid spells it.
+  const look = (): void => {
+    waiting = true;
     showWord();
-    clearTimeout(peekTimer);
-    peekTimer = window.setTimeout(hideWord, PEEK_MS);
+    tools.replaceChildren(button('Ready ›', () => endLook(), 'btn spell-peek'));
+    note.textContent = '';
+    say();
+    timer = window.setTimeout(endLook, lookMs(word()));
   };
+  const endLook = (): void => {
+    if (!waiting || q().kind !== 'look' || typed) return;
+    hideWord();
+    waiting = false;
+    tools.replaceChildren(peekBtn());
+    note.textContent = 'Your turn';
+  };
+  const peekBtn = (): HTMLButtonElement =>
+    button(h('span', {}, '👀 Peek'), () => {
+      if (waiting) return;
+      sfx.click();
+      helped = true;
+      showWord();
+      clearTimeout(timer);
+      timer = window.setTimeout(() => (q().kind === 'fix' ? showWrong() : hideWord()), 1400);
+    }, 'btn ghost spell-peek');
+  const hearBtn = (): HTMLButtonElement => button(h('span', {}, '🔊 Hear it'), () => (sfx.click(), say()), 'btn spell-hear');
+
+  const drawTiles = (): void => {
+    const t = q().tiles ?? [];
+    tiles.replaceChildren(
+      h('div', { class: 'tp-row rt-tiles' }, ...t.map((ch, n) => {
+        const b = h('button', { type: 'button', class: `tp-key rt-tile${used[n] ? ' used' : ''}`, 'aria-label': ch, disabled: used[n] }, ch);
+        b.addEventListener('pointerdown', (e) => (e.preventDefault(), tapTile(n)));
+        b.addEventListener('click', (e) => {
+          if ((e as MouseEvent).detail === 0) tapTile(n);
+        });
+        return b;
+      })),
+    );
+  };
+  const tapTile = (n: number): void => {
+    if (waiting || used[n]) return;
+    const t = q().tiles ?? [];
+    if (t[n] !== word()[typed.length]) {
+      sfx.miss();
+      tries = 2;
+      replay(tiles.querySelectorAll('.rt-tile')[n], 'shake');
+      return;
+    }
+    used[n] = true;
+    typed += t[n];
+    sfx.key();
+    drawSlots();
+    drawTiles();
+    if (typed === word()) right(tries < 2);
+  };
+
   const begin = (): void => {
     typed = '';
     tries = 0;
+    helped = false;
     waiting = false;
     card.classList.remove('right');
-    note.textContent = '';
     gotIt.hidden = true;
     next.hidden = true;
     hideWord();
     dots.mark(i, 'now');
+    const k = q().kind;
+    kind.textContent = KIND_LABEL[k];
+    letters.hidden = k === 'scramble';
+    tiles.hidden = k !== 'scramble';
+    note.textContent = '';
     drawSlots();
-    if (speak) sayWord(word());
-    else peekWord();
+    if (k === 'hear') {
+      tools.replaceChildren(hearBtn(), peekBtn());
+      say();
+    } else if (k === 'look') {
+      look();
+    } else if (k === 'fix') {
+      showWrong();
+      tools.replaceChildren(...(speak ? [hearBtn()] : []));
+      note.textContent = 'Spell it right';
+      say();
+    } else {
+      used = (q().tiles ?? []).map(() => false);
+      tools.replaceChildren(...(speak ? [hearBtn()] : []));
+      drawTiles();
+      say();
+    }
   };
   const advance = (): void => {
     i++;
-    if (i >= words.length) return finish();
+    if (i >= qs.length) return finish();
     begin();
   };
   const hideAndRetry = (): void => {
     hideWord();
+    if (q().kind === 'fix') showWrong();
     gotIt.hidden = true;
     waiting = false;
     typed = '';
     note.textContent = 'Your turn';
     drawSlots();
   };
+  const right = (first: boolean): void => {
+    waiting = true;
+    const counts = first && !helped;
+    if (counts) firstTry++;
+    else retry++;
+    noteSpell(st, word(), q().kind, counts);
+    dots.mark(i, counts ? 'first' : 'retry');
+    pw.update(drillPoints(firstTry, retry));
+    card.classList.add('right');
+    hideWord();
+    streak = counts ? streak + 1 : 0;
+    bestStreak = Math.max(bestStreak, streak);
+    const storm = streak > 0 && streak % 3 === 0;
+    dragon.blast(storm);
+    if (storm) {
+      note.textContent = `⚡ Rune storm! ${streak} in a row`;
+      sfx.dash();
+    } else sfx.coin();
+    timer = window.setTimeout(advance, storm ? 1100 : 750);
+  };
   const check = (): void => {
-    if (waiting || !typed) return;
+    if (waiting || !typed || isScramble()) return;
     const w = word();
     tries++;
-    if (spelledRight(w, typed)) {
-      waiting = true;
-      const first = tries === 1;
-      if (first) firstTry++;
-      else retry++;
-      noteAnswer(st.log, w, first);
-      dots.mark(i, first ? 'first' : 'retry');
-      meter.update(drillPoints(firstTry, retry));
-      card.classList.add('right');
-      hideWord();
-      sfx.coin();
-      setTimeout(advance, 700);
-      return;
-    }
+    if (spelledRight(w, typed)) return right(tries === 1);
     sfx.miss();
     replay(card, 'shake');
+    streak = 0;
     waiting = true;
     showWord(letterMarks(w, typed));
     if (tries === 1) {
-      noteAnswer(st.log, w, false);
+      noteSpell(st, w, q().kind, false);
+      note.textContent = '';
       gotIt.hidden = false;
       gotIt.focus();
       return;
@@ -166,10 +426,21 @@ export const spellRound = (levelId: string) => (root: HTMLElement): (() => void)
     next.focus();
   };
   const onKey = (k: string): void => {
+    if (i < 0) {
+      if (k === 'enter') start();
+      return;
+    }
     if (waiting) {
       if (k !== 'enter') return;
       if (!gotIt.hidden) hideAndRetry();
       else if (!next.hidden) advance();
+      else if (q().kind === 'look') endLook();
+      return;
+    }
+    if (isScramble()) {
+      const t = q().tiles ?? [];
+      const n = t.findIndex((ch, j) => !used[j] && ch === k);
+      if (/^[a-z]$/.test(k)) tapTile(n >= 0 ? n : t.findIndex((_, j) => !used[j]));
       return;
     }
     if (k === 'enter') return check();
@@ -182,9 +453,10 @@ export const spellRound = (levelId: string) => (root: HTMLElement): (() => void)
   const finish = (): void => {
     if (canSpeak()) speechSynthesis.cancel();
     const reward = recordDrill(p, { mode: 'spelling', firstTry, retry, durationMs: Date.now() - started });
+    const runes = noteRunes(st, activeDragon(p));
     persist();
     refreshEmbers();
-    drillResult(root, p, 'spelling', { title: firstTry >= words.length - 1 ? 'Super speller!' : 'Round done!', firstTry, total: words.length, reward, again: () => go(spellRound(level.id)), levels: () => go(spellingHome) });
+    result(root, p, { firstTry, total: qs.length, bestStreak, reward, runes, levelBefore, again: () => go(towerRound(src)) });
   };
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal-backdrop')) return;
@@ -196,16 +468,73 @@ export const spellRound = (levelId: string) => (root: HTMLElement): (() => void)
   };
   window.addEventListener('keydown', onKeyDown);
 
-  root.append(
-    topBar(() => go(spellingHome), 'Spelling'),
-    h('main', { class: 'drill-play spell-play' }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, level.label), dots.el, meter.el), card, note, gotIt, next, letterPad(onKey)),
+  // The rule card: the unit's idea in one line. Its Start tap also lets Safari speak.
+  const start = (): void => {
+    if (i >= 0) return;
+    sfx.click();
+    card.replaceChildren(kind, tools, shown, slots);
+    card.classList.remove('rt-intro');
+    advance();
+  };
+  card.classList.add('rt-intro');
+  card.append(
+    from.rune ? svg(runeSvg(from.rune, 'rune intro-rune'), '') : h('span', { class: 'intro-icon', 'aria-hidden': 'true' }, '📜'),
+    h('strong', { class: 'rt-intro-title' }, from.label),
+    h('p', { class: 'rt-tip' }, from.tip),
+    button('▶ Start', start, 'btn rt-start'),
   );
-  document.body.classList.add('drill-fit', 'theme-spelling');
-  begin();
+
+  root.append(
+    topBar(() => go(spellingHome), 'Tower'),
+    h('main', { class: 'drill-play spell-play rt-play' }, h('div', { class: 'drill-head' }, dragon.el, dots.el, pw.el), card, note, gotIt, next, letters, tiles),
+  );
+  document.body.classList.add('drill-fit', ...THEME);
   return () => {
-    clearTimeout(peekTimer);
-    document.body.classList.remove('drill-fit', 'theme-spelling');
+    clearTimeout(timer);
+    document.body.classList.remove('drill-fit', ...THEME);
     window.removeEventListener('keydown', onKeyDown);
     if (canSpeak()) speechSynthesis.cancel();
   };
 };
+
+// ---------- The finish card ----------
+
+function result(
+  root: HTMLElement,
+  p: Profile,
+  o: { firstTry: number; total: number; bestStreak: number; reward: ReturnType<typeof recordDrill>; runes: string[]; levelBefore: number; again: () => void },
+): void {
+  const d = activeDragon(p);
+  const card = (icon: Node | string, value: string, label: string, cls = ''): HTMLElement =>
+    h('div', { class: `lr-card ${cls}` }, typeof icon === 'string' ? h('span', { class: 'lr-icon', 'aria-hidden': 'true' }, icon) : icon, h('strong', {}, value), h('small', {}, label));
+  const after = powerLevel(d);
+  const opened = d ? powersBetween(d, o.levelBefore, after) : [];
+  const levelUp = after > o.levelBefore;
+  const unit = o.runes.length ? unitById(o.runes[0]) : null;
+  const cards = [
+    card('⭐', `${o.firstTry}/${o.total}`, 'First try'),
+    card('🔥', `+${o.reward.embers}`, 'Embers'),
+    card('✨', `+${o.reward.points}`, d ? 'Power' : 'For your first dragon'),
+    o.bestStreak >= 3 ? card('⚡', `${o.bestStreak}`, 'In a row') : null,
+    ...opened.map((pw) => card(pw.icon, pw.name, 'New power', 'gold')),
+    ...o.runes.map((r) => card(svg(runeSvg(r, 'rune lr-rune'), 'lr-icon'), unitById(r)?.label ?? '', 'Rune carved', 'gold rune-card')),
+  ];
+  const dragon = powerDragon(d, `modal-dragon rt-result-dragon${levelUp ? ' level-up' : ''}`, 'flap');
+  const title = unit ? 'New rune!' : levelUp ? `Power ${after}!` : o.firstTry >= o.total - 1 ? 'Super speller!' : 'Round done!';
+  const modal = h(
+    'div',
+    { class: 'modal-backdrop' },
+    h(
+      'div',
+      { class: 'modal lesson-result drill-result result-spelling rt-result' },
+      dragon.el,
+      h('h2', {}, title),
+      h('div', { class: 'lr-cards' }, ...cards),
+      finishBar(button('↻ Again', o.again), [button('Tower', () => go(spellingHome), 'btn ghost small')]),
+    ),
+  );
+  root.append(modal);
+  setTimeout(() => dragon.blast(levelUp || !!unit), 300);
+  if (levelUp || unit) sfx.fanfare();
+  else sfx.cheer();
+}
