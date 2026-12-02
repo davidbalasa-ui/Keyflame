@@ -18,6 +18,7 @@ import { raceMap } from './race';
 import { seasonButton } from './seasonPage';
 import { wing } from './wing';
 import { openRiders } from './riders';
+import { maybeKeepSafe } from '../keepSafe';
 import { riderLabel } from '../../game/wing';
 
 /** Rider rank grows with total practice, so it always moves forward. */
@@ -178,7 +179,7 @@ export const hub = (root: HTMLElement): (() => void) => {
       ),
     );
     root.append(modal);
-  }
+  } else maybeKeepSafe(root);
   return () => {
     stopTabs();
     document.body.classList.remove('hub-fit');

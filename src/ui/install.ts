@@ -49,3 +49,6 @@ export async function installApp(): Promise<void> {
 export function onInstallChange(fn: () => boolean | void): void {
   listeners.add(fn);
 }
+
+/** iPad and iPhone, where only a Home Screen icon stops Safari clearing saves after a week. */
+export const isAppleTouch = (): boolean => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

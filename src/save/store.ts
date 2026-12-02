@@ -542,3 +542,44 @@ export function importBackupCode(code: string): Profile | null {
     return null;
   }
 }
+
+/**
+ * Every rider on the device as one code, the playing rider first. Used to carry dragons
+ * from Safari into the Home Screen app, which starts with its own empty storage.
+ */
+export function exportCarryCode(profiles: Profile[], activeId: string | null): string {
+  const first = profiles.filter((p) => p.id === activeId);
+  return [...first, ...profiles.filter((p) => p.id !== activeId)].map(exportBackupCode).join('\n');
+}
+
+/** Reads one or more backup codes (each starts KF1-). Broken pieces are skipped. */
+export function importCarryCode(text: string): Profile[] {
+  const pieces = text.trim().split(/\s+/).filter((s) => s.startsWith('KF1-'));
+  const out = pieces.map(importBackupCode).filter((p): p is Profile => !!p);
+  // One code split over lines by a chat app or notes: read it whole.
+  if (!out.length) {
+    const one = importBackupCode(text);
+    if (one) out.push(one);
+  }
+  return out;
+}
+
+/**
+ * Adds carried riders to a save. The same rider (same id) is replaced only by one with at
+ * least as much progress, so an old copy never wipes newer play. Returns the riders now in
+ * the save that came from `incoming`.
+ */
+export function carryIn(save: SaveData, incoming: Profile[]): Profile[] {
+  const landed: Profile[] = [];
+  for (const p of incoming) {
+    const i = save.profiles.findIndex((x) => x.id === p.id);
+    if (i >= 0) {
+      if (p.totals.embersEarned >= save.profiles[i].totals.embersEarned) save.profiles[i] = p;
+      landed.push(save.profiles[i]);
+    } else if (save.profiles.length < MAX_PROFILES) {
+      save.profiles.push(p);
+      landed.push(p);
+    }
+  }
+  return landed;
+}
