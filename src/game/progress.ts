@@ -7,6 +7,7 @@ import { mergeKeyStats, type SessionSummary } from '../engine/typing';
 import { MARKINGS, NAME_ENDS, NAME_STARTS, TRIBES, rollMarking, rollPalette, stageFor, type Stage, type TribeId } from './dragons';
 import { LESSON_LOG_MAX, isStarglint, today, type InputMode, type OwnedDragon, type Profile } from '../save/store';
 import { courseById } from './courses';
+import { growthLevel } from './dragonGrowth';
 import { bumpStreak } from './streak';
 import { noteSeasonLesson, noteSeasonRace, rollSeasonPalette, type ChallengeState } from './seasons';
 
@@ -173,8 +174,11 @@ export function recordPractice(p: Profile, s: SessionSummary): Omit<TypingReward
   return applySession(p, s);
 }
 
-/** Warmth and embers per Math or Spelling answer: about what a lesson pays per minute. */
-export const DRILL_PAY = { firstTry: 8, retry: 4, embersBase: 3 };
+/**
+ * What a Math or Spelling answer pays. Points go to the dragon (Strength from Math, Power
+ * from Spelling); embers go to the rider. Eggs stay typing's job: these never warm the nest.
+ */
+export const DRILL_PAY = { firstTry: 10, retry: 5, embersBase: 3 };
 
 export interface DrillRound {
   mode: 'math' | 'spelling';
@@ -183,33 +187,44 @@ export interface DrillRound {
   durationMs: number;
 }
 
-/**
- * A finished Math or Spelling round. It warms the same egg and grows the same dragon as
- * typing, but it never changes typing records, lessons, races or the daily flight.
- */
-export function recordDrill(p: Profile, r: DrillRound): TypingRewards {
+export interface DrillRewards {
+  embers: number;
+  /** Strength (math) or Power (spelling) added to the dragon, banked when there is none. */
+  points: number;
+  dragonId: string | null;
+  /** Level before and after, so the finish card can celebrate a level up. */
+  levelBefore: number;
+  levelAfter: number;
+  newEgg: TribeId | null;
+}
+
+export const drillPoints = (firstTry: number, retry: number): number => firstTry * DRILL_PAY.firstTry + retry * DRILL_PAY.retry;
+
+/** A finished Math or Spelling round. It never changes typing records, lessons, races, eggs or the daily flight. */
+export function recordDrill(p: Profile, r: DrillRound): DrillRewards {
   rollDaily(p);
   p.totals.minutes += r.durationMs / 60000;
-  const earned = r.firstTry * DRILL_PAY.firstTry + r.retry * DRILL_PAY.retry;
-  let warmthAdded = 0;
-  if (p.nest) {
-    warmthAdded = Math.min(earned, Math.max(0, hatchNeed(p, p.nest.tribe) - p.nest.warmth));
-    p.nest.warmth += warmthAdded;
-  }
-  let grewTo: Stage | null = null;
+  const mode = (p[r.mode] ??= { log: {}, rounds: 0 });
+  mode.rounds++;
+  let points = drillPoints(r.firstTry, r.retry);
+  const key = r.mode === 'math' ? 'might' : 'spark';
   const d = activeDragon(p);
+  let levelBefore = 0;
+  let levelAfter = 0;
   if (d) {
-    const before = stageFor(d.xp);
-    d.xp += earned;
-    const after = stageFor(d.xp);
-    if (after !== before) grewTo = after;
+    // Points earned before the first hatch go to the first dragon.
+    points += mode.bank ?? 0;
+    mode.bank = 0;
+    levelBefore = growthLevel(d[key] ?? 0);
+    d[key] = (d[key] ?? 0) + points;
+    levelAfter = growthLevel(d[key]!);
+  } else {
+    mode.bank = (mode.bank ?? 0) + points;
   }
   const embers = DRILL_PAY.embersBase + r.firstTry;
   p.embers += embers;
   p.totals.embersEarned += embers;
-  const mode = (p[r.mode] ??= { log: {}, rounds: 0 });
-  mode.rounds++;
-  return { embers, warmthAdded, grewTo, newEgg: checkMilestones(p), eggReady: eggProgress(p) >= 1 };
+  return { embers, points, dragonId: d?.id ?? null, levelBefore, levelAfter, newEgg: checkMilestones(p) };
 }
 
 /** Embers for a race: a floor for finishing, more for clean typing and placing well. */

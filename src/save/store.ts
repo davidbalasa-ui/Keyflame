@@ -27,6 +27,10 @@ export interface OwnedDragon {
   stars?: number;
   /** Starglint only: race without key hints, the rider's choice. */
   noHints?: boolean;
+  /** Strength from Math: makes the dragon bigger and stronger (game/dragonGrowth.ts). */
+  might?: number;
+  /** Power from Spelling: unlocks breath, bolt, trail and aura effects (game/dragonGrowth.ts). */
+  spark?: number;
 }
 
 /** The supporter pack's own dragon. It sits outside every tribe, set and perk. */
@@ -175,6 +179,8 @@ export interface Profile {
 export interface DrillProgress {
   log: Record<string, { b: number; d: string }>;
   rounds: number;
+  /** Points earned before the rider had a dragon; the next dragon gets them. */
+  bank?: number;
   /** The level picked last time. */
   level?: string;
 }

@@ -75,6 +75,10 @@ const SCREENS = [
   ['class join', ['.class-chip']],
   ['nest', ['.tab-dragon']],
   ['codex', ['.tab-dragon', '.seg >> nth=1']],
+  ['math', ['.chip-math']],
+  ['math round', ['.chip-math', '.drill-go']],
+  ['spelling', ['.chip-spell']],
+  ['spelling round', ['.chip-spell', '.drill-go']],
 ];
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
@@ -177,6 +181,15 @@ for (const size of SIZES) {
     }
     await page.waitForTimeout(150);
     await check(name);
+    if (name.endsWith(' round')) {
+      // Math and Spelling rounds fit one screen: the whole pad and the question card show without scrolling.
+      const cut = await page.evaluate(() => {
+        const pad = document.querySelector('.tap-pad')?.getBoundingClientRect();
+        const card = document.querySelector('.drill-card')?.getBoundingClientRect();
+        return !pad || !card || pad.bottom > innerHeight + 1 || card.height < 60 || (card.right > pad.left && card.left < pad.right && card.bottom > pad.top + 1) || document.documentElement.scrollHeight > innerHeight + 1;
+      });
+      if (cut) failures.push(`${label} ${name}: the question or the pad is cut off`);
+    }
     if (size.fit && (name === 'race' || name === 'lesson')) {
       // The whole guide keyboard (space bar included) is on screen without scrolling.
       const cut = await page.evaluate(() => {
@@ -208,4 +221,4 @@ if (failures.length) {
   console.error('Sideways scrolling found:\n  ' + failures.join('\n  '));
   process.exit(1);
 }
-console.log(`${ENGINE}: no sideways scrolling on ${SCREENS.length + 4} screens at ${SIZES.length} sizes, the home screen fits without scrolling, races and lessons fit short laptop screens, and a real key press puts the tap keyboard away on tablets.`);
+console.log(`${ENGINE}: no sideways scrolling on ${SCREENS.length + 4} screens at ${SIZES.length} sizes, the home screen fits without scrolling, races and lessons fit short laptop screens, Math and Spelling rounds fit one screen, and a real key press puts the tap keyboard away on tablets.`);

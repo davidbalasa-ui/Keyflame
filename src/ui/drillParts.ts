@@ -1,9 +1,10 @@
 // Pieces shared by the Math and Spelling screens: the level grid, the round's dots,
 // the big tap pads and the finish card.
 
-import type { TypingRewards } from '../game/progress';
-import { activeDragon, keysToHatch } from '../game/progress';
+import type { DrillRewards } from '../game/progress';
+import { activeDragon } from '../game/progress';
 import { dragonSvg, stageFor } from '../game/dragons';
+import { growthLevel, growthProgress } from '../game/dragonGrowth';
 import type { DrillProgress, Profile } from '../save/store';
 import { button, h, svg, type Child } from './dom';
 import { finishBar } from './finishBar';
@@ -107,30 +108,66 @@ export function letterPad(onKey: (k: string) => void): HTMLElement {
   );
 }
 
+export type DrillMode = 'math' | 'spelling';
+export const GROWTH_WORD: Record<DrillMode, { name: string; icon: string }> = {
+  math: { name: 'Strength', icon: '💪' },
+  spelling: { name: 'Power', icon: '✨' },
+};
+
+/**
+ * The dragon this round grows, with its Strength (Math) or Power (Spelling) bar. It fills as
+ * answers come in. A rider with no dragon yet sees an egg: the points wait for the first hatch.
+ */
+export function growthMeter(p: Profile, mode: DrillMode): { el: HTMLElement; update: (earned: number) => void } {
+  const d = activeDragon(p);
+  const key = mode === 'math' ? 'might' : 'spark';
+  const word = GROWTH_WORD[mode];
+  const base = d ? d[key] ?? 0 : drillState(p, mode).bank ?? 0;
+  const fill = h('span', {});
+  const label = h('small', { class: 'gm-label' });
+  const el = h(
+    'div',
+    { class: `growth-meter gm-${mode}` },
+    d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), 'gm-dragon') : h('span', { class: 'gm-egg', 'aria-hidden': 'true' }, '🥚'),
+    h('span', { class: 'gm-bar', 'aria-hidden': 'true' }, fill),
+    label,
+  );
+  const update = (earned: number): void => {
+    const pts = base + earned;
+    fill.style.width = `${Math.round(growthProgress(pts) * 100)}%`;
+    label.textContent = d ? `${word.icon} ${word.name} ${growthLevel(pts)}` : `${word.icon} ${pts}`;
+  };
+  update(0);
+  return { el, update };
+}
+
 /** The finish card: picture cards, then the usual Home / Nest / play-again bar. */
-export function drillResult(root: HTMLElement, p: Profile, o: { title: string; firstTry: number; total: number; reward: TypingRewards; again: () => void; levels: () => void }): void {
-  const left = keysToHatch(p);
+export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: { title: string; firstTry: number; total: number; reward: DrillRewards; again: () => void; levels: () => void }): void {
   const card = (icon: string, value: string, label: string, cls = ''): HTMLElement =>
     h('div', { class: `lr-card ${cls}` }, h('span', { class: 'lr-icon', 'aria-hidden': 'true' }, icon), h('strong', {}, value), h('small', {}, label));
   const d = activeDragon(p);
+  const word = GROWTH_WORD[mode];
+  const r = o.reward;
+  const levelUp = r.levelAfter > r.levelBefore;
   const cards = [
     card('⭐', `${o.firstTry}/${o.total}`, 'First try'),
-    card('🔥', `+${o.reward.embers}`, 'Embers'),
-    o.reward.warmthAdded ? card('🥚', `+${o.reward.warmthAdded}`, 'Egg warmth') : null,
-    o.reward.eggReady ? card('🐣', 'Ready!', 'Egg can hatch', 'gold') : p.nest && left > 0 ? card('🥚', String(left), 'To hatch') : null,
+    card('🔥', `+${r.embers}`, 'Embers'),
+    card(word.icon, `+${r.points}`, d ? word.name : 'For your first dragon'),
+    levelUp ? card('🆙', `${word.name} ${r.levelAfter}`, d?.name ?? '', 'gold') : null,
   ];
   const modal = h(
     'div',
     { class: 'modal-backdrop' },
     h(
       'div',
-      { class: 'modal lesson-result drill-result' },
-      d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), 'modal-dragon') : null,
-      h('h2', {}, o.title),
+      { class: `modal lesson-result drill-result result-${mode}` },
+      d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), `modal-dragon${levelUp ? ' level-up' : ''}`) : null,
+      h('h2', {}, levelUp ? `${d?.name ?? 'Your dragon'} grew!` : o.title),
       h('div', { class: 'lr-cards' }, ...cards),
       finishBar(button('↻ Again', o.again), [button('Levels', o.levels, 'btn ghost small')]),
     ),
   );
   root.append(modal);
-  sfx.cheer();
+  if (levelUp) sfx.fanfare();
+  else sfx.cheer();
 }

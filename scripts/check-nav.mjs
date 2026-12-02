@@ -44,6 +44,10 @@ const SCREENS = [
   ['codex', ['.tab-dragon', '.seg >> nth=1'], { home: true }],
   ['lesson', ['.tile-lessons', '.lesson-tile >> nth=0'], { exit: true }],
   ['race', ['.tile-race', '.course-card >> nth=0'], { exit: true }],
+  ['math', ['.chip-math'], { home: true }],
+  ['math round', ['.chip-math', '.drill-go'], { exit: true }],
+  ['spelling', ['.chip-spell'], { home: true }],
+  ['spelling round', ['.chip-spell', '.drill-go'], { exit: true }],
 ];
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
@@ -122,6 +126,32 @@ for (const size of SIZES) {
     await page.waitForTimeout(200);
     await expect(name, need);
   }
+
+  // keyflame.org/math: answer a whole round, check the finish card, and Back steps Math round > Math > Home.
+  await page.goto(`${URL}math/`);
+  await page.waitForSelector('.drill-go');
+  await page.click('.drill-go');
+  for (let i = 0; i < 10; i++) {
+    const q = await page.locator('.mq-text').textContent();
+    const [a, op, b] = q.split(' ');
+    const ans = op === '+' ? +a + +b : op === '−' ? a - b : op === '×' ? a * b : a / b;
+    await page.keyboard.type(String(ans));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(750);
+  }
+  if (!(await page.locator('.drill-result').count())) failures.push(`${label} math: no finish card after a round`);
+  else await expect('math finish', { home: true, nest: true });
+  await page.click('.drill-result .fin-go').catch(() => failures.push(`${label} math: no Again button`));
+  await page.waitForSelector('.math-play', { timeout: 3000 }).catch(() => failures.push(`${label} math: Again did not start a round`));
+  await page.click('.top-back');
+  if (!(await page.locator('.math-home').count())) failures.push(`${label} math: Back from a round does not go to Math`);
+  await page.click('.top-back');
+  if (!(await page.locator('.hub.home').count())) failures.push(`${label} math: Back from Math does not go Home`);
+  await page.goto(`${URL}spelling/`);
+  await page.waitForSelector('.spell-home');
+  await page.click('.drill-go');
+  await page.click('.top-back');
+  if (!(await page.locator('.spell-home').count())) failures.push(`${label} spelling: Back from a round does not go to Spelling`);
 
   // Finish a lesson, then check the results, then make sure Home really goes home.
   await page.goto(URL);

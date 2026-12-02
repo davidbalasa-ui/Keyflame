@@ -4,12 +4,11 @@
 
 import { SPELL_LEVELS, spellLevel } from '../../content/spelling';
 import { noteAnswer, pickRound } from '../../game/drill';
-import { DRILL_PAY, recordDrill } from '../../game/progress';
+import { drillPoints, recordDrill } from '../../game/progress';
 import { letterMarks, spellProgress, spelledRight, suggestedSpellLevel } from '../../game/spelling';
 import { go, persist, profile } from '../app';
 import { button, h, replay } from '../dom';
-import { ROUND_SIZE, drillResult, drillState, letterPad, levelGrid, roundDots } from '../drillParts';
-import { eggMeter } from '../eggMeter';
+import { ROUND_SIZE, drillResult, drillState, growthMeter, letterPad, levelGrid, roundDots } from '../drillParts';
 import { sfx } from '../sound';
 import { hub, refreshEmbers, topBar } from './hub';
 
@@ -37,7 +36,8 @@ export function sayWord(word: string): void {
   speechSynthesis.speak(u);
 }
 
-export const spellingHome = (root: HTMLElement): void => {
+export const spellingHome = (root: HTMLElement): (() => void) => {
+  document.body.classList.add('theme-spelling');
   const p = profile();
   const st = drillState(p, 'spelling');
   const tiles = SPELL_LEVELS.map((l) => ({ id: l.id, label: l.label, sample: l.sample, ...spellProgress(st.log, l) }));
@@ -46,6 +46,7 @@ export const spellingHome = (root: HTMLElement): void => {
     topBar(() => go(hub), 'Home'),
     h('main', { class: 'drill-home spell-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔤 '), 'Spelling'), levelGrid(tiles, suggested, (id) => go(spellRound(id)))),
   );
+  return () => document.body.classList.remove('theme-spelling');
 };
 
 const PEEK_MS = 1600;
@@ -68,7 +69,7 @@ export const spellRound = (levelId: string) => (root: HTMLElement): (() => void)
   let peekTimer = 0;
 
   const dots = roundDots(words.length);
-  const meter = eggMeter(p);
+  const meter = growthMeter(p, 'spelling');
   const slots = h('div', { class: 'spell-slots', 'aria-live': 'polite' });
   const reveal = h('div', { class: 'spell-reveal', 'aria-live': 'polite' });
   const hear = button(h('span', {}, '🔊 Hear it'), () => (sfx.click(), sayWord(words[i])), 'btn spell-hear');
@@ -143,7 +144,7 @@ export const spellRound = (levelId: string) => (root: HTMLElement): (() => void)
       else retry++;
       noteAnswer(st.log, w, first);
       dots.mark(i, first ? 'first' : 'retry');
-      meter.update(firstTry * DRILL_PAY.firstTry + retry * DRILL_PAY.retry);
+      meter.update(drillPoints(firstTry, retry));
       card.classList.add('right');
       hideWord();
       sfx.coin();
@@ -183,7 +184,7 @@ export const spellRound = (levelId: string) => (root: HTMLElement): (() => void)
     const reward = recordDrill(p, { mode: 'spelling', firstTry, retry, durationMs: Date.now() - started });
     persist();
     refreshEmbers();
-    drillResult(root, p, { title: firstTry >= words.length - 1 ? 'Super speller!' : 'Round done!', firstTry, total: words.length, reward, again: () => go(spellRound(level.id)), levels: () => go(spellingHome) });
+    drillResult(root, p, 'spelling', { title: firstTry >= words.length - 1 ? 'Super speller!' : 'Round done!', firstTry, total: words.length, reward, again: () => go(spellRound(level.id)), levels: () => go(spellingHome) });
   };
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal-backdrop')) return;
@@ -199,9 +200,11 @@ export const spellRound = (levelId: string) => (root: HTMLElement): (() => void)
     topBar(() => go(spellingHome), 'Spelling'),
     h('main', { class: 'drill-play spell-play' }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, level.label), dots.el, meter.el), card, note, gotIt, next, letterPad(onKey)),
   );
+  document.body.classList.add('drill-fit', 'theme-spelling');
   begin();
   return () => {
     clearTimeout(peekTimer);
+    document.body.classList.remove('drill-fit', 'theme-spelling');
     window.removeEventListener('keydown', onKeyDown);
     if (canSpeak()) speechSynthesis.cancel();
   };

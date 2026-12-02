@@ -4,15 +4,15 @@
 
 import { MATH_LEVELS, factById, factText, isRight, levelProgress, mathLevel, suggestedMathLevel } from '../../game/math';
 import { noteAnswer, pickRound } from '../../game/drill';
-import { DRILL_PAY, recordDrill } from '../../game/progress';
+import { drillPoints, recordDrill } from '../../game/progress';
 import { go, persist, profile } from '../app';
 import { button, h, replay } from '../dom';
-import { ROUND_SIZE, drillResult, drillState, levelGrid, numberPad, roundDots } from '../drillParts';
-import { eggMeter } from '../eggMeter';
+import { ROUND_SIZE, drillResult, drillState, growthMeter, levelGrid, numberPad, roundDots } from '../drillParts';
 import { sfx } from '../sound';
 import { hub, refreshEmbers, topBar } from './hub';
 
-export const mathHome = (root: HTMLElement): void => {
+export const mathHome = (root: HTMLElement): (() => void) => {
+  document.body.classList.add('theme-math');
   const p = profile();
   const st = drillState(p, 'math');
   const tiles = MATH_LEVELS.map((l) => ({ id: l.id, label: l.label, sample: l.sample, ...levelProgress(st.log, l) }));
@@ -21,6 +21,7 @@ export const mathHome = (root: HTMLElement): void => {
     topBar(() => go(hub), 'Home'),
     h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), levelGrid(tiles, suggested, (id) => go(mathRound(id)))),
   );
+  return () => document.body.classList.remove('theme-math');
 };
 
 export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) => {
@@ -38,7 +39,7 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
   let waiting = false;
 
   const dots = roundDots(ids.length);
-  const meter = eggMeter(p);
+  const meter = growthMeter(p, 'math');
   const question = h('span', { class: 'mq-text' });
   const answer = h('span', { class: 'mq-answer', 'aria-live': 'polite' });
   const card = h('div', { class: 'drill-card math-card' }, question, h('span', { class: 'mq-eq', 'aria-hidden': 'true' }, '='), answer);
@@ -80,7 +81,7 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
       else retry++;
       noteAnswer(st.log, f.id, first);
       dots.mark(i, first ? 'first' : 'retry');
-      meter.update(firstTry * DRILL_PAY.firstTry + retry * DRILL_PAY.retry);
+      meter.update(drillPoints(firstTry, retry));
       card.classList.add('right');
       sfx.coin();
       setTimeout(advance, 650);
@@ -121,7 +122,7 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
     const reward = recordDrill(p, { mode: 'math', firstTry, retry, durationMs: Date.now() - started });
     persist();
     refreshEmbers();
-    drillResult(root, p, { title: firstTry >= ids.length - 1 ? 'Sparkling!' : 'Round done!', firstTry, total: ids.length, reward, again: () => go(mathRound(level.id)), levels: () => go(mathHome) });
+    drillResult(root, p, 'math', { title: firstTry >= ids.length - 1 ? 'Sparkling!' : 'Round done!', firstTry, total: ids.length, reward, again: () => go(mathRound(level.id)), levels: () => go(mathHome) });
   };
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal-backdrop')) return;
@@ -137,6 +138,10 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
     topBar(() => go(mathHome), 'Math'),
     h('main', { class: 'drill-play math-play' }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, level.label), dots.el, meter.el), card, note, next, numberPad(onKey)),
   );
+  document.body.classList.add('drill-fit', 'theme-math');
   begin();
-  return () => window.removeEventListener('keydown', onKeyDown);
+  return () => {
+    document.body.classList.remove('drill-fit', 'theme-math');
+    window.removeEventListener('keydown', onKeyDown);
+  };
 };
