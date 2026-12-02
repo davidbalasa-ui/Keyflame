@@ -9,7 +9,8 @@ import { go, persist, profile } from '../app';
 import { button, h, replay } from '../dom';
 import { ROUND_SIZE, drillResult, drillState, growthMeter, levelGrid, numberPad, roundDots } from '../drillParts';
 import { sfx } from '../sound';
-import { GRADES, gradeLabel, skillsIn } from '../../game/mathSkills/catalog';
+import { GRADES, gradeLabel, skillById, skillsIn } from '../../game/mathSkills/catalog';
+import { flushSkillScores, refreshAssignments } from '../classMath';
 import type { GradeId, MathSkill } from '../../game/mathSkills/types';
 import { MASTERED, type SkillRecord } from '../../game/smartScore';
 import { sheet } from '../picker';
@@ -17,8 +18,13 @@ import { mathSkill, scoreBar } from './mathSkill';
 import { meteorDefense } from './meteor';
 import { hub, refreshEmbers, topBar } from './hub';
 
-/** The tabs across the top of Math: Spark facts, then every grade. */
-const TABS: Array<{ id: 'facts' | GradeId; label: string }> = [{ id: 'facts', label: 'Facts' }, ...GRADES.map((g) => ({ id: g.id, label: g.short }))];
+type TabId = 'class' | 'facts' | GradeId;
+/** The tabs across the top of Math: what the wing assigned (if anything), Spark facts, then every grade. */
+const tabsFor = (assigned: boolean): Array<{ id: TabId; label: string }> => [
+  ...(assigned ? [{ id: 'class' as const, label: '📌' }] : []),
+  { id: 'facts', label: 'Facts' },
+  ...GRADES.map((g) => ({ id: g.id, label: g.short })),
+];
 
 /** A skill's badge: its SmartScore, or a star once mastered. */
 function scoreBadge(rec: SkillRecord | undefined): HTMLElement | null {
@@ -55,9 +61,9 @@ function playSheet(skill: MathSkill, rec: SkillRecord | undefined, from: HTMLEle
 }
 
 /** Every skill in one grade, grouped by strand. */
-function gradeList(grade: GradeId, skills: Record<string, SkillRecord>): HTMLElement {
-  const list = skillsIn(grade);
-  const strands = [...new Set(list.map((s) => s.strand))];
+function skillList(list: MathSkill[], skills: Record<string, SkillRecord>, byGrade = false): HTMLElement {
+  const groups = byGrade ? [...new Set(list.map((s) => gradeLabel(s.grade)))] : [...new Set(list.map((s) => s.strand))];
+  const groupOf = (s: MathSkill): string => (byGrade ? gradeLabel(s.grade) : s.strand);
   const done = list.filter((s) => skills[s.id]?.mastered || (skills[s.id]?.best ?? 0) >= MASTERED).length;
   const tile = (s: MathSkill): HTMLElement => {
     const rec = skills[s.id];
@@ -73,7 +79,7 @@ function gradeList(grade: GradeId, skills: Record<string, SkillRecord>): HTMLEle
     'div',
     { class: 'skill-list' },
     h('p', { class: 'skill-count' }, `⭐ ${done} of ${list.length} mastered`),
-    ...strands.map((st) => h('section', { class: 'strand' }, h('h2', { class: 'strand-name' }, st), h('div', { class: 'skill-grid' }, ...list.filter((s) => s.strand === st).map(tile)))),
+    ...groups.map((g) => h('section', { class: 'strand' }, h('h2', { class: 'strand-name' }, g), h('div', { class: 'skill-grid' }, ...list.filter((s) => groupOf(s) === g).map(tile)))),
   );
 }
 
@@ -81,39 +87,62 @@ export const mathHome = (root: HTMLElement): (() => void) => {
   document.body.classList.add('theme-math');
   const p = profile();
   const st = drillState(p, 'math');
-  let tab: 'facts' | GradeId = st.grade && TABS.some((t) => t.id === st.grade) ? (st.grade as GradeId | 'facts') : 'facts';
+  const family = p.wingKind === 'family';
+  const assignedSkills = (): MathSkill[] => (st.assigned?.items ?? []).map((id) => skillById(id)).filter((s): s is MathSkill => !!s);
+  let tabs: Array<{ id: TabId; label: string }> = [];
+  let tabButtons: HTMLButtonElement[] = [];
+  const tabRow = h('div', { class: 'grade-tabs', role: 'tablist', 'aria-label': 'Pick a grade' });
   const body = h('div', { class: 'math-tab-body' });
-  const tabs = TABS.map((t) =>
-    button(t.label, () => (sfx.click(), show(t.id)), 'grade-tab', { role: 'tab', 'aria-label': t.id === 'facts' ? 'Spark facts' : gradeLabel(t.id as GradeId) }),
-  );
-  const show = (id: 'facts' | GradeId): void => {
-    tab = id;
-    st.grade = id;
-    persist();
-    tabs.forEach((b, i) => {
-      const on = TABS[i].id === id;
+  let tab: TabId = 'facts';
+  const label = (id: TabId): string => (id === 'class' ? (family ? 'From your grown-up' : 'From your teacher') : id === 'facts' ? 'Spark facts' : gradeLabel(id));
+  const drawTabs = (): void => {
+    tabs = tabsFor(assignedSkills().length > 0);
+    tabButtons = tabs.map((t) => button(t.label, () => (sfx.click(), show(t.id, true)), `grade-tab${t.id === 'class' ? ' tab-class' : ''}`, { role: 'tab', 'aria-label': label(t.id) }) as HTMLButtonElement);
+    tabRow.replaceChildren(...tabButtons);
+  };
+  const show = (id: TabId, picked = false): void => {
+    tab = tabs.some((t) => t.id === id) ? id : 'facts';
+    if (picked) {
+      st.grade = tab;
+      persist();
+    }
+    tabButtons.forEach((b, i) => {
+      const on = tabs[i].id === tab;
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     });
-    body.replaceChildren(id === 'facts' ? factsGrid() : gradeList(id, st.skills ?? {}));
+    body.replaceChildren(
+      tab === 'facts'
+        ? factsGrid()
+        : tab === 'class'
+          ? h('div', { class: 'class-skills' }, h('h2', { class: 'class-skills-title' }, `📌 ${label('class')}`), skillList(assignedSkills(), st.skills ?? {}, true))
+          : skillList(skillsIn(tab), st.skills ?? {}),
+    );
   };
   const factsGrid = (): HTMLElement => {
     const tiles = MATH_LEVELS.map((l) => ({ id: l.id, label: l.label, sample: l.sample, ...levelProgress(st.log, l) }));
     const suggested = st.level && MATH_LEVELS.some((l) => l.id === st.level) ? st.level : suggestedMathLevel(st.log).id;
     return levelGrid(tiles, suggested, (id) => go(mathRound(id)));
   };
+  // Fresh lists from the wing open on their own tab, until the kid picks another.
+  const start = (): TabId => (st.assigned && st.grade !== 'facts' && !GRADES.some((g) => g.id === st.grade) ? 'class' : ((st.grade as TabId | undefined) ?? 'facts'));
   root.append(
     topBar(() => go(hub), 'Home'),
-    h(
-      'main',
-      { class: 'drill-home math-home' },
-      h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'),
-      h('div', { class: 'grade-tabs', role: 'tablist', 'aria-label': 'Pick a grade' }, ...tabs),
-      body,
-    ),
+    h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), tabRow, body),
   );
-  show(tab);
-  return () => document.body.classList.remove('theme-math');
+  drawTabs();
+  show(start());
+  let live = true;
+  void refreshAssignments(p, () => {
+    if (!live) return;
+    drawTabs();
+    show(st.assigned ? 'class' : tab === 'class' ? 'facts' : tab);
+  });
+  void flushSkillScores();
+  return () => {
+    live = false;
+    document.body.classList.remove('theme-math');
+  };
 };
 
 export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) => {

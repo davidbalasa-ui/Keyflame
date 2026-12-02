@@ -5,6 +5,7 @@
 import { LESSONS } from '../../content/lessons';
 import { lastActive, mergeRoster, nextBadge, riderNotes, ridersCsv, spacedCode, speedTrend, weekCompare, weekLabel, type DashRow, type Trend } from '../../game/classroom';
 import { removeRider, teacherRiderActivity, teacherRiders, teacherWeeks, type ActivityRow, type RiderRow, type TeacherClass, type WeekRow } from '../../net/classApi';
+import { mathSpellingPanel } from '../teacherMath';
 import { button, h, pct } from '../dom';
 import { badgeWord } from '../../game/badgeWord';
 import { joinLink } from '../../game/wing';
@@ -461,6 +462,7 @@ export function progressPanel(t: TeacherClass, rosterChanged: () => void): { el:
   const status = h('p', { class: 'fine', role: 'status' });
   const sortBar = h('div', { class: 'seg small', role: 'group', 'aria-label': 'Sort students' });
   const rows = (): Row[] => mergeRoster(readRoster(), riders);
+  const mathPanel = mathSpellingPanel(t, () => rows().flatMap((r) => (r.rider ? [{ id: r.rider.id, badge: r.badge, name: nameOf(r) }] : [])), isFamily(t));
 
   const drawTable = (): void => {
     sortBar.replaceChildren(
@@ -487,6 +489,7 @@ export function progressPanel(t: TeacherClass, rosterChanged: () => void): { el:
         chart.replaceChildren(weekChart(w));
         status.textContent = '';
         drawTable();
+        mathPanel.refresh();
       })
       .catch(() => {
         status.textContent = 'Can’t reach Keyflame right now. Check the Wi-Fi.';
@@ -539,6 +542,7 @@ export function progressPanel(t: TeacherClass, rosterChanged: () => void): { el:
       addMsg,
       h('p', { class: 'fine' }, isFamily(t) ? 'Tap a kid to see their lessons and speed over time, edit their name or badge number, or remove them. Speed is the average of their last five timed lessons and races.' : 'Tap a student to see their lessons and speed over time, edit their name or badge number, or delete them. Speed is the average of their last five timed lessons and races.'),
     ),
+    mathPanel.el,
   );
   refresh();
   const timer = window.setInterval(() => {

@@ -1,3 +1,5 @@
+import { MASTERED } from '../../game/smartScore';
+import { mathHome } from './math';
 import { ROWS } from '../../content/keyboard';
 import { achievements } from '../../game/achievements';
 import { lessonsPassed, personalBests, recentAccuracy, recentAccuracySeries, recentSessions, unitProgress } from '../../game/riderStats';
@@ -49,6 +51,26 @@ export function progressCharts(p: Profile): Array<HTMLElement | null> {
   ];
 }
 
+/** Math at a glance, once the rider has practised a skill: mastered, practised, Meteor Defense best. */
+function mathCard(p: Profile): HTMLElement | null {
+  const skills = Object.values(p.math?.skills ?? {}).filter((r) => r.n > 0);
+  if (!skills.length) return null;
+  const mastered = skills.filter((r) => r.mastered || r.best >= MASTERED).length;
+  return h(
+    'section',
+    { class: 'pg-card' },
+    h('div', { class: 'pg-card-head' }, h('h2', {}, '🔢 Math'), button('Open ›', () => (sfx.click(), go(mathHome)), 'btn ghost small')),
+    h(
+      'div',
+      { class: 'stat-tiles small' },
+      stat(String(mastered), 'Mastered', 'skills'),
+      stat(String(skills.length), 'Practised', 'skills'),
+      stat(String(skills.reduce((n, r) => n + r.n, 0)), 'Answered'),
+      stat(String(p.math?.meteorBest ?? 0), 'Meteor best'),
+    ),
+  );
+}
+
 export const progressPage = (root: HTMLElement): (() => void) => {
   const p = profile();
   const all = achievements(p);
@@ -91,6 +113,7 @@ export const progressPage = (root: HTMLElement): (() => void) => {
       ),
       trickyButton(),
       ...progressCharts(p),
+      mathCard(p),
       h(
         'section',
         { class: 'pg-card' },

@@ -15,6 +15,7 @@ import { button, h, replay, svg } from '../dom';
 import { drillResult, drillState, growthMeter } from '../drillParts';
 import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { sfx } from '../sound';
+import { flushSkillScores } from '../classMath';
 import { refreshEmbers, topBar } from './hub';
 import { MASTERY_BONUS, scoreBar, skillRecord } from './mathSkill';
 
@@ -212,6 +213,7 @@ export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLE
     const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, durationMs: Date.now() - started, bonus: masteredNow ? MASTERY_BONUS : undefined });
     persist();
     refreshEmbers();
+    void flushSkillScores();
     return reward;
   };
   const endWave = (): void => {

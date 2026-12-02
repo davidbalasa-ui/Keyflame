@@ -194,3 +194,45 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
   .meteor-label { font-size: 1.2rem; }
   .skill-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 }
+
+/* Teacher: assign math skills and spelling words, then see SmartScores. */
+.tms-panel h3 { margin: 14px 0 6px; font-size: 1rem; }
+.tms-chosen { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.tms-chip {
+  min-height: 36px; padding: 4px 10px; border-radius: 18px; font: inherit; font-size: 0.9rem; color: #fff; cursor: pointer;
+  background: #1f5359; border: 2px solid #2b8a7e; max-width: 100%; text-align: left;
+}
+.tms-chip small { color: #ffd43b; font-weight: 700; }
+.tms-grades { flex-wrap: wrap; margin-bottom: 8px; }
+.tms-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; max-height: 320px; overflow-y: auto; padding: 2px; }
+.tms-skill {
+  min-height: 52px; padding: 6px 10px; border-radius: 12px; font: inherit; text-align: left; color: #fff; cursor: pointer;
+  background: var(--bg-2); border: 2px solid var(--line);
+}
+.tms-skill span { display: flex; flex-direction: column; gap: 2px; }
+.tms-skill strong { font-size: 0.9rem; line-height: 1.2; }
+.tms-skill small { color: var(--muted); font-size: 0.8rem; }
+.tms-skill.on { background: #1f5359; border-color: #63e6be; }
+.tms-skill.on strong::before { content: '✓ '; color: #63e6be; }
+.tms-words {
+  width: 100%; box-sizing: border-box; min-height: 90px; padding: 10px; border-radius: 12px; font: inherit; font-size: 1rem;
+  color: #fff; background: var(--bg-2); border: 2px solid var(--line); resize: vertical;
+}
+.tms-save:disabled { opacity: 0.5; }
+.tms-skill-result { margin: 6px 0; padding: 8px 10px; border-radius: 12px; background: var(--bg-2); border: 2px solid var(--line); }
+.tms-skill-result summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.tms-skill-result summary small { color: var(--muted); }
+.tms-sum { margin-left: auto; font-weight: 700; color: #ffd43b; }
+.tms-kids { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.tms-kids li { display: flex; align-items: center; gap: 8px; }
+.tms-kid { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tms-score { min-width: 3.5ch; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tms-score.done { color: #ffd43b; }
+.tms-kids small { color: var(--muted); min-width: 7em; text-align: right; }
+.grade-tab.tab-class { background: #3b2a6b; border-color: #b197fc; }
+.grade-tab.tab-class.on { background: linear-gradient(180deg, #d0bfff, #9775fa); color: #1d1047; border-color: #f3f0ff; }
+.class-skills-title { font-size: 1.1rem; margin: 0 0 8px; text-align: center; color: #d0bfff; }
+
+/* Progress page: the Math card's title row. */
+.pg-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pg-card-head h2 { margin: 0; }

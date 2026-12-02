@@ -41,6 +41,8 @@ export interface SkillRecord {
   last: string;
   /** Day first mastered. */
   mastered?: string;
+  /** Changed since the rider's wing last heard about it. */
+  unsent?: boolean;
 }
 
 export const newRecord = (): SkillRecord => ({ s: 0, best: 0, n: 0, right: 0, last: '' });
@@ -54,5 +56,6 @@ export function noteSkillAnswer(rec: SkillRecord, right: boolean, day: string): 
   rec.last = day;
   const masteredNow = rec.s >= MASTERED && !rec.mastered;
   if (masteredNow) rec.mastered = day;
+  rec.unsent = true;
   return { before, after: rec.s, masteredNow };
 }

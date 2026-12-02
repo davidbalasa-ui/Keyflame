@@ -12,6 +12,7 @@ import { button, h, replay } from '../dom';
 import { drillResult, drillState, growthMeter } from '../drillParts';
 import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { sfx } from '../sound';
+import { flushSkillScores } from '../classMath';
 import { refreshEmbers, topBar } from './hub';
 
 /** Points and embers for mastering a skill (SmartScore 100). */
@@ -68,6 +69,7 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, durationMs: Date.now() - started, bonus: bonus ? MASTERY_BONUS : undefined });
     persist();
     refreshEmbers();
+    void flushSkillScores();
     return reward;
   };
   const finish = (mastered: boolean): void => {
