@@ -7,13 +7,14 @@
 import { FLOORS, SPELL_UNITS, unitById, unitsOnFloor, type SpellUnit } from '../../content/spellingWords';
 import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
 import { growthLevel, growthProgress } from '../../game/dragonGrowth';
-import { addMyWord, currentFloor, extraLists, isMastered, noteRunes, noteSpell, planRound, removeTricky, startFloor, suggestedUnit, unitStats, type TowerQuestion } from '../../game/runeTower';
+import { addMyWord, currentFloor, extraLists, isMastered, noteRunes, noteSpell, planRound, removeTricky, startFloor, suggestedUnit, unitStats, type SpellList, type TowerQuestion } from '../../game/runeTower';
 import { letterMarks, spelledRight } from '../../game/spelling';
 import { nextPower, powerLevel, powersBetween } from '../../game/spellPowers';
 import type { DrillProgress, Profile } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h, replay, svg } from '../dom';
 import { ROUND_SIZE, drillState, letterPad, roundDots } from '../drillParts';
+import { refreshAssignments } from '../classMath';
 import { finishBar } from '../finishBar';
 import { sfx } from '../sound';
 import { powerDragon, runeSvg } from '../spellFx';
@@ -48,13 +49,17 @@ const THEME = ['theme-spelling', 'theme-rune'];
 /** Where a round's words come from: a tower unit, or a list (My tricky words, later a teacher's). */
 type Source = { unit: string } | { list: string };
 
-const sourceOf = (st: DrillProgress, src: Source): { label: string; words: string[]; tip: string; rune: string | null } | null => {
+/** The wing's spelling list (from the teacher, or a grown-up in a family wing), if it has one. */
+const classLists = (p: Profile, st: DrillProgress): SpellList[] =>
+  st.assigned?.items.length ? [{ id: 'class', label: p.wingKind === 'family' ? 'From your grown-up' : 'From your teacher', words: st.assigned.items }] : [];
+
+const sourceOf = (p: Profile, st: DrillProgress, src: Source): { label: string; words: string[]; tip: string; rune: string | null } | null => {
   if ('unit' in src) {
     const u = unitById(src.unit);
     return u ? { label: u.label, words: u.words, tip: u.tip, rune: u.id } : null;
   }
-  const l = extraLists(st).find((x) => x.id === src.list);
-  return l && l.words.length ? { label: l.label, words: l.words, tip: 'Words you are working on. Look, say, cover, spell.', rune: null } : null;
+  const l = extraLists(st, classLists(p, st)).find((x) => x.id === src.list);
+  return l && l.words.length ? { label: l.label, words: l.words, tip: 'Look, say, cover, spell. Then check.', rune: null } : null;
 };
 
 /** The Power bar beside the dragon: level, fill, and what the next level unlocks. */
@@ -139,7 +144,18 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
   };
   draw();
 
-  const lists = extraLists(st);
+  // The wing's list sits right under Go; it refreshes from the wing in the background.
+  const classBox = h('div', { class: 'rt-class' });
+  const drawClass = (): void => {
+    classBox.replaceChildren(
+      ...classLists(p, st).map((l) =>
+        button(h('span', {}, `📋 ${l.label}`, h('small', { class: 'rt-count' }, String(l.words.length))), () => (sfx.click(), go(towerRound({ list: l.id }))), 'btn rt-class-btn'),
+      ),
+    );
+  };
+  drawClass();
+  let live = true;
+  void refreshAssignments(p, () => live && drawClass());
   const trickyBtn = button(h('span', {}, '📜 My tricky words', h('small', { class: 'rt-count' }, String(st.tricky?.length ?? 0))), () => (sfx.click(), go(trickyScreen)), 'btn ghost rt-tricky-btn');
 
   root.append(
@@ -155,13 +171,16 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
         h('div', { class: 'rt-hero-side' }, pw.el, next ? h('small', { class: 'rt-next' }, `Next: ${next.icon} ${next.name}`) : null, h('small', { class: 'rt-runes' }, `${st.runes?.length ?? 0}/${SPELL_UNITS.length} runes`)),
       ),
       goBtn,
+      classBox,
       tower,
       trickyBtn,
-      lists.length > 1 ? h('div', { class: 'rt-lists' }, ...lists.slice(1).map((l) => button(l.label, () => go(towerRound({ list: l.id })), 'btn ghost small'))) : null,
     ),
   );
   dragon.el.addEventListener('click', () => dragon.blast(true));
-  return () => document.body.classList.remove(...THEME);
+  return () => {
+    live = false;
+    document.body.classList.remove(...THEME);
+  };
 };
 
 // ---------- My tricky words ----------
@@ -213,7 +232,7 @@ const lookMs = (word: string): number => 1800 + word.length * 150;
 export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => {
   const p = profile();
   const st = drillState(p, 'spelling');
-  const from = sourceOf(st, src);
+  const from = sourceOf(p, st, src);
   if (!from) {
     go(spellingHome);
     return () => undefined;

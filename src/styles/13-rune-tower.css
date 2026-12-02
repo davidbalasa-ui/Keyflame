@@ -71,7 +71,9 @@ body.theme-rune .spell-reveal { color: #99e9f2; }
 .rt-doors { padding: 8px 6px 0; }
 .rt-tricky-btn { align-self: center; min-height: 48px; }
 .rt-count { margin-left: 8px; padding: 1px 8px; border-radius: 10px; background: #364fc7; font-weight: 700; }
-.rt-lists { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.rt-class { display: flex; flex-direction: column; gap: 8px; }
+.rt-class:empty { display: none; }
+.rt-class-btn { width: 100%; min-height: 52px; font-size: 1.1rem; background: linear-gradient(180deg, #99e9f2, #3bc9db); color: #082a33; border-color: #e3fafc; box-shadow: 0 4px 0 #0c6f7d; }
 
 /* My tricky words */
 .rt-tricky { display: flex; flex-direction: column; gap: 14px; }

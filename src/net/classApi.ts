@@ -210,3 +210,39 @@ export function vaultSalt(code: string): Promise<string | null> {
 export function restoreVault(code: string, proof: string): Promise<string | null> {
   return rpc<string | null>('teacher_restore', { p_code: code, p_proof: proof });
 }
+
+/** What a wing works on in Math and Spelling. */
+export interface Assignments {
+  math: string[];
+  words: string[];
+  at: string | null;
+}
+
+/** The teacher (or grown-up) sets the wing's math skills and spelling words. */
+export function setAssignments(t: TeacherClass, math: string[], words: string[]): Promise<boolean> {
+  return rpc<boolean>('teacher_set_assignments', { p_code: t.code, p_key: t.key, p_math: math, p_words: words });
+}
+
+/** What the wing works on, or null when there is no such wing. */
+export function classAssignments(code: string): Promise<Assignments | null> {
+  return rpc<Assignments | null>('class_assignments', { p_code: code });
+}
+
+/** A kid's device reports one skill's SmartScore. */
+export function postSkillScore(seat: ClassSeat, skill: string, score: number, best: number, answered: number): Promise<RiderStatus> {
+  return rpc<RiderStatus>('post_skill_score', { p_code: seat.code, p_badge: seat.badge, p_rider_key: seat.key, p_skill: skill, p_score: score, p_best: best, p_answered: answered });
+}
+
+export interface SkillScoreRow {
+  rider_id: string;
+  skill: string;
+  score: number;
+  best: number;
+  answered: number;
+  updated_at: string;
+}
+
+/** Every rider's skill scores, for the teacher. */
+export function teacherSkillScores(t: TeacherClass): Promise<SkillScoreRow[]> {
+  return rpc<SkillScoreRow[]>('teacher_skill_scores', { p_code: t.code, p_key: t.key });
+}

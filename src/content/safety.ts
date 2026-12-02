@@ -30,6 +30,8 @@ export const REVIEWED_WORDS = new Set<string>([
   'butter', 'buttercup', 'buttons', 'button',
   // poo, pee (season names)
   'pool', 'pools', 'peek',
+  // cum (math word in Keyflame Math)
+  'circumference',
 ]);
 
 // Hand-reviewed words from our own lists. These are allowed even when a root

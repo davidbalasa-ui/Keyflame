@@ -185,6 +185,8 @@ export interface DrillRound {
   firstTry: number;
   retry: number;
   durationMs: number;
+  /** Extra points and embers, like the reward for mastering a skill. */
+  bonus?: { points: number; embers: number };
 }
 
 export interface DrillRewards {
@@ -206,7 +208,7 @@ export function recordDrill(p: Profile, r: DrillRound): DrillRewards {
   p.totals.minutes += r.durationMs / 60000;
   const mode = (p[r.mode] ??= { log: {}, rounds: 0 });
   mode.rounds++;
-  let points = drillPoints(r.firstTry, r.retry);
+  let points = drillPoints(r.firstTry, r.retry) + (r.bonus?.points ?? 0);
   const key = r.mode === 'math' ? 'might' : 'spark';
   const d = activeDragon(p);
   let levelBefore = 0;
@@ -221,7 +223,7 @@ export function recordDrill(p: Profile, r: DrillRound): DrillRewards {
   } else {
     mode.bank = (mode.bank ?? 0) + points;
   }
-  const embers = DRILL_PAY.embersBase + r.firstTry;
+  const embers = DRILL_PAY.embersBase + r.firstTry + (r.bonus?.embers ?? 0);
   p.embers += embers;
   p.totals.embersEarned += embers;
   return { embers, points, dragonId: d?.id ?? null, levelBefore, levelAfter, newEgg: checkMilestones(p) };
