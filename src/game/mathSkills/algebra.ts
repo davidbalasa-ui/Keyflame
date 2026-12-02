@@ -70,8 +70,8 @@ export const ALGEBRA1: MathSkill[] = [
     gen: (r) => {
       const m = nz(r, -3, 3);
       const b = int(r, -4, 4);
-      const pts = [-2, 0, 2].map((x) => ({ x, y: m * x + b })).filter((p) => Math.abs(p.y) <= 5);
-      if (pts.length < 2) return ALGEBRA1[4].gen(r, 0);
+      // x = -1, 0, 1 keeps at least two dots on the grid for every slope and intercept here.
+      const pts = [-1, 0, 1].map((x) => ({ x, y: m * x + b })).filter((p) => Math.abs(p.y) <= 5);
       const right = lineEq(m, b);
       return { text: 'The dots are on one line. Which equation fits?', visual: { kind: 'grid', points: pts.map((p) => ({ ...p, label: '•' })), size: 5, centered: true }, answer: choice(r, right, [lineEq(-m, b), lineEq(m, b + 1), lineEq(m * 2, b)]), steps: ['Count rise over run between two dots for the slope.', 'Where the line crosses the y-axis is b.', right] };
     },
@@ -81,8 +81,10 @@ export const ALGEBRA1: MathSkill[] = [
     gen: (r) => {
       const [x, y] = [int(r, -5, 6), int(r, -5, 6)];
       const [a, b] = [int(r, 1, 4), nz(r, -4, 4)];
-      const [c, d] = [nz(r, -4, 4), int(r, 1, 4)];
-      if (a * d - b * c === 0) return ALGEBRA1[5].gen(r, 0);
+      const c = nz(r, -4, 4);
+      let d = int(r, 1, 4);
+      // One step up in d makes the system solvable (the determinant becomes a, never 0).
+      if (a * d - b * c === 0) d++;
       return { text: 'Solve. Type x,y.', big: `${term(a)}${plus(b, 'y')} = ${show(a * x + b * y)}\n${term(c)}${plus(d, 'y')} = ${show(c * x + d * y)}`, answer: { kind: 'pair', a: x, b: y, keys: ['-'] }, steps: ['Multiply one or both equations so x or y cancels when you add them.', `Solve for one letter, then put it back in: (${show(x)}, ${show(y)})`] };
     },
   },

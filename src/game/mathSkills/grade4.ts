@@ -1,6 +1,6 @@
 // Grade 4 skills: multi-digit work, long division, factors, fraction equivalence and adding, decimals, angles.
 
-import { choice, fracText, gcd, int, pick, show, simplify } from './num';
+import { choice, columnSteps, fracText, gcd, int, pick, show, simplify } from './num';
 import type { MathSkill, Problem } from './types';
 
 const num = (value: number, steps: string[], text: string, big?: string, extra: Partial<Problem> = {}): Problem => ({ text, big, answer: { kind: 'num', value }, steps, ...extra });
@@ -14,8 +14,8 @@ export const GRADE4: MathSkill[] = [
       const a = int(r, Math.ceil(max / 10), max);
       const b = int(r, Math.ceil(max / 20), a - 1);
       return r() < 0.5
-        ? num(a + b, ['Line up the places and add from the right, carrying tens.', `${show(a)} + ${show(b)} = ${show(a + b)}`], 'Add.', `${show(a)} + ${show(b)}`)
-        : num(a - b, ['Line up the places and take away from the right, borrowing when needed.', `${show(a)} − ${show(b)} = ${show(a - b)}`], 'Take away.', `${show(a)} − ${show(b)}`);
+        ? num(a + b, [...columnSteps(a, b, '+'), `${show(a)} + ${show(b)} = ${show(a + b)}`], 'Add.', `${show(a)} + ${show(b)}`)
+        : num(a - b, [...columnSteps(a, b, '−'), `${show(a)} − ${show(b)} = ${show(a - b)}`], 'Take away.', `${show(a)} − ${show(b)}`);
     },
   },
   {
@@ -51,7 +51,9 @@ export const GRADE4: MathSkill[] = [
       const q = int(r, 2, lv ? 99 : 12);
       const rem = int(r, 1, b - 1);
       const n = b * q + rem;
-      return { text: 'Divide. Type the answer, then the remainder, split by a comma (7,5 means 7 R5).', big: `${n} ÷ ${b}`, answer: { kind: 'pair', a: q, b: rem }, steps: [`${q} × ${b} = ${q * b}.`, `${n} − ${q * b} = ${rem} left over.`, `${q} R${rem}`] };
+      const right = `${q} R${rem}`;
+      const wrong = [`${q + 1} R${rem}`, `${q} R${rem === b - 1 ? rem - 1 || b : rem + 1}`, `${q > 2 ? q - 1 : q + 2} R${rem}`];
+      return { text: 'Divide. Which answer is right?', big: `${n} ÷ ${b}`, answer: choice(r, right, wrong), steps: [`${q} × ${b} = ${q * b}.`, `${n} − ${q * b} = ${rem} left over.`, `${q} R${rem}`] };
     },
   },
   {
@@ -59,7 +61,8 @@ export const GRADE4: MathSkill[] = [
     gen: (r, lv) => {
       const n = int(r, 6, lv ? 100 : 40);
       const fs = factors(n);
-      if (r() < 0.5) return num(fs.length, [`Find pairs that multiply to ${n}.`, `${fs.join(', ')}`, `${fs.length} factors`], `How many factors does ${n} have?`);
+      // Counting every factor is slow for big numbers, so count questions stay at 48 or less.
+      if (n <= 48 && r() < 0.5) return num(fs.length, [`Find pairs that multiply to ${n}.`, `${fs.join(', ')}`, `${fs.length} factors`], `How many factors does ${n} have?`);
       const k = int(r, 2, 12);
       const yes = n % k === 0;
       return { text: `Is ${k} a factor of ${n}?`, answer: choice(r, yes ? 'Yes' : 'No', ['Yes', 'No']), steps: [`${n} ÷ ${k} = ${yes ? n / k : `${Math.floor(n / k)} R${n % k}`}.`, yes ? 'No remainder, so yes.' : 'There is a remainder, so no.'] };
