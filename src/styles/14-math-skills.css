@@ -1,0 +1,196 @@
+/* Math skills: grade tabs, skill tiles, SmartScore, practice and Meteor Defense. */
+
+/* Math home: Facts, then grades 2 to 8, Algebra 1 and Geometry. Tabs wrap, never scroll sideways. */
+.grade-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 auto 14px; max-width: 640px; }
+.grade-tab {
+  min-width: 48px; min-height: 44px; padding: 6px 12px; border-radius: 14px; font: inherit; font-weight: 700; font-size: 1.05rem;
+  color: #fff; background: #173c42; border: 2px solid #2b8a7e; cursor: pointer;
+}
+.grade-tab.on { background: linear-gradient(180deg, #ffe066, #fab005); color: #3b2500; border-color: #fff3bf; }
+.grade-tab:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.math-tab-body { width: 100%; max-width: 900px; margin: 0 auto; }
+.skill-count { margin: 0 0 6px; text-align: center; color: var(--muted); font-weight: 600; }
+.strand { margin: 0 0 14px; }
+.strand-name { font-size: 1rem; margin: 0 0 6px; color: #ffd43b; text-align: left; }
+.skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.skill-tile {
+  position: relative; min-height: 64px; padding: 10px 12px; border-radius: 16px; text-align: left; font: inherit; color: #fff; cursor: pointer;
+  background: linear-gradient(180deg, #1c4a4f, #183640); border: 2px solid #2b8a7e; box-shadow: 0 3px 0 #0b2328;
+}
+.skill-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b2328; }
+.skill-tile:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.skill-tile.mastered { border-color: #ffd43b; }
+.skill-in { display: flex; flex-direction: column; gap: 2px; padding-right: 30px; }
+.skill-in strong { font-size: 0.98rem; line-height: 1.2; }
+.skill-sample { color: #a5d8d0; font-size: 0.85rem; }
+.skill-badge {
+  position: absolute; top: 8px; right: 8px; min-width: 28px; padding: 2px 6px; border-radius: 10px; text-align: center;
+  font-size: 0.85rem; font-weight: 700; background: #0b2328; color: #ffd43b;
+}
+.skill-badge.mastered { background: none; font-size: 1.1rem; }
+
+/* Pick how to play: Meteor Defense or Practice. */
+.skill-sheet-title { display: flex; flex-direction: column; gap: 2px; text-align: center; }
+.skill-sheet-title small { color: var(--muted); }
+.skill-sheet-score { display: flex; justify-content: center; margin: 8px 0 12px; }
+.play-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.play-pick { min-height: 116px; border-radius: 18px; padding: 10px; }
+.play-pick-in { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.play-pick-icon { font-size: 2.2rem; line-height: 1; }
+.play-pick strong { font-size: 1.1rem; }
+.play-pick small { font-weight: 500; opacity: 0.85; }
+.pick-meteor { background: linear-gradient(180deg, #ff922b, #e8590c); color: #2a1200; border-color: #ffd8a8; }
+.pick-practice { background: linear-gradient(180deg, #2b8a7e, #1c5f57); color: #fff; border-color: #96f2d7; }
+
+/* SmartScore: a number and a bar, with the Challenge Zone (90+) marked. */
+.smartscore { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 14px; background: #0b2328; }
+.ss-label { color: #a5d8d0; font-size: 0.75rem; font-weight: 600; }
+.ss-num { min-width: 2ch; font-size: 1.35rem; color: #ffd43b; font-variant-numeric: tabular-nums; }
+.ss-bar { position: relative; width: 84px; height: 10px; border-radius: 6px; background: #173c42; overflow: hidden; }
+.ss-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #2b8a7e, #63e6be); transition: width 0.4s; }
+.ss-zone { position: absolute; inset: 0 0 0 90%; background: repeating-linear-gradient(45deg, #ffd43b55 0 3px, transparent 3px 6px); }
+.smartscore.zone .ss-fill { background: linear-gradient(90deg, #63e6be, #ffd43b); }
+.smartscore.done { box-shadow: 0 0 0 2px #ffd43b, 0 0 14px #ffd43b88; }
+.smartscore.pop { animation: ss-pop 0.35s ease-out; }
+@keyframes ss-pop { 40% { transform: scale(1.12); } }
+
+/* In practice the growth meter is a slim row, not a flex filler. */
+.skill-play > .growth-meter { flex: none; }
+
+/* The problem card and answer. The card scrolls inside itself if a problem is long. */
+.mp-stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.mp-host {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 12px; border-radius: 22px; background: linear-gradient(180deg, #1c4a4f, #183640); border: 2px solid #2b8a7e; transition: background 0.2s, border-color 0.2s;
+}
+.mp-host.right { background: #1e5c47; border-color: var(--good); }
+.mp-host.shake { animation: mp-shake 0.35s; }
+@keyframes mp-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.mp-card { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
+.mp-text { margin: 0; font-size: 1.1rem; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+.mp-big { font-size: clamp(1.6rem, 7.5vw, 2.8rem); font-weight: 700; line-height: 1.15; color: #fff; overflow-wrap: anywhere; }
+.mp-visual { display: block; max-width: 100%; height: auto; max-height: clamp(96px, 24vh, 260px); }
+.mp-visual svg { width: 100%; height: 100%; max-height: inherit; }
+.mp-typed {
+  min-width: 3ch; max-width: 100%; padding: 4px 14px; border-radius: 14px; font-size: 1.9rem; font-weight: 700;
+  background: #0b2328; border: 2px solid #2b8a7e; color: #fff; overflow-wrap: anywhere;
+}
+.mp-typed.empty { color: var(--muted); }
+.mp-host.right .mp-typed { border-color: var(--good); }
+.mp-pad-host { flex: none; display: flex; flex-direction: column; }
+.math-pad.has-extras .tp-key { min-height: clamp(44px, 7.2vh, 66px); }
+.tp-extra { font-size: 1.4rem; }
+body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
+
+/* Choice answers: two by two, or one per row when they are long. */
+.mp-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mp-choices.n2, .mp-choices.long { grid-template-columns: 1fr; }
+.mp-choice {
+  position: relative; min-height: 56px; padding: 8px 12px 8px 36px; border-radius: 16px; font: inherit; font-size: 1.25rem; font-weight: 700;
+  color: #fff; background: #1f5359; border: 2px solid #2b8a7e; box-shadow: 0 3px 0 #0b2328; cursor: pointer; touch-action: manipulation;
+}
+.mp-choices.long .mp-choice { font-size: 1.05rem; text-align: left; }
+.mp-choice:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b2328; }
+.mp-choice:disabled { cursor: default; }
+.mp-choice.right { background: #2b8a3e; border-color: #b2f2bb; }
+.mp-choice.wrong { background: #7a2e3a; border-color: #ffa8a8; }
+.mp-choice-n { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.8rem; color: #a5d8d0; }
+
+/* "Here's how": shown where the pad was, so the problem stays in view. */
+.mp-howto {
+  flex: 1 1 auto; overflow-y: auto; text-align: left; padding: 12px 14px; border-radius: 18px;
+  background: #1b2f4a; border: 2px solid #74c0fc; display: flex; flex-direction: column; gap: 6px;
+}
+.mp-howto[hidden] { display: none; }
+.mp-howto-title { color: #74c0fc; font-size: 1.1rem; }
+.mp-howto-ans b { color: #ffd43b; font-size: 1.2rem; }
+.mp-howto ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; line-height: 1.35; }
+.mp-gotit { align-self: flex-end; min-width: 140px; margin-top: auto; }
+.mp-count { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Meteor Defense: the sky, the meteor with its problem, the dragon and the shield. */
+.md-sky {
+  position: relative; flex: 1 1 auto; min-height: 130px; overflow: hidden; border-radius: 22px;
+  background: linear-gradient(180deg, #0b0b2e 0%, #1a1550 60%, #3b2a6b 100%); border: 2px solid #2b8a7e;
+}
+.md-stars {
+  position: absolute; inset: 0; opacity: 0.8;
+  background-image: radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 33% 42%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 58% 12%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 76% 34%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 88% 8%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 22% 62%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 67% 56%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 45% 28%, #ffe066 50%, transparent 51%);
+  animation: md-twinkle 3s ease-in-out infinite alternate;
+}
+@keyframes md-twinkle { to { opacity: 0.45; } }
+.md-ground { position: absolute; left: -10%; right: -10%; bottom: -30%; height: 46%; border-radius: 50% 50% 0 0; background: linear-gradient(180deg, #2f9e44, #1b5e2a); }
+.md-dragon { position: absolute; left: 50%; bottom: 4%; width: clamp(72px, min(26%, 30vh), 150px); transform: translateX(-50%); }
+.md-dragon-art { display: block; width: 100%; }
+.md-dragon-art svg { width: 100%; height: auto; display: block; }
+.meteor { position: absolute; top: 0; left: 50%; width: clamp(52px, min(16vw, 20vh), 96px); aspect-ratio: 1; transform: translateX(-50%); will-change: top; }
+.meteor::before {
+  content: ''; position: absolute; left: 22%; right: 22%; bottom: 55%; height: 110%; z-index: -1;
+  background: radial-gradient(ellipse 50% 100% at 50% 100%, #ffd43bcc 0%, #ff922b88 40%, #ff6b6b00 75%);
+}
+.meteor-rock { display: block; width: 100%; height: 100%; }
+.meteor-rock svg { width: 100%; height: 100%; display: block; }
+.meteor-label {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 4px; text-align: center;
+  font-weight: 800; font-size: clamp(0.8rem, 3vw, 1rem); line-height: 1.05; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000; overflow-wrap: anywhere;
+}
+.meteor.boom { animation: md-boom 0.5s ease-out forwards; }
+.meteor.hit { animation: md-hit 0.6s ease-out forwards; }
+@keyframes md-boom { 0% { filter: brightness(2) saturate(2); } 100% { transform: translateX(-50%) scale(1.8); opacity: 0; filter: brightness(3); } }
+@keyframes md-hit { 30% { filter: hue-rotate(-30deg) brightness(1.6); } 100% { transform: translateX(-50%) scale(0.6); opacity: 0; } }
+.fire-beam {
+  position: absolute; height: 12px; margin-top: -6px; transform-origin: 0 50%; border-radius: 6px; pointer-events: none; z-index: 2;
+  background: linear-gradient(90deg, #fff3bf, #ffd43b 30%, #ff922b 80%, #ff6b6b00); box-shadow: 0 0 12px #ff922b;
+}
+.fire-beam[hidden] { display: none; }
+.fire-beam.fire { animation: md-fire 0.4s ease-out forwards; }
+@keyframes md-fire { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+.md-shield { position: absolute; top: 6px; right: 8px; font-size: 1.1rem; letter-spacing: 2px; color: #a5d8d0; z-index: 3; }
+.md-shield.shake { animation: mp-shake 0.35s; }
+.md-hud { position: absolute; top: 6px; left: 8px; display: flex; gap: 10px; font-weight: 700; font-size: 0.95rem; color: #fff; text-shadow: 0 1px 2px #000; z-index: 3; }
+.md-combo { color: #ffd43b; }
+.md-calm[aria-pressed='true'] { border-color: #96f2d7; color: #96f2d7; }
+.md-sky.still .md-stars { animation: none; }
+.md-sky.still .meteor.boom, .md-sky.still .meteor.hit, .md-sky.still .fire-beam.fire { animation-duration: 0.01s; }
+.meteor-play .mp-stage { flex: 0 1 auto; max-height: 36%; }
+.meteor-play .mp-host { padding: 6px 10px; gap: 4px; flex-direction: row; flex-wrap: wrap; }
+.meteor-play .mp-text { font-size: 1rem; }
+.meteor-play .mp-big { font-size: clamp(1.3rem, 6vw, 2rem); }
+.meteor-play .mp-visual { max-height: clamp(72px, 14vh, 160px); }
+.meteor-play .mp-typed { font-size: 1.5rem; padding: 2px 12px; }
+.meteor-play .drill-head { gap: 4px 10px; }
+.md-result-line { margin: 0 0 8px; text-align: center; font-weight: 700; color: #ffd43b; }
+@media (prefers-reduced-motion: reduce) {
+  .md-stars { animation: none; }
+  .meteor.boom, .meteor.hit, .fire-beam.fire, .smartscore.pop, .mp-host.shake { animation-duration: 0.01s; }
+}
+
+/* Short screens (phones on their side, small laptops): the problem on the left, the pad on the right. */
+@media (max-height: 520px) and (min-aspect-ratio: 4 / 3) {
+  .skill-play, .meteor-play { grid-template-rows: auto auto 1fr; }
+  .skill-play > *, .meteor-play > * { grid-column: 1; min-height: 0; }
+  .skill-play > .mp-pad-host, .meteor-play > .mp-pad-host { grid-column: 2; grid-row: 1 / span 3; align-self: end; max-height: 100%; }
+  .meteor-play { grid-template-rows: auto 1fr auto; }
+  .meteor-play .mp-stage { max-height: none; }
+  .md-sky { min-height: 90px; }
+  .mp-visual { max-height: 30vh; }
+  .math-pad.has-extras .tp-key { min-height: 36px; }
+  .mp-howto { max-height: calc(100dvh - 90px); }
+}
+
+/* Big screens (iPads upright): bigger words and a bigger sky. */
+@media (min-width: 700px) and (min-height: 820px) {
+  .skill-play, .meteor-play { max-width: 820px; }
+  .mp-text { font-size: 1.35rem; }
+  .mp-big { font-size: 3.2rem; }
+  .mp-choice { min-height: 76px; font-size: 1.6rem; }
+  .math-pad.has-extras .tp-key { min-height: 70px; }
+  .meteor-play .mp-text { font-size: 1.2rem; }
+  .meteor-play .mp-big { font-size: 2.4rem; }
+  .meteor { width: 120px; }
+  .meteor-label { font-size: 1.2rem; }
+  .skill-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+}

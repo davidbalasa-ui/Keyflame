@@ -1,0 +1,269 @@
+// Meteor Defense: the main way to play Math. Meteors fall toward your dragon's nest, each one
+// carrying a problem from the skill you picked. Answer it and your dragon breathes fire to blast
+// it. SmartScore moves exactly as in practice, so the game is real learning.
+// No game over screen: if the shield runs out, the wave just ends and you keep what you earned.
+
+import { skillById } from '../../game/mathSkills/catalog';
+import { answerText } from '../../game/mathSkills/num';
+import type { MathSkill, Problem } from '../../game/mathSkills/types';
+import { levelFor, noteSkillAnswer } from '../../game/smartScore';
+import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
+import { dragonSvg, stageFor } from '../../game/dragons';
+import { today } from '../../save/store';
+import { go, persist, profile } from '../app';
+import { button, h, replay, svg } from '../dom';
+import { drillResult, drillState, growthMeter } from '../drillParts';
+import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
+import { sfx } from '../sound';
+import { refreshEmbers, topBar } from './hub';
+import { MASTERY_BONUS, scoreBar, skillRecord } from './mathSkill';
+
+export const WAVE = 10;
+export const SHIELDS = 3;
+
+/** Seconds a meteor takes to fall: longer for wordy problems, pictures, and harder levels' thinking. */
+export function fallSeconds(p: Problem, level: 0 | 1 | 2): number {
+  const words = p.text.length + (p.big?.length ?? 0);
+  return Math.round(18 + Math.max(0, words - 30) * 0.12 + (p.visual ? 6 : 0) + level * 3);
+}
+
+/** What fits on the rock itself: a short math line, else a question mark. */
+const rockLabel = (p: Problem): string => (p.big && p.big.length <= 12 && !p.big.includes('\n') ? p.big : '?');
+
+const ROCK = `<svg viewBox="0 0 100 100"><defs><radialGradient id="mrock" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#b08968"/><stop offset="1" stop-color="#5c4033"/></radialGradient></defs><path d="M50 6 C74 6 94 24 94 50 C94 76 76 94 50 94 C24 94 6 78 6 52 C6 26 26 6 50 6 Z" fill="url(#mrock)" stroke="#ffb347" stroke-width="3"/><circle cx="34" cy="36" r="8" fill="#7f5539" opacity="0.7"/><circle cx="66" cy="64" r="10" fill="#7f5539" opacity="0.6"/><circle cx="64" cy="30" r="5" fill="#7f5539" opacity="0.6"/></svg>`;
+
+export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLElement): (() => void) => {
+  const p = profile();
+  const st = drillState(p, 'math');
+  const skill = skillById(skillId) as MathSkill;
+  const rec = skillRecord(skill.id);
+  const d = activeDragon(p);
+  const reduced = p.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const started = Date.now();
+  let calm = !!st.calm;
+  let right = 0;
+  let answered = 0;
+  let blasted = 0;
+  let shields = SHIELDS;
+  let combo = 0;
+  let best = 0;
+  let waveScore = 0;
+  let recorded = false;
+  let over = false;
+  let paused = false;
+  let masteredNow = false;
+  let problem: Problem;
+  let area: AnswerArea;
+  let y = 0;
+  let fall = 20;
+  let raf = 0;
+  let last = 0;
+  let timer = 0;
+
+  const meter = growthMeter(p, 'math');
+  const score = scoreBar(rec.s);
+  const rock = h('div', { class: 'meteor' }, svg(ROCK, 'meteor-rock'), h('span', { class: 'meteor-label' }));
+  const label = rock.querySelector('.meteor-label') as HTMLElement;
+  const beam = h('div', { class: 'fire-beam', hidden: true });
+  const shieldEl = h('div', { class: 'md-shield', role: 'status' });
+  const hud = h('div', { class: 'md-hud' });
+  const dragonEl = h('div', { class: 'md-dragon' }, svg(d ? dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars) : dragonSvg('emberback', 0, 'young', ''), 'md-dragon-art'));
+  const sky = h('div', { class: `md-sky${reduced ? ' still' : ''}` }, h('div', { class: 'md-stars', 'aria-hidden': 'true' }), rock, beam, h('div', { class: 'md-ground', 'aria-hidden': 'true' }), dragonEl, shieldEl, hud);
+  const cardHost = h('div', { class: 'mp-host md-card' });
+  const padHost = h('div', { class: 'mp-pad-host' });
+  const howTo = h('div', { class: 'mp-howto', hidden: true, 'aria-live': 'polite' });
+  const calmBtn = button('', () => toggleCalm(), 'btn ghost small md-calm');
+
+  const drawHud = (): void => {
+    shieldEl.textContent = '🛡️'.repeat(shields) + '·'.repeat(SHIELDS - shields);
+    shieldEl.setAttribute('aria-label', `${shields} shields left`);
+    hud.replaceChildren(h('span', {}, `☄️ ${blasted}/${WAVE}`), combo > 1 ? h('span', { class: 'md-combo' }, `🔥 ×${combo}`) : '', h('span', {}, `⭐ ${waveScore}`));
+  };
+  const drawCalm = (): void => {
+    calmBtn.textContent = calm ? '🐢 Calm: on' : '🐢 Calm: off';
+    calmBtn.setAttribute('aria-pressed', String(calm));
+  };
+  const toggleCalm = (): void => {
+    calm = !calm;
+    st.calm = calm;
+    persist();
+    drawCalm();
+  };
+
+  const place = (): void => {
+    rock.style.top = `${(y * 74).toFixed(2)}%`;
+  };
+  const launch = (): void => {
+    howTo.hidden = true;
+    paused = false;
+    const level = levelFor(rec.s);
+    problem = skill.gen(Math.random, level);
+    fall = fallSeconds(problem, level);
+    area = answerArea(problem, onAnswer);
+    cardHost.replaceChildren(problemCard(problem), area.display ?? '');
+    padHost.style.minHeight = '';
+    padHost.replaceChildren(area.pad);
+    label.textContent = rockLabel(problem);
+    rock.style.left = `${18 + Math.random() * 54}%`;
+    rock.classList.remove('boom', 'hit');
+    y = 0;
+    place();
+  };
+  /** A wrong answer swaps in a new problem on the same rock, like practice does. */
+  const swapProblem = (): void => {
+    howTo.hidden = true;
+    paused = false;
+    const level = levelFor(rec.s);
+    problem = skill.gen(Math.random, level);
+    area = answerArea(problem, onAnswer);
+    cardHost.replaceChildren(problemCard(problem), area.display ?? '');
+    padHost.style.minHeight = '';
+    padHost.replaceChildren(area.pad);
+    label.textContent = rockLabel(problem);
+  };
+
+  const breathe = (): void => {
+    const s = sky.getBoundingClientRect();
+    const r = rock.getBoundingClientRect();
+    const m = dragonEl.getBoundingClientRect();
+    const x1 = m.left + m.width / 2 - s.left;
+    const y1 = m.top + m.height * 0.25 - s.top;
+    const x2 = r.left + r.width / 2 - s.left;
+    const y2 = r.top + r.height / 2 - s.top;
+    beam.style.left = `${x1}px`;
+    beam.style.top = `${y1}px`;
+    beam.style.width = `${Math.hypot(x2 - x1, y2 - y1)}px`;
+    beam.style.transform = `rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+    beam.hidden = false;
+    replay(beam, 'fire');
+    window.setTimeout(() => (beam.hidden = true), 420);
+  };
+
+  const onAnswer = (ok: boolean): void => {
+    if (over || paused) return;
+    paused = true;
+    area.lock(true);
+    answered++;
+    const res = noteSkillAnswer(rec, ok, today());
+    score.set(rec.s);
+    persist();
+    if (ok) {
+      right++;
+      blasted++;
+      combo++;
+      best = Math.max(best, combo);
+      waveScore += 100 + 20 * (combo - 1);
+      meter.update(drillPoints(right, 0));
+      if (res.masteredNow) masteredNow = true;
+      sfx.dash();
+      breathe();
+      timer = window.setTimeout(() => {
+        rock.classList.add('boom');
+        sfx.crack();
+        drawHud();
+        timer = window.setTimeout(() => (blasted >= WAVE || masteredNow ? endWave() : launch()), reduced ? 250 : 550);
+      }, reduced ? 50 : 300);
+      return;
+    }
+    combo = 0;
+    drawHud();
+    sfx.miss();
+    replay(cardHost, 'shake');
+    howTo.replaceChildren(
+      h('strong', { class: 'mp-howto-title' }, 'Here’s how'),
+      h('div', { class: 'mp-howto-ans' }, 'Answer: ', h('b', {}, answerText(problem.answer))),
+      h('ol', {}, ...problem.steps.map((s) => h('li', {}, s))),
+      button('Got it ›', () => swapProblem(), 'btn mp-gotit'),
+    );
+    // The steps take the pad's place, so the problem stays in view above them.
+    padHost.style.minHeight = `${padHost.offsetHeight}px`;
+    padHost.replaceChildren(howTo);
+    howTo.hidden = false;
+    (howTo.querySelector('.mp-gotit') as HTMLButtonElement | null)?.focus();
+  };
+
+  const hitShield = (): void => {
+    paused = true;
+    shields--;
+    combo = 0;
+    rock.classList.add('hit');
+    sfx.miss();
+    replay(shieldEl, 'shake');
+    drawHud();
+    timer = window.setTimeout(() => (shields <= 0 ? endWave() : launch()), 700);
+  };
+
+  const tick = (t: number): void => {
+    raf = requestAnimationFrame(tick);
+    const dt = last ? Math.min(0.1, (t - last) / 1000) : 0;
+    last = t;
+    if (over || paused) return;
+    y += dt / fall;
+    // Calm mode: the meteor stops above the shield and waits.
+    if (calm && y > 0.8) y = 0.8;
+    place();
+    if (y >= 1) hitShield();
+  };
+
+  const settle = (): ReturnType<typeof recordDrill> | null => {
+    if (recorded || answered === 0) return null;
+    recorded = true;
+    st.meteorBest = Math.max(st.meteorBest ?? 0, waveScore);
+    const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, durationMs: Date.now() - started, bonus: masteredNow ? MASTERY_BONUS : undefined });
+    persist();
+    refreshEmbers();
+    return reward;
+  };
+  const endWave = (): void => {
+    over = true;
+    cancelAnimationFrame(raf);
+    const newBest = waveScore > (st.meteorBest ?? 0);
+    const reward = settle();
+    if (!reward) return back();
+    const title = masteredNow ? 'Skill mastered! ⭐' : shields > 0 ? 'Nest defended!' : 'The shield needs a rest';
+    drillResult(root, p, 'math', { title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(skill.id, back)), levels: back });
+    const extra = h('p', { class: 'md-result-line' }, `⭐ ${waveScore}   🔥 best combo ×${best}`);
+    root.querySelector('.drill-result h2')?.after(extra);
+  };
+
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (document.querySelector('.modal-backdrop')) return;
+    if (!howTo.hidden) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        swapProblem();
+      }
+      return;
+    }
+    const k = padKey(e);
+    if (k && area.key(k)) e.preventDefault();
+  };
+  window.addEventListener('keydown', onKeyDown);
+  // A hidden tab pauses the meteor so it never falls while nobody is looking.
+  const onVis = (): void => {
+    last = 0;
+  };
+  document.addEventListener('visibilitychange', onVis);
+
+  drawHud();
+  drawCalm();
+  root.append(
+    topBar(() => {
+      settle();
+      back();
+    }, 'Math'),
+    h('main', { class: 'drill-play math-play meteor-play' }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, skill.title), score.el, calmBtn), sky, h('div', { class: 'mp-stage' }, cardHost), padHost),
+  );
+  document.body.classList.add('drill-fit', 'theme-math');
+  launch();
+  raf = requestAnimationFrame(tick);
+  return () => {
+    over = true;
+    cancelAnimationFrame(raf);
+    clearTimeout(timer);
+    settle();
+    document.body.classList.remove('drill-fit', 'theme-math');
+    window.removeEventListener('keydown', onKeyDown);
+    document.removeEventListener('visibilitychange', onVis);
+  };
+};

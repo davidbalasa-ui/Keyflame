@@ -48,6 +48,8 @@ const SCREENS = [
   ['math round', ['.chip-math', '.drill-go'], { exit: true }],
   ['spelling', ['.chip-spell'], { home: true }],
   ['spelling round', ['.chip-spell', '.drill-go'], { exit: true }],
+  ['math skill practice', ['.chip-math', '.grade-tab >> nth=4', '.skill-tile >> nth=0', '.pick-practice'], { exit: true }],
+  ['meteor defense', ['.chip-math', '.grade-tab >> nth=2', '.skill-tile >> nth=0', '.pick-meteor'], { exit: true }],
 ];
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
@@ -129,7 +131,9 @@ for (const size of SIZES) {
 
   // keyflame.org/math: answer a whole round, check the finish card, and Back steps Math round > Math > Home.
   await page.goto(`${URL}math/`);
-  await page.waitForSelector('.drill-go');
+  // Math opens on the tab picked last time; Facts holds the Spark facts rounds.
+  await page.waitForSelector('.grade-tabs');
+  await page.click('.grade-tab >> nth=0');
   await page.click('.drill-go');
   for (let i = 0; i < 10; i++) {
     const q = await page.locator('.mq-text').textContent();

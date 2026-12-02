@@ -79,6 +79,9 @@ const SCREENS = [
   ['math round', ['.chip-math', '.drill-go']],
   ['spelling', ['.chip-spell']],
   ['spelling round', ['.chip-spell', '.drill-go']],
+  ['math skills', ['.chip-math', '.grade-tab >> nth=5']],
+  ['skill practice round', ['.chip-math', '.grade-tab >> nth=5', '.skill-tile >> nth=1', '.pick-practice']],
+  ['meteor round', ['.chip-math', '.grade-tab >> nth=3', '.skill-tile >> nth=0', '.pick-meteor']],
 ];
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
@@ -185,7 +188,7 @@ for (const size of SIZES) {
       // Math and Spelling rounds fit one screen: the whole pad and the question card show without scrolling.
       const cut = await page.evaluate(() => {
         const pad = document.querySelector('.tap-pad')?.getBoundingClientRect();
-        const card = document.querySelector('.drill-card')?.getBoundingClientRect();
+        const card = document.querySelector('.drill-card, .mp-host')?.getBoundingClientRect();
         return !pad || !card || pad.bottom > innerHeight + 1 || card.height < 60 || (card.right > pad.left && card.left < pad.right && card.bottom > pad.top + 1) || document.documentElement.scrollHeight > innerHeight + 1;
       });
       if (cut) failures.push(`${label} ${name}: the question or the pad is cut off`);

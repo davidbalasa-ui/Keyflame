@@ -1,6 +1,6 @@
-// Keyflame Math, part one: Spark facts. Opens from keyflame.org/math or the Math chip on Home.
-// Ten facts a round on a big number pad. No timer and no score that drops: a miss gets
-// one more try, then the answer, and that fact comes back sooner next time.
+// Keyflame Math. Opens from keyflame.org/math or the Math chip on Home.
+// Facts: ten Spark facts a round on a big number pad, no timer. Grades 2 to 8, Algebra 1 and
+// Geometry: pick a skill, then play Meteor Defense or Practice toward a SmartScore of 100.
 
 import { MATH_LEVELS, factById, factText, isRight, levelProgress, mathLevel, suggestedMathLevel } from '../../game/math';
 import { noteAnswer, pickRound } from '../../game/drill';
@@ -9,18 +9,110 @@ import { go, persist, profile } from '../app';
 import { button, h, replay } from '../dom';
 import { ROUND_SIZE, drillResult, drillState, growthMeter, levelGrid, numberPad, roundDots } from '../drillParts';
 import { sfx } from '../sound';
+import { GRADES, gradeLabel, skillsIn } from '../../game/mathSkills/catalog';
+import type { GradeId, MathSkill } from '../../game/mathSkills/types';
+import { MASTERED, type SkillRecord } from '../../game/smartScore';
+import { sheet } from '../picker';
+import { mathSkill, scoreBar } from './mathSkill';
+import { meteorDefense } from './meteor';
 import { hub, refreshEmbers, topBar } from './hub';
+
+/** The tabs across the top of Math: Spark facts, then every grade. */
+const TABS: Array<{ id: 'facts' | GradeId; label: string }> = [{ id: 'facts', label: 'Facts' }, ...GRADES.map((g) => ({ id: g.id, label: g.short }))];
+
+/** A skill's badge: its SmartScore, or a star once mastered. */
+function scoreBadge(rec: SkillRecord | undefined): HTMLElement | null {
+  if (!rec || (!rec.n && !rec.mastered)) return null;
+  if (rec.mastered || rec.best >= MASTERED) return h('span', { class: 'skill-badge mastered', 'aria-hidden': 'true' }, '⭐');
+  return h('span', { class: 'skill-badge', 'aria-hidden': 'true' }, String(rec.s));
+}
+
+/** Asks how to play a skill: Meteor Defense or plain Practice. */
+function playSheet(skill: MathSkill, rec: SkillRecord | undefined, from: HTMLElement): void {
+  const pick = (screen: (root: HTMLElement) => () => void): void => {
+    sfx.click();
+    close();
+    go(screen);
+  };
+  const score = rec?.s ?? 0;
+  const meteor = button(
+    h('span', { class: 'play-pick-in' }, h('span', { class: 'play-pick-icon', 'aria-hidden': 'true' }, '☄️'), h('strong', {}, 'Meteor Defense'), h('small', {}, 'Blast falling rocks')),
+    () => pick(meteorDefense(skill.id, () => go(mathHome))),
+    'btn play-pick pick-meteor',
+  );
+  const practice = button(
+    h('span', { class: 'play-pick-in' }, h('span', { class: 'play-pick-icon', 'aria-hidden': 'true' }, '✏️'), h('strong', {}, 'Practice'), h('small', {}, 'Race to 100')),
+    () => pick(mathSkill(skill.id, () => go(mathHome))),
+    'btn play-pick pick-practice',
+  );
+  const close = sheet(
+    h('div', { class: 'ps-title skill-sheet-title' }, h('strong', {}, skill.title), h('small', {}, `${gradeLabel(skill.grade)} · ${skill.sample}`)),
+    h('div', { class: 'skill-sheet-score' }, scoreBar(score).el),
+    h('div', { class: 'play-picks' }, meteor, practice),
+    from,
+  );
+  meteor.focus({ preventScroll: true });
+}
+
+/** Every skill in one grade, grouped by strand. */
+function gradeList(grade: GradeId, skills: Record<string, SkillRecord>): HTMLElement {
+  const list = skillsIn(grade);
+  const strands = [...new Set(list.map((s) => s.strand))];
+  const done = list.filter((s) => skills[s.id]?.mastered || (skills[s.id]?.best ?? 0) >= MASTERED).length;
+  const tile = (s: MathSkill): HTMLElement => {
+    const rec = skills[s.id];
+    const b: HTMLElement = button(
+      h('span', { class: 'skill-in' }, h('strong', {}, s.title), h('small', { class: 'skill-sample' }, s.sample), scoreBadge(rec)),
+      () => (sfx.click(), playSheet(s, rec, b)),
+      `skill-tile${rec?.mastered || (rec?.best ?? 0) >= MASTERED ? ' mastered' : ''}`,
+      { 'aria-label': `${s.title}${rec?.n ? `, SmartScore ${rec.s}` : ''}` },
+    );
+    return b;
+  };
+  return h(
+    'div',
+    { class: 'skill-list' },
+    h('p', { class: 'skill-count' }, `⭐ ${done} of ${list.length} mastered`),
+    ...strands.map((st) => h('section', { class: 'strand' }, h('h2', { class: 'strand-name' }, st), h('div', { class: 'skill-grid' }, ...list.filter((s) => s.strand === st).map(tile)))),
+  );
+}
 
 export const mathHome = (root: HTMLElement): (() => void) => {
   document.body.classList.add('theme-math');
   const p = profile();
   const st = drillState(p, 'math');
-  const tiles = MATH_LEVELS.map((l) => ({ id: l.id, label: l.label, sample: l.sample, ...levelProgress(st.log, l) }));
-  const suggested = st.level && MATH_LEVELS.some((l) => l.id === st.level) ? st.level : suggestedMathLevel(st.log).id;
+  let tab: 'facts' | GradeId = st.grade && TABS.some((t) => t.id === st.grade) ? (st.grade as GradeId | 'facts') : 'facts';
+  const body = h('div', { class: 'math-tab-body' });
+  const tabs = TABS.map((t) =>
+    button(t.label, () => (sfx.click(), show(t.id)), 'grade-tab', { role: 'tab', 'aria-label': t.id === 'facts' ? 'Spark facts' : gradeLabel(t.id as GradeId) }),
+  );
+  const show = (id: 'facts' | GradeId): void => {
+    tab = id;
+    st.grade = id;
+    persist();
+    tabs.forEach((b, i) => {
+      const on = TABS[i].id === id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    body.replaceChildren(id === 'facts' ? factsGrid() : gradeList(id, st.skills ?? {}));
+  };
+  const factsGrid = (): HTMLElement => {
+    const tiles = MATH_LEVELS.map((l) => ({ id: l.id, label: l.label, sample: l.sample, ...levelProgress(st.log, l) }));
+    const suggested = st.level && MATH_LEVELS.some((l) => l.id === st.level) ? st.level : suggestedMathLevel(st.log).id;
+    return levelGrid(tiles, suggested, (id) => go(mathRound(id)));
+  };
   root.append(
     topBar(() => go(hub), 'Home'),
-    h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), levelGrid(tiles, suggested, (id) => go(mathRound(id)))),
+    h(
+      'main',
+      { class: 'drill-home math-home' },
+      h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'),
+      h('div', { class: 'grade-tabs', role: 'tablist', 'aria-label': 'Pick a grade' }, ...tabs),
+      body,
+    ),
   );
+  show(tab);
   return () => document.body.classList.remove('theme-math');
 };
 

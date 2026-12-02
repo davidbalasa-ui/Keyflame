@@ -1,0 +1,102 @@
+// Small number helpers for the skill generators and answer checks.
+
+import type { Answer, Rand } from './types';
+
+export const int = (rand: Rand, lo: number, hi: number): number => lo + Math.floor(rand() * (hi - lo + 1));
+export const pick = <T>(rand: Rand, list: readonly T[]): T => list[Math.floor(rand() * list.length)];
+export const shuffle = <T>(rand: Rand, list: readonly T[]): T[] => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+export const gcd = (a: number, b: number): number => {
+  a = Math.abs(a);
+  b = Math.abs(b);
+  while (b) [a, b] = [b, a % b];
+  return a || 1;
+};
+export const lcm = (a: number, b: number): number => Math.abs(a * b) / gcd(a, b);
+/** Rounds away floating-point dust: 0.1 + 0.2 becomes 0.3. */
+export const tidy = (x: number): number => Math.round(x * 1e9) / 1e9;
+/** A number the way the game writes it: minus sign, no trailing zeros, thousands commas. */
+export function show(x: number): string {
+  const t = tidy(x);
+  const neg = t < 0;
+  const [whole, dec] = String(Math.abs(t)).split('.');
+  const grouped = whole.length > 4 ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : whole;
+  return `${neg ? '−' : ''}${grouped}${dec ? '.' + dec : ''}`;
+}
+/** A signed number in brackets when negative, for sums like 5 + (−3). */
+export const showP = (x: number): string => (x < 0 ? `(${show(x)})` : show(x));
+export function fracText(n: number, d: number): string {
+  if (d < 0) [n, d] = [-n, -d];
+  return d === 1 ? show(n) : `${n < 0 ? '−' : ''}${Math.abs(n)}/${d}`;
+}
+export function simplify(n: number, d: number): [number, number] {
+  const g = gcd(n, d);
+  const s = d < 0 ? -1 : 1;
+  return [(s * n) / g, (s * d) / g];
+}
+
+/** Reads what the rider typed: whole numbers, decimals, fractions, and two numbers split by a comma. */
+export function parseTyped(typed: string): { n: number; d: number }[] | null {
+  const parts = typed.replace(/−/g, '-').split(',');
+  if (parts.length > 2) return null;
+  const out: { n: number; d: number }[] = [];
+  for (const raw of parts) {
+    const p = raw.trim();
+    if (!p) return null;
+    const m = /^(-?\d+(?:\.\d+)?)(?:\/(-?\d+))?$/.exec(p) ?? /^(-?\.\d+)$/.exec(p);
+    if (!m) return null;
+    if (m[2] !== undefined) {
+      if (m[1].includes('.')) return null;
+      const d = Number(m[2]);
+      if (d === 0) return null;
+      out.push({ n: Number(m[1]), d });
+    } else out.push({ n: Number(m[1]), d: 1 });
+  }
+  return out;
+}
+
+const same = (a: { n: number; d: number }, value: number): boolean => Math.abs(a.n / a.d - value) < 1e-9;
+
+/** True when a typed answer is right. Equal values count, except where lowest terms are asked for. */
+export function checkTyped(ans: Answer, typed: string): boolean {
+  if (ans.kind === 'choice') return false;
+  const got = parseTyped(typed);
+  if (!got) return false;
+  if (ans.kind === 'pair') return got.length === 2 && same(got[0], ans.a) && same(got[1], ans.b);
+  if (got.length !== 1) return false;
+  const g = got[0];
+  if (ans.kind === 'num') {
+    if (!same(g, ans.value)) return false;
+    return !ans.simplest || g.d === 1 || gcd(g.n, g.d) === 1;
+  }
+  if (!same(g, ans.n / ans.d)) return false;
+  if (!ans.simplest) return true;
+  // Lowest terms: a whole number answer may be typed as a whole number.
+  if (g.d === 1) return true;
+  return gcd(g.n, g.d) === 1 && g.d > 0;
+}
+
+/** The right answer as the rider would type it (also what the steps end with). */
+export function answerText(ans: Answer): string {
+  if (ans.kind === 'choice') return ans.options[ans.correct];
+  if (ans.kind === 'pair') return `(${show(ans.a)}, ${show(ans.b)})`;
+  if (ans.kind === 'frac') {
+    const [n, d] = ans.simplest ? simplify(ans.n, ans.d) : [ans.n, ans.d];
+    return fracText(n, d);
+  }
+  return show(ans.value);
+}
+
+/** Builds a multiple-choice answer: the right one plus distinct wrong ones, shuffled. */
+export function choice(rand: Rand, right: string, wrong: string[]): Answer {
+  const opts = [right];
+  for (const w of wrong) if (!opts.includes(w)) opts.push(w);
+  const options = shuffle(rand, opts.slice(0, 4));
+  return { kind: 'choice', options, correct: options.indexOf(right) };
+}

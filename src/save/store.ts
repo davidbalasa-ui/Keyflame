@@ -183,6 +183,13 @@ export interface DrillProgress {
   bank?: number;
   /** The level picked last time. */
   level?: string;
+  /** Math: SmartScore and counts by skill id (game/smartScore.ts). */
+  skills?: Record<string, { s: number; best: number; n: number; right: number; last: string; mastered?: string }>;
+  /** Math: the grade tab picked last time. */
+  grade?: string;
+  /** Math: Meteor Defense best wave score, and whether calm mode (meteors wait) is on. */
+  meteorBest?: number;
+  calm?: boolean;
 }
 
 export interface StartSpeed {

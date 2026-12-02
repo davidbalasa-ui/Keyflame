@@ -189,7 +189,7 @@ function gridKeys(grid: HTMLElement, chips: HTMLButtonElement[]): void {
  * Opens a sheet over everything (a bottom sheet on phones, a floating card on wider screens).
  * Escape, a tap outside, or the close button shut it and hand focus back to `returnTo`.
  */
-function sheet(title: HTMLElement, ...rest: Array<HTMLElement>): () => void {
+export function sheet(title: HTMLElement, ...rest: Array<HTMLElement>): () => void {
   const returnTo = rest.pop() as HTMLElement;
   const closeBtn = button('Close', () => close(), 'btn ghost small ps-close');
   const card = h('div', { class: 'picker-sheet', role: 'dialog', 'aria-modal': 'true' }, title, ...rest, closeBtn);
