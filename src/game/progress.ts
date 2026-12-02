@@ -173,6 +173,45 @@ export function recordPractice(p: Profile, s: SessionSummary): Omit<TypingReward
   return applySession(p, s);
 }
 
+/** Warmth and embers per Math or Spelling answer: about what a lesson pays per minute. */
+export const DRILL_PAY = { firstTry: 8, retry: 4, embersBase: 3 };
+
+export interface DrillRound {
+  mode: 'math' | 'spelling';
+  firstTry: number;
+  retry: number;
+  durationMs: number;
+}
+
+/**
+ * A finished Math or Spelling round. It warms the same egg and grows the same dragon as
+ * typing, but it never changes typing records, lessons, races or the daily flight.
+ */
+export function recordDrill(p: Profile, r: DrillRound): TypingRewards {
+  rollDaily(p);
+  p.totals.minutes += r.durationMs / 60000;
+  const earned = r.firstTry * DRILL_PAY.firstTry + r.retry * DRILL_PAY.retry;
+  let warmthAdded = 0;
+  if (p.nest) {
+    warmthAdded = Math.min(earned, Math.max(0, hatchNeed(p, p.nest.tribe) - p.nest.warmth));
+    p.nest.warmth += warmthAdded;
+  }
+  let grewTo: Stage | null = null;
+  const d = activeDragon(p);
+  if (d) {
+    const before = stageFor(d.xp);
+    d.xp += earned;
+    const after = stageFor(d.xp);
+    if (after !== before) grewTo = after;
+  }
+  const embers = DRILL_PAY.embersBase + r.firstTry;
+  p.embers += embers;
+  p.totals.embersEarned += embers;
+  const mode = (p[r.mode] ??= { log: {}, rounds: 0 });
+  mode.rounds++;
+  return { embers, warmthAdded, grewTo, newEgg: checkMilestones(p), eggReady: eggProgress(p) >= 1 };
+}
+
 /** Embers for a race: a floor for finishing, more for clean typing and placing well. */
 export function raceEmbers(correct: number, accuracy: number, place: number): number {
   const placeBonus = [15, 10, 6, 4][place - 1] ?? 4;

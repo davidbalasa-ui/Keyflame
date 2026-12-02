@@ -164,8 +164,19 @@ export interface Profile {
   improveDay?: { date: string; faster: number };
   /** Word challenge results by challenge id (after the 20 lessons). */
   challenges?: Record<string, LessonResult>;
+  /** Math practice: each fact's box and due day (see game/drill.ts), and rounds played. */
+  math?: DrillProgress;
+  /** Spelling practice, the same way, by word. */
+  spelling?: DrillProgress;
   /** A rider of the demo wing: everything unlocked to look around, never counted in usage. */
   demo?: boolean;
+}
+
+export interface DrillProgress {
+  log: Record<string, { b: number; d: string }>;
+  rounds: number;
+  /** The level picked last time. */
+  level?: string;
 }
 
 export interface StartSpeed {

@@ -14,6 +14,8 @@ import { wingScreen } from './ui/screens/wing';
 import { JOIN_PARAM, joinFromUrl, type WingSeat } from './game/wing';
 import { startArtSpeed } from './ui/artSpeed';
 import { countVisit, watchUsage } from './ui/usage';
+import { mathHome } from './ui/screens/math';
+import { spellingHome } from './ui/screens/spelling';
 import { startZoomLock } from './ui/zoomLock';
 
 startZoomLock();
@@ -46,7 +48,10 @@ const joinFromHash = (): void => {
   if (next) go(wingScreen({ join: next }));
 };
 window.addEventListener('hashchange', joinFromHash);
-void startApp(document.getElementById('app')!, join ? wingScreen({ join }) : hub).then(() => {
+// keyflame.org/math and /spelling are the same game opening on another home (data-start on <body>).
+const start = document.body.dataset.start;
+const home = start === 'math' ? mathHome : start === 'spelling' ? spellingHome : hub;
+void startApp(document.getElementById('app')!, join ? wingScreen({ join }) : home).then(() => {
   started = true;
   joinFromHash();
   // Results from a visit without Wi-Fi reach the class now.
@@ -68,7 +73,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   });
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register(`./sw.js?v=${__BUILD_ID__}`)
+      .register(`${document.body.dataset.root ?? './'}sw.js?v=${__BUILD_ID__}`)
       .then((reg) => reg.update())
       .catch(() => undefined);
   });
