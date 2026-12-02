@@ -15,6 +15,7 @@ Classroom/feedback/usage use Supabase (`supabase/migrations/`, applied on push t
 | Dragon and egg art | `src/game/art/<tribe>.ts`, `src/game/art/eggs.ts`, `nest.ts`, `cel.ts`; old art `src/game/dragons.ts` |
 | Text kids type (must stay kid-safe and tap-typeable) | `src/content/` (`safety.ts` filters everything) |
 | Saves, backups, riders | `src/save/store.ts`; restore from wing history `src/game/rebuild.ts`, `src/ui/restoreRider.ts` |
+| Math and Spelling (keyflame.org/math, /spelling) | screens `src/ui/screens/math.ts`, `spelling.ts`, shared `src/ui/drillParts.ts`; rules `src/game/drill.ts`, `math.ts`, `spelling.ts`, `dragonGrowth.ts`; words `src/content/spelling.ts`; pages `math/index.html`, `spelling/index.html` |
 | Sounds | `src/ui/sound.ts` |
 | Styles | `src/styles/NN-area.css`, imported in order by `src/styles.css` (later files win). `grep -n` a class name, then read only those lines |
 
