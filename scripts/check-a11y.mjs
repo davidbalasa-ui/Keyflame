@@ -38,6 +38,11 @@ const SCREENS = [
   ['wing', ['.class-chip']],
   ['nest', ['.tab-dragon']],
   ['codex', ['.tab-dragon', '.seg >> nth=1']],
+  ['math', ['.chip-math']],
+  ['math skills', ['.chip-math', '.grade-tab >> nth=4']],
+  ['math skill sheet', ['.chip-math', '.grade-tab >> nth=4', '.skill-tile >> nth=0']],
+  ['skill practice', ['.chip-math', '.grade-tab >> nth=4', '.skill-tile >> nth=0', '.pick-practice']],
+  ['meteor defense', ['.chip-math', '.grade-tab >> nth=2', '.skill-tile >> nth=0', '.pick-meteor']],
 ];
 // Rules about things a kids' game decides on purpose: the decorative race scene and
 // art inside buttons are hidden from screen readers already.

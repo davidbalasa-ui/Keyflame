@@ -40,7 +40,8 @@ jobs:
   # The same checks in Safari's engine, since the classrooms use iPads.
   webkit:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Installing WebKit's system packages alone has taken 25 minutes on a slow runner.
+    timeout-minutes: 45
     env:
       BROWSER: webkit
       SHOTS: webkit-shots

@@ -266,6 +266,15 @@ try {
   await teacher.click('.rider-sheet >> text=Done');
   await teacher.waitForSelector('.rt-name strong:has-text("Ava R")');
   check(true, 'renaming a student shows in the list');
+  // The teacher assigns a math skill and spelling words; the list is checked before it's saved.
+  await teacher.locator('.tms-grades').getByRole('button', { name: 'Grade 3' }).click();
+  await teacher.click('.tms-picker .tms-skill >> nth=0');
+  const assigned = await teacher.locator('.tms-picker .tms-skill >> nth=0 >> strong').textContent();
+  await teacher.fill('.tms-words', 'Cloud, shout mouth 12');
+  check(/2 words?|3 words/.test(await teacher.locator('.tms-panel .fine[role=status] >> nth=1').textContent()), 'the spelling list says how many words it kept');
+  await teacher.click('.tms-save');
+  await teacher.waitForSelector('.tms-panel >> text=Saved.');
+  check(true, `the teacher assigned "${assigned.trim()}" and three spelling words`);
   for (const [w, hgt, name] of [[820, 1180, '8c-teacher-progress-ipad'], [412, 860, '8d-teacher-progress-phone']]) {
     await teacher.setViewportSize({ width: w, height: hgt });
     await teacher.waitForTimeout(200);
@@ -294,6 +303,45 @@ try {
   await phone.click('header.top-bar > .btn:first-child >> nth=0');
   await phone.waitForSelector('.race-classmates');
   check(true, 'leaving a race goes back to the class lobby');
+
+  // The phone's rider opens Math: the teacher's skill waits on its own tab.
+  const mathTab = phone;
+  await mathTab.goto(`http://localhost:${PORT}/math/`);
+  await mathTab.waitForSelector('.grade-tab.tab-class.on', { timeout: 6000 });
+  const kidSkill = await mathTab.locator('.class-skills .skill-tile strong').allTextContents();
+  check(kidSkill.length === 1 && kidSkill[0] === assigned.trim(), `the kid sees the assigned skill under From your teacher (${kidSkill.join(', ')})`);
+  await mathTab.click('.class-skills .skill-tile');
+  await mathTab.click('.pick-practice');
+  await mathTab.waitForSelector('.skill-play');
+  for (let i = 0; i < 3; i++) {
+    const choices = await mathTab.locator('.mp-choice').count();
+    if (choices) await mathTab.click('.mp-choice >> nth=0');
+    else {
+      await mathTab.keyboard.type('1');
+      await mathTab.keyboard.press('Enter');
+    }
+    await mathTab.waitForTimeout(800);
+    if (await mathTab.locator('.mp-gotit').count()) await mathTab.click('.mp-gotit');
+  }
+  await mathTab.click('.mp-done');
+  await mathTab.waitForSelector('.drill-result');
+  let scored = 0;
+  for (let i = 0; i < 12 && !scored; i++) {
+    await teacher.getByRole('tab', { name: 'Live' }).click();
+    await teacher.getByRole('tab', { name: 'Progress' }).click();
+    await teacher.waitForSelector('.tms-skill-result', { timeout: 5000 });
+    await teacher.click('.tms-skill-result summary');
+    scored = await teacher.locator('.tms-skill-result .tms-kids li').count();
+    if (!scored) await teacher.waitForTimeout(1000);
+  }
+  check(scored === 1, 'the teacher sees the kid’s SmartScore on the assigned skill');
+  await shot(teacher, '8e-teacher-math');
+  await teacher.getByRole('tab', { name: 'Live' }).click();
+  // Back to the wing lobby, still in the class.
+  await phone.goto(`http://localhost:${PORT}/`);
+  await guestHome(phone);
+  await phone.click('.class-chip');
+  await toLobby(phone);
 
   // A shared iPad remembers the class for the next rider.
   await ipad.click('text=Back to wing');
