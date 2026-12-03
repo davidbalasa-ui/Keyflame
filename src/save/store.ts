@@ -31,6 +31,8 @@ export interface OwnedDragon {
   might?: number;
   /** Power from Spelling: unlocks breath, bolt, trail and aura effects (game/dragonGrowth.ts). */
   spark?: number;
+  /** Runes carved in the Rune Tower while this dragon flew: glowing markings (unit ids). */
+  runes?: string[];
 }
 
 /** The supporter pack's own dragon. It sits outside every tribe, set and perk. */
@@ -183,6 +185,12 @@ export interface DrillProgress {
   bank?: number;
   /** The level picked last time. */
   level?: string;
+  /** Spelling: words missed or added by the rider, newest first (My tricky words). */
+  tricky?: string[];
+  /** Spelling: units mastered, each a rune. */
+  runes?: string[];
+  /** Spelling: runes carved before the rider had a dragon; the next dragon wears them. */
+  runeBank?: string[];
   /** Math: SmartScore and counts by skill id (game/smartScore.ts). */
   skills?: Record<string, { s: number; best: number; n: number; right: number; last: string; mastered?: string; unsent?: boolean }>;
   /** Math: the grade tab picked last time. */
@@ -192,6 +200,8 @@ export interface DrillProgress {
   calm?: boolean;
   /** What the rider's wing assigned (math skill ids, or spelling words), kept for offline play. */
   assigned?: { code: string; items: string[]; at: string | null };
+  /** Math Just Play: the grade chip tapped, the warm-up's result and the climb since (game/mathClimb.ts). Stays on the device. */
+  climb?: { x: number; top: number; start: string; placed: string; recent?: string[] };
 }
 
 export interface StartSpeed {

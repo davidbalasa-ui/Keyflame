@@ -1,6 +1,7 @@
 // Keyflame Math. Opens from keyflame.org/math or the Math chip on Home.
 // Facts: ten Spark facts a round on a big number pad, no timer. Grades 2 to 8, Algebra 1 and
 // Geometry: pick a skill, then play Meteor Defense or Practice toward a SmartScore of 100.
+// Just Play (top button): tap a grade, a 10-question warm-up, then a mix that keeps climbing.
 
 import { MATH_LEVELS, factById, factText, isRight, levelProgress, mathLevel, suggestedMathLevel } from '../../game/math';
 import { noteAnswer, pickRound } from '../../game/drill';
@@ -16,6 +17,7 @@ import { MASTERED, type SkillRecord } from '../../game/smartScore';
 import { sheet } from '../picker';
 import { mathSkill, scoreBar } from './mathSkill';
 import { meteorDefense } from './meteor';
+import { justPlayButton } from './mathJust';
 import { hub, refreshEmbers, topBar } from './hub';
 
 type TabId = 'class' | 'facts' | GradeId;
@@ -129,7 +131,7 @@ export const mathHome = (root: HTMLElement): (() => void) => {
   const start = (): TabId => (st.assigned && st.grade !== 'facts' && !GRADES.some((g) => g.id === st.grade) ? 'class' : ((st.grade as TabId | undefined) ?? 'facts'));
   root.append(
     topBar(() => go(hub), 'Home'),
-    h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), tabRow, body),
+    h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), justPlayButton(), tabRow, body),
   );
   drawTabs();
   show(start());

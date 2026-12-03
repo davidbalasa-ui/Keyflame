@@ -117,7 +117,8 @@ export const codex = (root: HTMLElement): (() => void) => {
       h('div', { class: 'chips codex-filters' }, chip('all', 'All'), chip('found', 'Found'), chip('missing', 'Still to find'), chip('rare', 'Rare')),
       ...(sections.length ? sections : [h('p', { class: 'fine' }, filter === 'found' ? 'Hatch your first egg to start your Codex.' : 'Nothing here yet.')]),
       seasonVault(),
-      starglintSpot(p.supporter),
+      // The supporter dragon sits beside the sets: under Found only once it's yours, never under Rare.
+      ...(filter === 'all' || (filter !== 'rare' && (filter === 'found') === !!p.supporter) ? [starglintSpot(p.supporter)] : []),
     ),
   );
   return withTabs(root, 'dragons');

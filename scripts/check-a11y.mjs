@@ -38,11 +38,16 @@ const SCREENS = [
   ['wing', ['.class-chip']],
   ['nest', ['.tab-dragon']],
   ['codex', ['.tab-dragon', '.seg >> nth=1']],
+  ['rune tower', ['.chip-spell']],
+  ['spelling round', ['.chip-spell', '.drill-go', '.rt-start']],
+  ['tricky words', ['.chip-spell', '.rt-tricky-btn']],
   ['math', ['.chip-math']],
   ['math skills', ['.chip-math', '.grade-tab >> nth=4']],
   ['math skill sheet', ['.chip-math', '.grade-tab >> nth=4', '.skill-tile >> nth=0']],
   ['skill practice', ['.chip-math', '.grade-tab >> nth=4', '.skill-tile >> nth=0', '.pick-practice']],
   ['meteor defense', ['.chip-math', '.grade-tab >> nth=2', '.skill-tile >> nth=0', '.pick-meteor']],
+  ['math grade chips', ['.chip-math', '.just-play-btn']],
+  ['math warm-up', ['.chip-math', '.just-play-btn', '.grade-chip >> nth=3']],
 ];
 // Rules about things a kids' game decides on purpose: the decorative race scene and
 // art inside buttons are hidden from screen readers already.
@@ -94,7 +99,7 @@ for (const size of SIZES) {
         .filter((el) => {
           const r = el.getBoundingClientRect();
           if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return false;
-          if (el.closest('.keyboard, .type-text, .tab-mid')) return false; // keys follow the real keyboard layout
+          if (el.closest('.keyboard, .type-text, .tab-mid, .letter-pad')) return false; // keys follow the real keyboard layout
           if (el.classList.contains('link')) return false; // inline text links
           return r.width < 43.5 || r.height < 43.5;
         })

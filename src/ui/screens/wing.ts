@@ -24,6 +24,8 @@ export const wing: Screen = (root) => wingScreen({})(root);
 
 /** True while a join is waiting on the wing, so a second tap (or rider swap) can't race it. */
 let joinBusy = false;
+/** Card fields typed before a rider swap, put back once the page re-draws. */
+let typedCard: { code: string; badge: string; word: string } | null = null;
 
 /**
  * The wing page. `note` explains why a rider is back here (their class code changed),
@@ -106,6 +108,9 @@ function riderSwitcher(onNew: () => void, addNew: boolean): HTMLElement | null {
         // Never mid-join: the badge being joined belongs to whoever started it.
         if (on || joinBusy) return;
         sfx.click();
+        // Keep what was typed on the card: picking who's playing re-draws the page.
+        const val = (sel: string): string => document.querySelector<HTMLInputElement>(`.wing-join ${sel}`)?.value ?? '';
+        typedCard = { code: val('.class-code-input'), badge: val('.badge-input'), word: val('.word-input') };
         if (r === guestRider()) playAsGuest();
         else switchRider(r);
         go(wing);
@@ -182,11 +187,13 @@ function wingCard(p: Profile, code: string, badge: number): HTMLElement {
 
 /** Class or family code, badge number and secret word, as printed on the badge card. */
 function joinTicket(note: string, prefill?: WingSeat): { el: HTMLElement; focus: () => void; join: () => Promise<void> } {
+  const typed = prefill ? null : typedCard;
+  typedCard = null;
   const field = (attrs: Record<string, string | number>): HTMLInputElement =>
     h('input', { type: 'text', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', ...attrs }) as HTMLInputElement;
-  const input = field({ class: 'class-code-input', maxlength: 8, autocapitalize: 'characters', enterkeyhint: 'next', 'aria-label': 'Wing code', placeholder: 'ABCDEF', value: prefill?.code ?? readStore(LAST_CODE_KEY) ?? '' });
-  const badgeInput = field({ class: 'badge-input', maxlength: 2, inputmode: 'numeric', pattern: '[0-9]*', enterkeyhint: 'next', 'aria-label': 'Your badge number', placeholder: '00', value: prefill ? String(prefill.badge) : '' });
-  const wordInput = field({ class: 'word-input', maxlength: 5, autocapitalize: 'characters', enterkeyhint: 'go', 'aria-label': 'Your secret word', placeholder: 'WORD', value: prefill?.word ?? '' });
+  const input = field({ class: 'class-code-input', maxlength: 8, autocapitalize: 'characters', enterkeyhint: 'next', 'aria-label': 'Wing code', placeholder: 'ABCDEF', value: prefill?.code ?? (typed?.code || readStore(LAST_CODE_KEY)) ?? '' });
+  const badgeInput = field({ class: 'badge-input', maxlength: 2, inputmode: 'numeric', pattern: '[0-9]*', enterkeyhint: 'next', 'aria-label': 'Your badge number', placeholder: '00', value: prefill ? String(prefill.badge) : (typed?.badge ?? '') });
+  const wordInput = field({ class: 'word-input', maxlength: 5, autocapitalize: 'characters', enterkeyhint: 'go', 'aria-label': 'Your secret word', placeholder: 'WORD', value: prefill?.word ?? typed?.word ?? '' });
   const msg = h('p', { class: 'fine', role: 'status' }, note);
   const joinBtn = button('🐉 Join', () => void join(), 'btn race-classmates');
   const askBox = h('div', { class: 'badge-confirm pop-in', hidden: true });
@@ -305,6 +312,8 @@ function joinTicket(note: string, prefill?: WingSeat): { el: HTMLElement; focus:
     if (v.length === 2 && document.activeElement === badgeInput) wordInput.focus();
   });
   badgeInput.addEventListener('keydown', (e) => e.key === 'Enter' && wordInput.focus());
+  // A fix to the card clears the old "check your card" line (the opening note stays).
+  for (const el of [input, badgeInput, wordInput]) el.addEventListener('input', () => msg.textContent !== note && (msg.textContent = note));
   wordInput.addEventListener('input', () => {
     const v = normalizeWord(wordInput.value);
     if (v !== wordInput.value) wordInput.value = v;
