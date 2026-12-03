@@ -12,6 +12,7 @@ import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
 import { dragonSvg, stageFor } from '../../game/dragons';
 import { go, persist, profile } from '../app';
 import { button, h, replay, svg } from '../dom';
+import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { drillResult, drillState, growthMeter } from '../drillParts';
 import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { sfx } from '../sound';
@@ -55,6 +56,10 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
   let fall = 20;
   let raf = 0;
   let last = 0;
+  // What the kid did this wave, for the finish card's praise line.
+  const tally = newTally();
+  const run = { now: 0, lastMiss: false };
+  let afterSteps = false;
   let timer = 0;
 
   const meter = growthMeter(p, 'math');
@@ -93,6 +98,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
   const launch = (): void => {
     howTo.hidden = true;
     paused = false;
+    afterSteps = false;
     const n = feed.next();
     problem = n.problem;
     fall = fallSeconds(problem, n.level);
@@ -114,6 +120,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     y = Math.min(y, 0.35);
     place();
     problem = feed.again().problem;
+    afterSteps = true;
     area = answerArea(problem, onAnswer);
     cardHost.replaceChildren(cardHost.querySelector('.jp-tag') ?? '', problemCard(problem), area.display ?? '');
     padHost.style.minHeight = '';
@@ -143,6 +150,8 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     paused = true;
     area.lock(true);
     answered++;
+    tallyAnswer(tally, ok, afterSteps, run);
+    afterSteps = false;
     const res = feed.answer(ok);
     if (res.newGrade) {
       sfx.fanfare();
@@ -224,7 +233,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     const reward = settle();
     if (!reward) return back();
     const title = masteredNow ? 'Skill mastered! ⭐' : shields > 0 ? 'Nest defended!' : 'The shield needs a rest';
-    drillResult(root, p, 'math', { title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(src, back)), levels: back });
+    drillResult(root, p, 'math', { title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(src, back)), levels: back, praise: praiseLine(tally) });
     const extra = h('p', { class: 'md-result-line' }, `⭐ ${waveScore}   🔥 best combo ×${best}`);
     root.querySelector('.drill-result h2')?.after(extra);
   };

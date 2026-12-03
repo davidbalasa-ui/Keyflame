@@ -73,7 +73,7 @@ export const SPELL_UNITS: SpellUnit[] = [
   unit(6, 'ance-ence', 'ance and ence', 'distance', 'Listen for the word family: distant, distance. Different, difference.', 'balance distance entrance importance appearance difference silence confidence excellence evidence independence absence performance allowance'),
   unit(6, 'ie-ei', 'ie and ei', 'believe', 'i before e, except after c, and a few rule breakers.', 'believe receive ceiling field niece shield chief thief achieve weird receipt deceive relief brief protein either neither foreign'),
   unit(6, 'stress', 'Doubling long words', 'beginning', 'Strong beat on the last part? Double before ing or ed.', 'beginning forgetting forgotten forbidden preferred referred occurred admitted controlled regretted equipped permitted upsetting submitted'),
-  unit(6, 'ant-ent', 'ant and ent', 'student', 'Listen for the family: important, importance. Different, difference.', 'elegant distant brilliant pleasant restaurant servant vacant fragrant excellent student parent confident absent ancient patient'),
+  unit(6, 'ant-ent', 'ant and ent', 'student', 'Listen for the family: distant, distance. Absent, absence.', 'elegant distant brilliant pleasant restaurant servant vacant fragrant excellent student parent confident absent ancient patient'),
   unit(6, 'tricky', 'Tricky words 6', 'separate', 'No rule here. Look, say, cover, spell.', 'separate definitely knowledge calendar mischief vacuum guarantee rhythm government environment temperature vocabulary'),
 
   // Floor 7: about grade 7

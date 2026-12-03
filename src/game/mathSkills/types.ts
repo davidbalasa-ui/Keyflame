@@ -24,7 +24,19 @@ export type Visual =
   | { kind: 'blocks'; hundreds: number; tens: number; ones: number }
   | { kind: 'prism'; l: number; w: number; h: number }
   | { kind: 'circle'; r: number; show: 'r' | 'd' }
-  | { kind: 'parallel'; deg: number; ask: 'corresponding' | 'alternate' | 'same-side' | 'vertical' };
+  | { kind: 'parallel'; deg: number; ask: 'corresponding' | 'alternate' | 'same-side' | 'vertical' }
+  /** Dragon stories: meteors that each take `shots` hits, shown as pips under each one. */
+  | { kind: 'meteors'; count: number; shots: number }
+  /** Embers to share into nests; with `each`, the nests are shown filled. */
+  | { kind: 'nests'; nests: number; total: number; each?: number }
+  /** Piles of gems as chests (100), pouches (10) and gems (1); with b, two piles; − fades the second. */
+  | { kind: 'hoard'; a: number; b?: number; op?: '+' | '−' }
+  /** A nest laid out with logs: a regular shape of `sides` logs, each `len` long. */
+  | { kind: 'logs'; sides: number; len: number; unit: string }
+  /** A rectangle nest of logs, w by h; `grid` shows the floor squares inside. */
+  /** An area model: a w by h field split into tens and ones; with products, each part is labeled. */
+  | { kind: 'areaModel'; w: number; h: number; products?: boolean }
+  | { kind: 'logRect'; w: number; h: number; unit: string; grid?: boolean; hideW?: boolean };
 
 export interface Problem {
   /** The question, short. Lines split on \n. */
@@ -33,6 +45,8 @@ export interface Problem {
   big?: string;
   visual?: Visual;
   answer: Answer;
+  /** A picture of the method, shown with the steps after a miss (for example the filled nests). */
+  model?: Visual;
   /** The worked steps shown after a wrong answer: short lines, the last one is the answer. */
   steps: string[];
 }

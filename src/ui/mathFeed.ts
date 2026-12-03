@@ -2,8 +2,11 @@
 // or the Just Play mix (a grade-and-stars climb badge on top, the skill changing each question).
 
 import { gradeAt, justAnswer, justPick, stepStars } from '../game/mathClimb';
+import { STORY_SHARE, storyFor } from '../game/mathSkills/stories/index';
+import { activeDragon } from '../game/progress';
 import { SKILLS, gradeLabel, skillById } from '../game/mathSkills/catalog';
 import type { GradeId, MathSkill, Problem } from '../game/mathSkills/types';
+import { FRESH_ROUND, FRESH_SKILLS, dueSkills, noteFresh } from '../game/keepFresh';
 import { levelFor, newRecord, noteSkillAnswer, type SkillRecord } from '../game/smartScore';
 import { today } from '../save/store';
 import { persist, profile } from './app';
@@ -21,12 +24,24 @@ export interface MathFeed {
   readonly head: HTMLElement;
   /** The grade of the problem now on screen (Calm mode starts on for grades 2 and 3). */
   grade(): GradeId;
-  /** A new problem: the same skill, or the next one in the mix. */
-  next(): { problem: Problem; level: 0 | 1 | 2; tag: HTMLElement | null };
+  /** A new problem: the same skill, or the next one in the mix. With `stories`, some come as dragon stories. */
+  next(o?: { stories?: boolean }): { problem: Problem; level: 0 | 1 | 2; tag: HTMLElement | null };
   /** A fresh problem from the same skill as now, after a wrong answer's steps. */
-  again(): { problem: Problem; level: 0 | 1 | 2 };
+  again(o?: { stories?: boolean }): { problem: Problem; level: 0 | 1 | 2 };
+  /** The skill's SmartScore now (one picked skill only), for the finish card's climb. */
+  score?(): number;
+  /** Keep it fresh: the round ends after this many questions. */
+  readonly limit?: number;
+  /** Keep it fresh: saves the round once, and gives the finish card's title and line. */
+  wrapUp?(): { title: string; praise: string } | null;
   /** Scores the answer. `newGrade` is set when Just Play reached a grade for the first time. */
   answer(right: boolean, hinted?: boolean): { masteredNow: boolean; newGrade: GradeId | null };
+}
+
+/** A problem from the skill: now and then (Practice only) as a story from the kid's own dragon world. */
+function gen(skill: MathSkill, level: 0 | 1 | 2, stories = false): Problem {
+  const story = stories && Math.random() < STORY_SHARE ? storyFor(skill.id, Math.random, level, activeDragon(profile())) : null;
+  return story ?? skill.gen(Math.random, level);
 }
 
 const recFor = (id: string): SkillRecord => {
@@ -38,9 +53,9 @@ export function skillFeed(skillId: string): MathFeed {
   const skill = skillById(skillId) as MathSkill;
   const rec = recFor(skill.id);
   const bar = scoreBar(rec.s);
-  const make = (): { problem: Problem; level: 0 | 1 | 2 } => {
+  const make = (o?: { stories?: boolean }): { problem: Problem; level: 0 | 1 | 2 } => {
     const level = levelFor(rec.s);
-    return { problem: skill.gen(Math.random, level), level };
+    return { problem: gen(skill, level, o?.stories), level };
   };
   return {
     just: false,
@@ -48,8 +63,9 @@ export function skillFeed(skillId: string): MathFeed {
     fullTitle: `${gradeLabel(skill.grade)} · ${skill.title}`,
     head: bar.el,
     grade: () => skill.grade,
-    next: () => ({ ...make(), tag: null }),
+    next: (o) => ({ ...make(o), tag: null }),
     again: make,
+    score: () => rec.s,
     answer(right, hinted = false) {
       const res = noteSkillAnswer(rec, right, today(), hinted);
       bar.set(rec.s, res.after - res.before);
@@ -86,15 +102,15 @@ export function justFeed(): MathFeed | null {
     fullTitle: '▶ Just play',
     head: badge.el,
     grade: () => (skill ? skill.grade : gradeAt(c.x)),
-    next() {
+    next(o) {
       const pick = justPick(c, st.skills ?? {}, st.assigned?.items ?? [], Math.random);
       skill = pick.skill;
       level = pick.level;
       persist();
       const tag = h('div', { class: `jp-tag jp-${pick.why}` }, pick.why === 'assigned' ? '📌 ' : pick.why === 'review' ? '↺ ' : '', `${gradeLabel(skill.grade)} · ${skill.title}`);
-      return { problem: skill.gen(Math.random, level), level, tag };
+      return { problem: gen(skill, level, o?.stories), level, tag };
     },
-    again: () => ({ problem: skill.gen(Math.random, level), level }),
+    again: (o) => ({ problem: gen(skill, level, o?.stories), level }),
     answer(right, hinted = false) {
       const res = noteSkillAnswer(recFor(skill.id), right, today(), hinted);
       const { newGrade } = justAnswer(c, right);
@@ -105,8 +121,73 @@ export function justFeed(): MathFeed | null {
   };
 }
 
-/** Picks the feed for a screen: 'just' is the Just Play mix (falls back to nothing if not warmed up). */
-export const feedFor = (src: string): MathFeed => (src === 'just' ? justFeed() : null) ?? skillFeed(skillById(src)?.id ?? SKILLS[0].id);
+/** Mastered skills due for a Keep it fresh check, today. */
+export const freshDue = (): string[] => dueSkills(drillState(profile(), 'math').skills ?? {}, today()).filter((id) => skillById(id));
+
+/**
+ * Keep it fresh: a short mixed round of mastered skills that are due for a check, at their
+ * hardest level. It never moves a SmartScore or takes a star; it only sets when each comes back.
+ */
+export function freshFeed(): MathFeed | null {
+  const ids = freshDue().slice(0, FRESH_SKILLS);
+  if (!ids.length) return null;
+  // Mixed, never the same skill twice in a row when there's more than one.
+  const order = Array.from({ length: FRESH_ROUND }, (_, i) => ids[i % ids.length]);
+  const tally = new Map(ids.map((id) => [id, { right: 0, asked: 0 }]));
+  let at = -1;
+  let skill = skillById(ids[0]) as MathSkill;
+  let saved: { title: string; praise: string } | null = null;
+  const dots = h('span', { class: 'fresh-dots', 'aria-hidden': 'true' });
+  const head = h('div', { class: 'fresh-badge', role: 'status' }, dots);
+  let done = 0;
+  const draw = (): void => {
+    dots.textContent = '●'.repeat(Math.min(done, FRESH_ROUND)) + '○'.repeat(Math.max(0, FRESH_ROUND - done));
+    head.setAttribute('aria-label', `Keep it fresh, ${done} of ${FRESH_ROUND} answered`);
+  };
+  draw();
+  return {
+    just: false,
+    limit: FRESH_ROUND,
+    title: '🌱 Keep it fresh',
+    fullTitle: '🌱 Keep it fresh',
+    head,
+    grade: () => skill.grade,
+    next(o) {
+      at++;
+      skill = skillById(order[at % order.length]) as MathSkill;
+      const tag = h('div', { class: 'jp-tag jp-fresh' }, '⭐ ', `${gradeLabel(skill.grade)} · ${skill.title}`);
+      return { problem: gen(skill, 2, o?.stories), level: 2, tag };
+    },
+    again: (o) => ({ problem: gen(skill, 2, o?.stories), level: 2 }),
+    answer(right) {
+      const t = tally.get(skill.id)!;
+      t.asked++;
+      if (right) t.right++;
+      done++;
+      draw();
+      return { masteredNow: false, newGrade: null };
+    },
+    wrapUp() {
+      if (saved) return saved;
+      const day = today();
+      const asked = [...tally].filter(([, t]) => t.asked > 0);
+      if (!asked.length) return null;
+      const results = asked.map(([id, t]) => noteFresh(recFor(id), t.right, t.asked, day));
+      persist();
+      const strong = results.filter((r) => r === 'stronger').length;
+      const n = asked.length;
+      saved =
+        strong === n
+          ? { title: 'Still sharp! 🌱', praise: n === 1 ? 'You still remember a skill you mastered.' : `You still remember all ${n} skills you mastered.` }
+          : { title: 'Round done!', praise: strong ? `${strong} of ${n} still sharp. The others come back soon for another look.` : 'Those come back soon for another look. Remembering grows with practice.' };
+      return saved;
+    },
+  };
+}
+
+/** Picks the feed for a screen: 'just' is the Just Play mix, 'fresh' is Keep it fresh (each falls back to a skill). */
+export const feedFor = (src: string): MathFeed =>
+  (src === 'just' ? justFeed() : src === 'fresh' ? freshFeed() : null) ?? skillFeed(skillById(src)?.id ?? SKILLS[0].id);
 
 /** A quick "Grade 5!" over the game when Just Play climbs into a new grade. */
 export function gradeUp(host: HTMLElement, g: GradeId): void {

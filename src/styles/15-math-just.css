@@ -53,6 +53,21 @@
 @keyframes jp-up { 0% { opacity: 0; transform: translate(-50%, 8px) scale(0.8); } 12%, 75% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -8px); } }
 @media (prefers-reduced-motion: reduce) { .jp-up { animation: none; } .climb-badge.pop { animation: none; } }
 
+/* Keep it fresh: a quick mixed check of mastered skills, shown only when some are due. */
+.fresh-btn {
+  display: block; width: min(100%, 420px); min-height: 52px; margin: -4px auto 14px; padding: 8px 18px; border-radius: 18px;
+  font: inherit; cursor: pointer; color: #08351f; background: linear-gradient(180deg, #b2f2bb, #51cf66); border: 3px solid #ebfbee;
+  box-shadow: 0 4px 0 #2b8a3e;
+}
+.fresh-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #2b8a3e; }
+.fresh-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.fresh-btn-in { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.fresh-btn-in > strong { font-size: 1.15rem; }
+.fresh-btn-in > small { font-weight: 600; opacity: 0.85; }
+.fresh-badge { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px; border-radius: 14px; background: #0b2e1a; color: #fff; white-space: nowrap; }
+.fresh-dots { letter-spacing: 2px; color: #8ce99a; font-size: 0.8rem; }
+.jp-fresh { color: #b2f2bb; }
+
 /* Gemini review 2026-12-03: Go on each grade tab, and Practice's streak pill and Hint. */
 .skill-go { margin-bottom: 10px; }
 .mp-tools { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 0; flex: none; }

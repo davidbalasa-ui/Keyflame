@@ -36,6 +36,14 @@ export const ALGEBRA1: MathSkill[] = [
         ['P = 2l + 2w', 'l', 'l = (P − 2w) ÷ 2', ['l = P − 2w', 'l = (P + 2w) ÷ 2', 'l = P ÷ 2w']],
         ['d = r × t', 't', 't = d ÷ r', ['t = d × r', 't = r ÷ d', 't = d − r']],
         ['y = mx + b', 'x', 'x = (y − b) ÷ m', ['x = y − b ÷ m', 'x = (y + b) ÷ m', 'x = m(y − b)']],
+        ['V = l × w × h', 'h', 'h = V ÷ (l × w)', ['h = V × l × w', 'h = V − l − w', 'h = (l × w) ÷ V']],
+        ['I = P × r × t', 'r', 'r = I ÷ (P × t)', ['r = I × P × t', 'r = (P × t) ÷ I', 'r = I − P − t']],
+        ['C = 2 × π × r', 'r', 'r = C ÷ (2 × π)', ['r = C × 2 × π', 'r = C − 2π', 'r = (2 × π) ÷ C']],
+        ['A = b × h ÷ 2', 'b', 'b = 2A ÷ h', ['b = A ÷ 2h', 'b = 2h ÷ A', 'b = 2A − h']],
+        ['F = 1.8C + 32', 'C', 'C = (F − 32) ÷ 1.8', ['C = F ÷ 1.8 − 32', 'C = (F + 32) ÷ 1.8', 'C = 1.8(F − 32)']],
+        ['y = kx', 'k', 'k = y ÷ x', ['k = y × x', 'k = x ÷ y', 'k = y − x']],
+        ['a = (v − u) ÷ t', 'v', 'v = u + a × t', ['v = u − a × t', 'v = a ÷ t + u', 'v = (u + a) × t']],
+        ['S = 180(n − 2)', 'n', 'n = S ÷ 180 + 2', ['n = S ÷ 180 − 2', 'n = (S − 2) ÷ 180', 'n = 180S + 2']],
       ];
       const [f, v, right, wrong] = pick(r, items);
       return { text: `Solve for ${v}.`, big: f, answer: choice(r, right, wrong), steps: ['Undo each step around the letter, doing the same to both sides.', right] };

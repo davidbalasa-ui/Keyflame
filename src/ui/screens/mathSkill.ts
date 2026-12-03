@@ -2,11 +2,13 @@
 // with wrong ones. A wrong answer shows how to solve it before the next question.
 
 import { answerText } from '../../game/mathSkills/num';
+import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
+import { visualSvg } from '../mathVisual';
 import type { Problem } from '../../game/mathSkills/types';
 import { CHALLENGE, MASTERED, newRecord, type SkillRecord } from '../../game/smartScore';
 import { drillPoints, recordDrill } from '../../game/progress';
 import { go, persist, profile } from '../app';
-import { button, h, replay } from '../dom';
+import { button, h, replay, svg } from '../dom';
 import { drillResult, drillState, growthMeter } from '../drillParts';
 import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { sfx } from '../sound';
@@ -62,10 +64,21 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
   let area: AnswerArea;
   let busy = false;
   let timer = 0;
+  // What the kid did this round, for the finish card's praise line.
+  const tally = newTally();
+  const run = { now: 0, lastMiss: false };
+  const startScore = feed.score?.();
+  let afterSteps = false;
+  // A missed problem comes back a few questions later, so the fix is checked once it has cooled
+  // (re-asking later beats a hot streak for keeping it).
+  const comeBack: Array<{ p: Problem; at: number }> = [];
+  let isReturn = false;
+  let wrap: { title: string; praise: string } | null = null;
 
   const meter = growthMeter(p, 'math');
   const cardHost = h('div', { class: 'mp-host' });
-  const stage = h('div', { class: 'mp-stage' }, cardHost);
+  const praise = h('div', { class: 'mp-cheer', 'aria-live': 'polite' });
+  const stage = h('div', { class: 'mp-stage' }, cardHost, praise);
   const streakPill = h('span', { class: 'mp-streak', role: 'status', hidden: true });
   const hintLine = h('p', { class: 'mp-hint-line', 'aria-live': 'polite', hidden: true });
   const hintBtn = button('💡 Hint', () => showHint(), 'btn ghost small mp-hint');
@@ -94,6 +107,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
   const settle = (bonus = masteredAny): ReturnType<typeof recordDrill> | null => {
     if (recorded || answered === 0) return null;
     recorded = true;
+    wrap = feed.wrapUp?.() ?? null;
     const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, durationMs: Date.now() - started, bonus: bonus ? MASTERY_BONUS : undefined });
     persist();
     refreshEmbers();
@@ -103,22 +117,56 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
   const finish = (mastered: boolean): void => {
     const reward = settle(mastered || masteredAny);
     if (!reward) return back();
-    drillResult(root, p, 'math', { title: mastered || masteredAny ? 'Skill mastered! ⭐' : 'Nice work!', firstTry: right, total: answered, reward, again: () => go(mathSkill(src, back)), levels: back });
+    const climb = startScore === undefined ? undefined : { from: startScore, to: feed.score?.() ?? startScore };
+    drillResult(root, p, 'math', {
+      title: wrap?.title ?? (mastered || masteredAny ? 'Skill mastered! ⭐' : 'Round done!'),
+      firstTry: right,
+      total: answered,
+      reward,
+      // Keep it fresh: the checked skills aren't due any more, so Again goes back to Math.
+      again: () => (feed.limit ? back() : go(mathSkill(src, back))),
+      levels: back,
+      praise: wrap?.praise ?? praiseLine(tally, climb),
+      climb,
+    });
   };
 
   const next = (): void => {
     howTo.hidden = true;
     busy = false;
-    const n = feed.next();
-    problem = n.problem;
+    praise.classList.remove('show');
+    const due = afterSteps ? -1 : comeBack.findIndex((c) => answered >= c.at);
+    isReturn = due >= 0;
+    let tag: HTMLElement | null = null;
+    if (isReturn) {
+      problem = comeBack.splice(due, 1)[0].p;
+      tag = h('span', { class: 'mp-again-tag' }, '🔁 One from earlier');
+    } else if (afterSteps) {
+      // Worked example, then a fresh one from the same skill.
+      problem = feed.again({ stories: true }).problem;
+    } else {
+      const n = feed.next({ stories: true });
+      problem = n.problem;
+      tag = n.tag;
+    }
     area = answerArea(problem, onAnswer);
     hinted = false;
     hintLine.hidden = true;
     hintBtn.hidden = problem.steps.length < 2;
-    cardHost.replaceChildren(n.tag ?? '', problemCard(problem), hintLine, area.display ?? '');
+    cardHost.replaceChildren(tag ?? '', problemCard(problem), hintLine, area.display ?? '');
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     cardHost.scrollTop = 0;
+  };
+  const roundOver = (): boolean => !!feed.limit && answered >= feed.limit;
+  const tryLikeIt = (): void => {
+    if (roundOver()) return finish(false);
+    afterSteps = true;
+    next();
+  };
+  const cheer = (text: string): void => {
+    praise.textContent = text;
+    replay(praise, 'show');
   };
   const onAnswer = (ok: boolean): void => {
     if (busy) return;
@@ -126,6 +174,10 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     area.lock(true);
     answered++;
     if (ok) right++;
+    const wasSteps = afterSteps;
+    const wasMiss = run.lastMiss;
+    tallyAnswer(tally, ok, afterSteps, run);
+    afterSteps = false;
     const res = feed.answer(ok, hinted);
     hintBtn.hidden = true;
     streak = ok ? streak + 1 : 0;
@@ -141,23 +193,32 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     if (ok) {
       sfx.coin();
       cardHost.classList.add('right');
+      // Name the comeback the moment it happens: it's the habit worth growing.
+      if (isReturn) cheer('You remembered it!');
+      else if (wasSteps) cheer('You used the steps!');
+      else if (wasMiss) cheer('Nice comeback!');
       replay(feed.head, 'pop');
       timer = window.setTimeout(() => {
         cardHost.classList.remove('right');
         if (res.masteredNow && !feed.just) {
           sfx.fanfare();
           finish(true);
-        } else next();
+        } else if (roundOver()) finish(false);
+        else next();
       }, 650);
       return;
     }
     sfx.miss();
     replay(cardHost, 'shake');
+    // Just Play changes skill each question, so only a single-skill round brings one back.
+    if (!isReturn && !feed.just && !feed.limit) comeBack.push({ p: problem, at: answered + 3 });
     howTo.replaceChildren(
-      h('strong', { class: 'mp-howto-title' }, 'Here’s how'),
+      h('strong', { class: 'mp-howto-title' }, 'Not yet. Here’s how'),
       h('div', { class: 'mp-howto-ans' }, 'Answer: ', h('b', {}, answerText(problem.answer))),
+      ...(problem.model ? [svg(visualSvg(problem.model), 'mp-visual mp-model')] : []),
       h('ol', {}, ...problem.steps.map((s) => h('li', {}, s))),
-      button('Got it ›', () => next(), 'btn mp-gotit'),
+      // Worked example, then a fresh one like it, so the steps get used straight away.
+      button(roundOver() ? 'Done ›' : 'Try one like it ›', () => tryLikeIt(), 'btn mp-gotit'),
     );
     // The steps take the pad's place, so the problem stays in view above them.
     padHost.style.minHeight = `${padHost.offsetHeight}px`;
@@ -171,7 +232,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     if (!howTo.hidden) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        next();
+        tryLikeIt();
       }
       return;
     }

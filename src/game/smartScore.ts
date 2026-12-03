@@ -42,6 +42,8 @@ export interface SkillRecord {
   last: string;
   /** Day first mastered. */
   mastered?: string;
+  /** Keep it fresh: checks passed in a row (sets the next gap), and the day of the last one. */
+  fresh?: { n: number; day: string };
   /** Changed since the rider's wing last heard about it. */
   unsent?: boolean;
 }
