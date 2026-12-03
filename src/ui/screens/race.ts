@@ -13,6 +13,7 @@ import { button, h, pct, replay, svg } from '../dom';
 import { sfx } from '../sound';
 import { createTypingView } from '../typingView';
 import { CONFETTI, ParticleField, TRAIL_COLORS } from '../particles';
+import { RUNE_TRAIL, hasPower } from '../../game/spellPowers';
 import { celebration, crownSvg, flameSvg, type RewardCard } from '../celebrate';
 import { claimNewAchievements, earnedIds } from '../../game/achievements';
 import { medalSvg } from './achievementsPage';
@@ -213,6 +214,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     ghosts.push({ name: 'Your best', wpm: best, phase: 4.2, pacer: true, el: makeLane('Your best', me?.tribe ?? 'emberback', me?.palette ?? 0, 'adult', 'ghost-best', me?.skin, me?.marking) });
   }
   const meEl = makeLane(me ? me.name : 'You', me?.tribe ?? 'emberback', me?.palette ?? 0, me ? stageFor(me.xp) : 'hatchling', 'you', me?.skin, me?.marking, me?.stars);
+  // Spelling Power 4 gives the rider's dragon a rune trail. Only the colors change, never speed.
+  if (hasPower(me, 'trail')) trailOf.set(meEl, RUNE_TRAIL);
 
   const fx = new ParticleField();
   fx.enabled = !p.settings.reducedMotion;

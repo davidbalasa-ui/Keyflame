@@ -12,5 +12,6 @@
 @import "./styles/10-home.css"; /* home screen, tab bar, family, lesson flight */
 @import "./styles/11-wing-and-polish.css"; /* wing page, cel art, launch, later polish patches */
 @import "./styles/12-math-spelling.css"; /* Math and Spelling homes, rounds, tap pads */
+@import "./styles/13-rune-tower.css"; /* Spelling: Rune Tower, powers, runes */
 @import "./styles/14-math-skills.css"; /* math skills, SmartScore, Meteor Defense */
 @import "./styles/15-math-just.css"; /* math Just Play: grade chips, warm-up, climb badge */

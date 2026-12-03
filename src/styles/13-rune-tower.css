@@ -1,0 +1,140 @@
+/* Spelling: the Rune Tower. Night sky, deep blue stone, runes glowing ice-blue. */
+
+body.theme-rune {
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 28% 62%, #dbe4ff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 46% 8%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 64% 36%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 82% 14%, #e5dbff 50%, transparent 51%),
+    radial-gradient(1px 1px at 90% 70%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 84%, #fff 50%, transparent 51%),
+    radial-gradient(ellipse at 70% 0%, #3b2f7a 0%, #1a1f4d 40%, #0b0f2a 85%) fixed,
+    #0b0f2a;
+}
+body.theme-rune .top-bar { background: rgba(10, 13, 38, 0.92); border-bottom-color: #364fc7; }
+body.theme-rune .drill-card, body.theme-rune .level-tile { background: linear-gradient(180deg, #232b66, #1a2052); border-color: #4263eb; }
+body.theme-rune .level-tile { box-shadow: 0 4px 0 #0b0f2a; }
+body.theme-rune .level-tile.known { background: linear-gradient(180deg, #1f3f73, #19325e); border-color: #66d9e8; }
+body.theme-rune .level-tile.suggested { border-color: var(--gold); }
+body.theme-rune .level-sample { color: #99e9f2; }
+body.theme-rune .level-bar span { background: linear-gradient(90deg, #66d9e8, #b197fc); }
+body.theme-rune .tp-key { background: #273077; border-color: #4263eb; box-shadow: 0 3px 0 #0b0f2a; }
+body.theme-rune .tp-key.down, body.theme-rune .tp-key:active { background: #4263eb; }
+body.theme-rune .tp-back { background: #1c2259; }
+body.theme-rune .tp-enter { background: linear-gradient(180deg, #99e9f2, #3bc9db); color: #082a33; border-color: #e3fafc; box-shadow: 0 3px 0 #0c6f7d; }
+body.theme-rune .slot { background: #11163d; border-color: #364fc7; }
+body.theme-rune .slot.cur { border-color: #99e9f2; }
+body.theme-rune .rd { background: #11163d; border-color: #364fc7; }
+body.theme-rune .rd.first { background: #66d9e8; border-color: #e3fafc; box-shadow: 0 0 8px #66d9e8; }
+body.theme-rune .rd.retry { background: #b197fc; border-color: #e5dbff; }
+body.theme-rune .spell-reveal { color: #99e9f2; }
+
+/* Runes */
+.art svg.rune, svg.rune { width: 1em; height: 1.25em; display: block; color: #99e9f2; }
+.art svg.door-rune { width: 18px; height: 22px; margin: 0 auto -2px; color: #5c7cfa; }
+.rt-door.known .door-rune { color: #c5f6fa; filter: drop-shadow(0 0 4px #66d9e8); }
+
+/* Home: the dragon, its Power, one Go, then the tower */
+.rt-home { display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
+.rt-home .drill-title { margin-bottom: 0; color: #e3fafc; text-shadow: 0 0 14px rgba(102, 217, 232, 0.55); }
+.rt-hero-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.rt-hero { width: min(220px, 48vw); cursor: pointer; }
+.rt-hero-side { flex: 1 1 auto; max-width: 260px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; }
+.rt-hero-side .growth-meter { flex: none; width: 100%; margin: 0; }
+.rt-next, .rt-runes { color: var(--muted); font-weight: 600; }
+.rt-runes { color: #99e9f2; }
+
+.rt-tower {
+  position: relative; display: flex; flex-direction: column; gap: 6px; padding: 26px 10px 12px; margin: 4px auto 0; width: 100%; box-sizing: border-box;
+  border-radius: 40px 40px 14px 14px; background: linear-gradient(180deg, #1b2257, #121741); border: 2px solid #2f3b8f;
+  box-shadow: inset 0 0 0 4px rgba(11, 15, 42, 0.6), 0 0 30px rgba(66, 99, 235, 0.25);
+}
+.rt-beacon {
+  position: absolute; top: -14px; left: 50%; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #99e9f2 40%, rgba(102, 217, 232, 0) 72%); animation: beacon 2.6s ease-in-out infinite;
+}
+@keyframes beacon { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.35); opacity: 1; } }
+.rt-floor { border-radius: 14px; margin: 0; padding: 0; min-height: 0; }
+.rt-floor.open { background: rgba(11, 15, 42, 0.55); padding-bottom: 8px; }
+.rt-floor-btn {
+  font: inherit; color: var(--text); width: 100%; min-height: 48px; cursor: pointer; padding: 6px 14px; border-radius: 12px;
+  background: linear-gradient(180deg, #2a3375, #222a63); border: 2px solid #364fc7; box-shadow: 0 3px 0 #0b0f2a;
+}
+.rt-floor-btn.open { border-color: #99e9f2; }
+.rt-floor-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b0f2a; }
+.rt-floor-in { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rt-windows { display: flex; gap: 6px; }
+.rt-win { width: 12px; height: 16px; border-radius: 6px 6px 2px 2px; background: #0b0f2a; border: 1px solid #364fc7; }
+.rt-win.warm { background: #3b4aa0; }
+.rt-win.lit { background: #99e9f2; border-color: #e3fafc; box-shadow: 0 0 8px #66d9e8; }
+.rt-doors { padding: 8px 6px 0; }
+.rt-tricky-btn { align-self: center; min-height: 48px; }
+.rt-count { margin-left: 8px; padding: 1px 8px; border-radius: 10px; background: #364fc7; font-weight: 700; }
+.rt-class { display: flex; flex-direction: column; gap: 8px; }
+.rt-class:empty { display: none; }
+.rt-class-btn { width: 100%; min-height: 52px; font-size: 1.1rem; background: linear-gradient(180deg, #99e9f2, #3bc9db); color: #082a33; border-color: #e3fafc; box-shadow: 0 4px 0 #0c6f7d; }
+
+/* My tricky words */
+.rt-tricky { display: flex; flex-direction: column; gap: 14px; }
+.rt-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.rt-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 14px; border-radius: 20px; background: #232b66; border: 2px solid #4263eb; font-size: 1.15rem; font-weight: 600; }
+.rt-chip-x { font: inherit; min-width: 36px; min-height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; font-size: 1.2rem; }
+.rt-empty { color: var(--muted); margin: 0; }
+.rt-add { display: flex; gap: 8px; justify-content: center; }
+.rt-add-input { font: inherit; font-size: 18px; min-width: 0; flex: 0 1 240px; padding: 10px 14px; border-radius: 14px; border: 2px solid #4263eb; background: #11163d; color: var(--text); }
+.rt-msg { min-height: 1.2em; color: var(--ember-2); font-weight: 600; }
+
+/* A round */
+.rt-play .drill-head { flex-wrap: nowrap; }
+.rt-play .drill-head .growth-meter { flex: 1 1 auto; max-width: 200px; margin: 0; }
+.rt-mini { width: 64px; flex: none; }
+.rt-kind { flex: none; font-weight: 700; color: #99e9f2; font-size: 0.95rem; }
+.rt-card.rt-intro { flex-direction: column; gap: 8px; }
+.art svg.intro-rune { width: 34px; height: 42px; color: #c5f6fa; filter: drop-shadow(0 0 6px #66d9e8); margin: 0 auto; }
+.intro-icon { font-size: 2rem; }
+.rt-intro-title { font-size: 1.4rem; }
+.rt-tip { margin: 0; max-width: 34ch; font-size: 1.1rem; line-height: 1.35; color: #e3fafc; }
+.rt-start { min-width: 160px; min-height: 52px; font-size: 1.2rem; }
+.rt-wrong .rt-crack { color: #ffa8a8; text-decoration: line-through; text-decoration-color: rgba(255, 107, 129, 0.8); text-decoration-thickness: 3px; }
+.tile-pad { max-width: 620px; }
+.rt-tiles { flex-wrap: wrap; gap: 8px; }
+.rt-tile { flex: 0 0 auto; width: clamp(44px, 11vw, 64px); min-height: clamp(52px, 9vh, 72px); font-size: 1.6rem; font-weight: 700; }
+.rt-tile.used { opacity: 0.25; }
+.rt-card.right { background: linear-gradient(180deg, #1d5f6b, #174b57); border-color: #66d9e8; }
+
+/* The dragon's powers */
+.pd { position: relative; }
+.pd .pd-art svg { width: 100%; height: auto; display: block; }
+.pd-layer { position: absolute; inset: 0; pointer-events: none; }
+.pd-layer svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.pd-back { z-index: 0; }
+.pd-art { position: relative; z-index: 1; }
+.pd-top { z-index: 2; }
+.pd-aura { animation: aura 3s ease-in-out infinite; transform-origin: 50% 50%; }
+@keyframes aura { 0%, 100% { opacity: 0.75; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.04); } }
+.pd-runes { filter: drop-shadow(0 0 3px #66d9e8) drop-shadow(0 0 1px #fff); animation: runeGlow 2.4s ease-in-out infinite; }
+@keyframes runeGlow { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+.pd-breath, .pd-bolt { opacity: 0; transform-origin: 212px 46px; transform-box: view-box; }
+.pd.blast .pd-breath { animation: breath 0.8s ease-out; }
+.pd.storm .pd-bolt { animation: bolt 0.8s steps(4, end); }
+@keyframes breath { 0% { opacity: 0; transform: scaleX(0.2); } 25% { opacity: 1; transform: scaleX(1); } 70% { opacity: 0.9; } 100% { opacity: 0; transform: scaleX(1.1); } }
+@keyframes bolt { 0% { opacity: 1; } 25% { opacity: 0.3; } 50% { opacity: 1; } 100% { opacity: 0; } }
+.pd-egg { font-size: 2rem; display: grid; place-items: center; }
+.rt-result-dragon { max-width: 150px; margin: -8px auto 0; }
+.art svg.lr-rune { width: 26px; height: 32px; margin: 0 auto; color: #c5f6fa; filter: drop-shadow(0 0 5px #66d9e8); }
+
+body.reduced-motion .rt-beacon, body.reduced-motion .pd-aura, body.reduced-motion .pd-runes { animation: none; }
+body.reduced-motion .pd.blast .pd-breath { animation: none; opacity: 1; }
+
+/* Short screens: the card beside the pad (12-math-spelling.css lays out the grid). */
+@media (max-height: 520px) and (min-aspect-ratio: 4 / 3) {
+  .tile-pad { grid-column: 2; grid-row: 1 / span 4; align-self: end; }
+  .rt-mini { width: 48px; }
+  .rt-tip { font-size: 1rem; }
+}
+@media (min-width: 700px) and (min-height: 820px) {
+  .rt-mini { width: 90px; }
+  .rt-tile { width: 76px; min-height: 84px; font-size: 2rem; }
+  .rt-tip { font-size: 1.3rem; }
+}
