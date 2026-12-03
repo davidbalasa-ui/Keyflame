@@ -43,6 +43,8 @@ const SCREENS = [
   ['math skill sheet', ['.chip-math', '.grade-tab >> nth=4', '.skill-tile >> nth=0']],
   ['skill practice', ['.chip-math', '.grade-tab >> nth=4', '.skill-tile >> nth=0', '.pick-practice']],
   ['meteor defense', ['.chip-math', '.grade-tab >> nth=2', '.skill-tile >> nth=0', '.pick-meteor']],
+  ['math grade chips', ['.chip-math', '.just-play-btn']],
+  ['math warm-up', ['.chip-math', '.just-play-btn', '.grade-chip >> nth=3']],
 ];
 // Rules about things a kids' game decides on purpose: the decorative race scene and
 // art inside buttons are hidden from screen readers already.

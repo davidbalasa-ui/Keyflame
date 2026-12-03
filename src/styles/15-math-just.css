@@ -1,0 +1,54 @@
+/* Math Just Play: the big button on Math home, the grade chips, the warm-up, and the climb badge. */
+
+.just-play-btn {
+  display: block; width: min(100%, 420px); min-height: 64px; margin: 0 auto 14px; padding: 10px 18px; border-radius: 20px;
+  font: inherit; cursor: pointer; color: #2a1200; background: linear-gradient(180deg, #ffe066, #fab005); border: 3px solid #fff3bf;
+  box-shadow: 0 4px 0 #a86b00;
+}
+.just-play-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #a86b00; }
+.just-play-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.jp-btn-in { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.jp-btn-in > strong { font-size: 1.4rem; }
+.jp-btn-in > small { font-weight: 600; opacity: 0.8; }
+
+/* "Grade 4 ★★☆" */
+.climb-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 14px; background: #0b2328; color: #fff; white-space: nowrap; }
+.cb-grade { font-size: 1.05rem; }
+.cb-stars { color: #ffd43b; letter-spacing: 1px; }
+.climb-badge.pop { animation: ss-pop 0.45s ease-out; }
+.skill-sheet-title .climb-badge { align-self: center; margin: 4px 0 10px; }
+.jp-redo { display: block; margin: 10px auto 0; }
+
+/* Your grade? Big chips that wrap. */
+.grade-chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; width: min(100%, 520px); margin: 8px auto 0; }
+.grade-chip {
+  min-height: 72px; border-radius: 18px; font: inherit; font-size: 1.8rem; font-weight: 800; color: #fff; cursor: pointer;
+  background: linear-gradient(180deg, #1c4a4f, #183640); border: 3px solid #2b8a7e; box-shadow: 0 3px 0 #0b2328;
+}
+.grade-chip:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b2328; }
+.grade-chip:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.grade-chip.unsure { color: #ffd43b; }
+@media (max-width: 360px) { .grade-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Warm-up and its finish. */
+.warm-up .round-dots { flex: 1; justify-content: center; }
+.wu-skip { white-space: nowrap; }
+.warm-done { text-align: center; }
+.wd-badge { margin: 4px 0 6px; }
+.wd-badge .climb-badge { font-size: 1.4rem; padding: 8px 18px; border-radius: 18px; }
+.wd-badge .cb-grade { font-size: 1.6rem; }
+.warm-done .play-picks { width: min(100%, 420px); margin: 0 auto; }
+
+/* Which skill a Just Play question is from. */
+.jp-tag { margin: 0 0 6px; font-size: 0.8rem; font-weight: 600; color: #a5d8d0; text-align: center; }
+.jp-assigned { color: #ffd43b; }
+
+/* A new grade reached. */
+.just-play .mp-stage, .just-play .md-sky { position: relative; }
+.jp-up {
+  position: absolute; left: 50%; top: 12px; z-index: 5; transform: translateX(-50%); padding: 8px 18px; border-radius: 18px;
+  font-size: 1.4rem; font-weight: 800; color: #2a1200; background: linear-gradient(180deg, #ffe066, #fab005); border: 3px solid #fff3bf;
+  white-space: nowrap; pointer-events: none; animation: jp-up 2.2s ease-out forwards;
+}
+@keyframes jp-up { 0% { opacity: 0; transform: translate(-50%, 8px) scale(0.8); } 12%, 75% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -8px); } }
+@media (prefers-reduced-motion: reduce) { .jp-up { animation: none; } .climb-badge.pop { animation: none; } }
