@@ -24,6 +24,8 @@ const ALL_SIZES = [
 ];
 const SIZES = process.env.SIZES ? ALL_SIZES.filter((s) => process.env.SIZES.split(',').includes(s.name)) : ALL_SIZES;
 const T0 = Date.now();
+// Every STEP-th skill per size (CI time: WebKit runs about three times slower than Chromium).
+const STEP = Number(process.env.STEP ?? 12);
 const log = (m) => process.env.VERBOSE && console.log(`${Math.round((Date.now() - T0) / 1000)}s ${m}`);
 // ALL_SKILLS_AT=phone opens every skill at that size; otherwise each size opens every 7th skill,
 // starting at a different one per size. Whole rounds are played at every size.
@@ -255,7 +257,7 @@ for (const size of SIZES) {
     if (!skills) continue;
     const every = size.name === ALL_SKILLS_AT;
     log(`${label} ${tabName}: ${skills} skills`);
-    for (let s = every ? 0 : SIZES.indexOf(size) % Math.min(7, skills); s < skills; s += every ? 1 : 7) {
+    for (let s = every ? 0 : (SIZES.indexOf(size) * 5) % Math.min(STEP, skills); s < skills; s += every ? 1 : STEP) {
       await page.goto(`${URL}math/`);
       await page.waitForSelector('.grade-tabs');
       await page.locator('.grade-tab').nth(t).click();
@@ -268,7 +270,8 @@ for (const size of SIZES) {
       await playMath(page, label, skillName, 4, false);
     }
     // One Meteor Defense round per grade, played to its finish.
-    if (/^Grade [234]$/.test(tabName)) {
+    // Calm is on in grades 2 and 3, off from grade 4: one of each per size keeps the run short.
+    if (tabName === (SIZES.indexOf(size) % 2 ? 'Grade 4' : 'Grade 2')) {
       await page.goto(`${URL}math/`);
       await page.waitForSelector('.grade-tabs');
       await page.locator('.grade-tab').nth(t).click();
