@@ -25,11 +25,18 @@ export function skillRecord(skillId: string): SkillRecord {
 }
 
 /** The SmartScore dial: a number and a bar with the Challenge Zone marked. */
-export function scoreBar(score: number): { el: HTMLElement; set: (s: number) => void } {
+export function scoreBar(score: number): { el: HTMLElement; set: (s: number, delta?: number) => void } {
   const num = h('strong', { class: 'ss-num' });
   const fill = h('span', { class: 'ss-fill' });
-  const el = h('div', { class: 'smartscore', role: 'status' }, h('small', { class: 'ss-label' }, 'SmartScore'), num, h('span', { class: 'ss-bar', 'aria-hidden': 'true' }, fill, h('span', { class: 'ss-zone' })));
-  const set = (s: number): void => {
+  const pill = h('span', { class: 'ss-delta', 'aria-hidden': 'true' });
+  const el = h('div', { class: 'smartscore', role: 'status' }, h('small', { class: 'ss-label' }, 'SmartScore'), num, h('span', { class: 'ss-bar', 'aria-hidden': 'true' }, fill, h('span', { class: 'ss-zone' })), pill);
+  const set = (s: number, delta = 0): void => {
+    if (delta) {
+      // A quick +10 or −4 shows how far one answer moved the score.
+      pill.textContent = delta > 0 ? `+${delta}` : `−${-delta}`;
+      pill.classList.toggle('down', delta < 0);
+      replay(pill, 'show');
+    }
     num.textContent = String(s);
     fill.style.width = `${s}%`;
     el.classList.toggle('zone', s >= CHALLENGE);
@@ -95,7 +102,7 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     answered++;
     if (ok) right++;
     const res = noteSkillAnswer(rec, ok, today());
-    score.set(rec.s);
+    score.set(rec.s, res.after - res.before);
     drawCount();
     meter.update(drillPoints(right, 0));
     persist();

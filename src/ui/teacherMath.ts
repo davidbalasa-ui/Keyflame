@@ -100,6 +100,8 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
       return;
     }
     const byKid = new Map(list.map((k) => [k.id, k]));
+    // The first skill anyone has practised starts open, so progress shows without a tap.
+    const firstActive = math.find((id) => scores.some((r) => r.skill === id && byKid.has(r.rider_id)));
     results.replaceChildren(
       h('h3', {}, 'SmartScores'),
       ...math.map((id) => {
@@ -108,7 +110,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
         const mastered = rows.filter((r) => r.best >= MASTERED).length;
         return h(
           'details',
-          { class: 'tms-skill-result' },
+          { class: 'tms-skill-result', open: id === firstActive },
           h(
             'summary',
             {},

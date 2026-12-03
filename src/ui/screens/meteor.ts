@@ -41,7 +41,8 @@ export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLE
   const d = activeDragon(p);
   const reduced = p.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const started = Date.now();
-  let calm = !!st.calm;
+  // Calm (the meteor waits) starts on for grades 2 and 3 until the kid turns it off.
+  let calm = st.calm ?? (skill.grade === '2' || skill.grade === '3');
   let right = 0;
   let answered = 0;
   let blasted = 0;
@@ -114,6 +115,9 @@ export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLE
   const swapProblem = (): void => {
     howTo.hidden = true;
     paused = false;
+    // After reading the steps, the new problem gets most of the fall back.
+    y = Math.min(y, 0.35);
+    place();
     const level = levelFor(rec.s);
     problem = skill.gen(Math.random, level);
     area = answerArea(problem, onAnswer);
@@ -146,7 +150,7 @@ export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLE
     area.lock(true);
     answered++;
     const res = noteSkillAnswer(rec, ok, today());
-    score.set(rec.s);
+    score.set(rec.s, res.after - res.before);
     persist();
     if (ok) {
       right++;

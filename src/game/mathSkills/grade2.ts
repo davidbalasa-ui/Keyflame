@@ -1,6 +1,6 @@
 // Grade 2 skills: adding and taking away to 1000, place value, time, coins, arrays, graphs.
 
-import { choice, int, pick, show } from './num';
+import { choice, columnSteps, int, pick, show } from './num';
 import type { MathSkill, Problem } from './types';
 
 const num = (value: number, steps: string[], text: string, big?: string, extra: Partial<Problem> = {}): Problem => ({
@@ -64,7 +64,7 @@ export const GRADE2: MathSkill[] = [
     gen: (r, lv) => {
       const a = int(r, 100, lv === 2 ? 699 : 499);
       const b = int(r, lv ? 100 : 10, 999 - a);
-      return num(a + b, [`Line them up: hundreds, tens, ones.`, `Add the ones, then tens, then hundreds. Carry when a column makes 10 or more.`, `${a} + ${b} = ${a + b}`], 'Add.', `${a} + ${b}`);
+      return num(a + b, [...columnSteps(a, b, '+'), `${a} + ${b} = ${a + b}`], 'Add.', `${a} + ${b}`);
     },
   },
   {
@@ -72,7 +72,7 @@ export const GRADE2: MathSkill[] = [
     gen: (r, lv) => {
       const a = int(r, 200, 999);
       const b = int(r, lv ? 100 : 10, a - 1);
-      return num(a - b, [`Line them up: hundreds, tens, ones.`, `Take away ones, tens, then hundreds. Borrow when the top digit is smaller.`, `${a} − ${b} = ${a - b}`], 'Take away.', `${a} − ${b}`);
+      return num(a - b, [...columnSteps(a, b, '−'), `${a} − ${b} = ${a - b}`], 'Take away.', `${a} − ${b}`);
     },
   },
   {
