@@ -57,6 +57,9 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
   let answered = 0;
   let recorded = false;
   let masteredAny = false;
+  /** Right answers in a row. Shown from 3 up; a miss just hides it, never "streak lost". */
+  let streak = 0;
+  let hinted = false;
   let problem: Problem;
   let area: AnswerArea;
   let busy = false;
@@ -76,6 +79,24 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
   const cardHost = h('div', { class: 'mp-host' });
   const praise = h('div', { class: 'mp-cheer', 'aria-live': 'polite' });
   const stage = h('div', { class: 'mp-stage' }, cardHost, praise);
+  const streakPill = h('span', { class: 'mp-streak', role: 'status', hidden: true });
+  const hintLine = h('p', { class: 'mp-hint-line', 'aria-live': 'polite', hidden: true });
+  const hintBtn = button('💡 Hint', () => showHint(), 'btn ghost small mp-hint');
+  const tools = h('div', { class: 'mp-tools' }, streakPill, hintBtn);
+  const drawStreak = (): void => {
+    streakPill.hidden = streak < 3;
+    streakPill.textContent = `🔥 ${streak} in a row`;
+    if (streak === 5 || (streak > 5 && streak % 5 === 0)) replay(streakPill, 'pop');
+  };
+  // The first worked step, so a stuck kid can start. It never lowers the score; a right answer after it climbs half as far.
+  const showHint = (): void => {
+    if (busy || problem.steps.length < 2) return;
+    sfx.click();
+    hinted = true;
+    hintLine.textContent = `💡 ${problem.steps[0]}`;
+    hintLine.hidden = false;
+    hintBtn.hidden = true;
+  };
   const padHost = h('div', { class: 'mp-pad-host' });
   const howTo = h('div', { class: 'mp-howto', hidden: true, 'aria-live': 'polite' });
   const count = h('small', { class: 'mp-count' });
@@ -129,7 +150,10 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
       tag = n.tag;
     }
     area = answerArea(problem, onAnswer);
-    cardHost.replaceChildren(tag ?? '', problemCard(problem), area.display ?? '');
+    hinted = false;
+    hintLine.hidden = true;
+    hintBtn.hidden = problem.steps.length < 2;
+    cardHost.replaceChildren(tag ?? '', problemCard(problem), hintLine, area.display ?? '');
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     cardHost.scrollTop = 0;
@@ -154,7 +178,10 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     const wasMiss = run.lastMiss;
     tallyAnswer(tally, ok, afterSteps, run);
     afterSteps = false;
-    const res = feed.answer(ok);
+    const res = feed.answer(ok, hinted);
+    hintBtn.hidden = true;
+    streak = ok ? streak + 1 : 0;
+    drawStreak();
     if (res.masteredNow) masteredAny = true;
     if (res.newGrade) {
       sfx.fanfare();
@@ -226,6 +253,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
       h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, feed.fullTitle), feed.head, count, button('Done', () => finish(false), 'btn ghost small mp-done')),
       meter.el,
       stage,
+      tools,
       padHost,
     ),
   );

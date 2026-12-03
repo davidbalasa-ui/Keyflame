@@ -35,7 +35,7 @@ export interface MathFeed {
   /** Keep it fresh: saves the round once, and gives the finish card's title and line. */
   wrapUp?(): { title: string; praise: string } | null;
   /** Scores the answer. `newGrade` is set when Just Play reached a grade for the first time. */
-  answer(right: boolean): { masteredNow: boolean; newGrade: GradeId | null };
+  answer(right: boolean, hinted?: boolean): { masteredNow: boolean; newGrade: GradeId | null };
 }
 
 /** A problem from the skill: now and then (Practice only) as a story from the kid's own dragon world. */
@@ -66,8 +66,8 @@ export function skillFeed(skillId: string): MathFeed {
     next: (o) => ({ ...make(o), tag: null }),
     again: make,
     score: () => rec.s,
-    answer(right) {
-      const res = noteSkillAnswer(rec, right, today());
+    answer(right, hinted = false) {
+      const res = noteSkillAnswer(rec, right, today(), hinted);
       bar.set(rec.s, res.after - res.before);
       return { masteredNow: res.masteredNow, newGrade: null };
     },
@@ -111,8 +111,8 @@ export function justFeed(): MathFeed | null {
       return { problem: gen(skill, level, o?.stories), level, tag };
     },
     again: (o) => ({ problem: gen(skill, level, o?.stories), level }),
-    answer(right) {
-      const res = noteSkillAnswer(recFor(skill.id), right, today());
+    answer(right, hinted = false) {
+      const res = noteSkillAnswer(recFor(skill.id), right, today(), hinted);
       const { newGrade } = justAnswer(c, right);
       badge.set(c.x);
       if (newGrade) replay(badge.el, 'pop');
