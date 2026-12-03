@@ -81,7 +81,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     hud.replaceChildren(h('span', {}, `☄️ ${blasted}/${WAVE}`), combo > 1 ? h('span', { class: 'md-combo' }, `🔥 ×${combo}`) : '', h('span', {}, `⭐ ${waveScore}`));
   };
   const drawCalm = (): void => {
-    calmBtn.textContent = calm ? '🐢 Calm: on' : '🐢 Calm: off';
+    calmBtn.textContent = calm ? '🐢 Wait for me: on' : '🐢 Wait for me: off';
     calmBtn.setAttribute('aria-pressed', String(calm));
   };
   const toggleCalm = (): void => {
