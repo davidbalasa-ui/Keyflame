@@ -54,6 +54,8 @@ export function justPlayButton(): HTMLElement {
         h('div', { class: 'ps-title skill-sheet-title' }, h('strong', {}, '▶ Just play'), climbBadge(c.x).el),
         playPicks(() => close()),
         button('↺ New warm-up', () => (close(), go(gradePick)), 'btn ghost small jp-redo'),
+        // The last argument is where focus returns when the sheet closes, not a child.
+        b,
       );
       (document.querySelector('.picker-sheet .pick-meteor') as HTMLElement | null)?.focus({ preventScroll: true });
     },
