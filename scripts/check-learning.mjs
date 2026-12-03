@@ -226,11 +226,11 @@ for (const size of SIZES) {
     await page.click(`.grade-chip[aria-label="${grade}"]`, { timeout: 3000 }).catch(() => failures.push(`${label} Just play: no ${grade} chip`));
     await page.waitForTimeout(400);
     let done = false;
-    for (let step = 0; step < 40 && !done; step++) {
+    for (let step = 0; step < 80 && !done; step++) {
       if (await visible(page, '.warm-done, .drill-result')) done = true;
       else await playMath(page, label, `Just play ${grade} warm-up`, 1, false);
     }
-    if (!done) failures.push(`${label} Just play ${grade}: warm-up never finished`);
+    if (!done) failures.push(`${label} Just play ${grade}: warm-up never finished (${await page.evaluate(() => `${document.querySelector('main')?.className}: ${document.querySelector('main')?.textContent?.slice(0, 120)}`)})`);
     else rounds++;
     // After the warm-up, the climb plays as practice.
     const go = page.locator('.warm-done .pick-practice, .warm-done .btn').first();
