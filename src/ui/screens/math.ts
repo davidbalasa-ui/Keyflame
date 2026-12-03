@@ -18,6 +18,7 @@ import { sheet } from '../picker';
 import { mathSkill, scoreBar } from './mathSkill';
 import { meteorDefense } from './meteor';
 import { justPlayButton } from './mathJust';
+import { freshDue } from '../mathFeed';
 import { hub, refreshEmbers, topBar } from './hub';
 
 type TabId = 'class' | 'facts' | GradeId;
@@ -27,6 +28,17 @@ const tabsFor = (assigned: boolean): Array<{ id: TabId; label: string }> => [
   { id: 'facts', label: 'Facts' },
   ...GRADES.map((g) => ({ id: g.id, label: g.short })),
 ];
+
+/** Keep it fresh: shows only when a mastered skill is due for a quick check. */
+function freshButton(): HTMLElement | null {
+  const n = freshDue().length;
+  if (!n) return null;
+  return button(
+    h('span', { class: 'fresh-btn-in' }, h('strong', {}, '🌱 Keep it fresh'), h('small', {}, `${n} ⭐ skill${n === 1 ? '' : 's'} to check`)),
+    () => (sfx.click(), go(mathSkill('fresh', () => go(mathHome)))),
+    'btn fresh-btn',
+  );
+}
 
 /** A skill's badge: its SmartScore, or a star once mastered. */
 function scoreBadge(rec: SkillRecord | undefined): HTMLElement | null {
@@ -131,7 +143,7 @@ export const mathHome = (root: HTMLElement): (() => void) => {
   const start = (): TabId => (st.assigned && st.grade !== 'facts' && !GRADES.some((g) => g.id === st.grade) ? 'class' : ((st.grade as TabId | undefined) ?? 'facts'));
   root.append(
     topBar(() => go(hub), 'Home'),
-    h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), justPlayButton(), tabRow, body),
+    h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), justPlayButton(), freshButton(), tabRow, body),
   );
   drawTabs();
   show(start());
