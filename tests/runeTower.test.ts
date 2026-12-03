@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPELL_UNITS, unitById } from '../src/content/spellingWords';
+import { NOT_MISSPELLINGS, SPELL_UNITS, unitById } from '../src/content/spellingWords';
 import { hasBlockedRoot } from '../src/content/safety';
 import { addMyWord, extraLists, isMastered, misspell, noteRunes, noteSpell, planRound, scramble, startFloor, suggestedUnit } from '../src/game/runeTower';
 import { BOLTS, hasPower, powerList, powersBetween } from '../src/game/spellPowers';
@@ -179,5 +179,18 @@ describe('powers', () => {
   it('give each tribe its own bolt', () => {
     expect(powerList(d(0)).find((p) => p.id === 'bolt')?.name).toBe('Lightning bolt');
     expect(new Set(Object.values(BOLTS).map((b) => b.name)).size).toBe(Object.keys(BOLTS).length);
+  });
+});
+
+describe('Fix the mistake never shows a real word', () => {
+  it('skips the reviewed real words for every tower word and many seeds', () => {
+    for (const w of SPELL_UNITS.flatMap((u) => u.words)) {
+      for (let k = 1; k < 60; k++) {
+        let s = k / 61;
+        const m = misspell(w, () => (s = (s * 9301 + 49297) % 233280 / 233280));
+        if (m) expect(NOT_MISSPELLINGS.has(m), `${w} > ${m}`).toBe(false);
+      }
+    }
+    expect(misspell('from', () => 0)).not.toBe('form');
   });
 });
