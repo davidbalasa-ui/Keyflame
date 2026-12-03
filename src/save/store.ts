@@ -200,6 +200,8 @@ export interface DrillProgress {
   calm?: boolean;
   /** What the rider's wing assigned (math skill ids, or spelling words), kept for offline play. */
   assigned?: { code: string; items: string[]; at: string | null };
+  /** Math Just Play: the grade chip tapped, the warm-up's result and the climb since (game/mathClimb.ts). Stays on the device. */
+  climb?: { x: number; top: number; start: string; placed: string; recent?: string[] };
 }
 
 export interface StartSpeed {

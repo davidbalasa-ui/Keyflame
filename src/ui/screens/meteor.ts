@@ -3,13 +3,10 @@
 // it. SmartScore moves exactly as in practice, so the game is real learning.
 // No game over screen: if the shield runs out, the wave just ends and you keep what you earned.
 
-import { skillById } from '../../game/mathSkills/catalog';
 import { answerText } from '../../game/mathSkills/num';
-import type { MathSkill, Problem } from '../../game/mathSkills/types';
-import { levelFor, noteSkillAnswer } from '../../game/smartScore';
+import type { Problem } from '../../game/mathSkills/types';
 import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
 import { dragonSvg, stageFor } from '../../game/dragons';
-import { today } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h, replay, svg } from '../dom';
 import { drillResult, drillState, growthMeter } from '../drillParts';
@@ -17,7 +14,8 @@ import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer'
 import { sfx } from '../sound';
 import { flushSkillScores } from '../classMath';
 import { refreshEmbers, topBar } from './hub';
-import { MASTERY_BONUS, scoreBar, skillRecord } from './mathSkill';
+import { MASTERY_BONUS } from './mathSkill';
+import { feedFor, gradeUp } from '../mathFeed';
 
 export const WAVE = 10;
 export const SHIELDS = 3;
@@ -33,16 +31,16 @@ const rockLabel = (p: Problem): string => (p.big && p.big.length <= 12 && !p.big
 
 const ROCK = `<svg viewBox="0 0 100 100"><defs><radialGradient id="mrock" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#b08968"/><stop offset="1" stop-color="#5c4033"/></radialGradient></defs><path d="M50 6 C74 6 94 24 94 50 C94 76 76 94 50 94 C24 94 6 78 6 52 C6 26 26 6 50 6 Z" fill="url(#mrock)" stroke="#ffb347" stroke-width="3"/><circle cx="34" cy="36" r="8" fill="#7f5539" opacity="0.7"/><circle cx="66" cy="64" r="10" fill="#7f5539" opacity="0.6"/><circle cx="64" cy="30" r="5" fill="#7f5539" opacity="0.6"/></svg>`;
 
-export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLElement): (() => void) => {
+/** Meteor Defense for one skill by id, or 'just' for the Just Play mix. */
+export const meteorDefense = (src: string, back: () => void) => (root: HTMLElement): (() => void) => {
   const p = profile();
   const st = drillState(p, 'math');
-  const skill = skillById(skillId) as MathSkill;
-  const rec = skillRecord(skill.id);
+  const feed = feedFor(src);
   const d = activeDragon(p);
   const reduced = p.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const started = Date.now();
   // Calm (the meteor waits) starts on for grades 2 and 3 until the kid turns it off.
-  let calm = st.calm ?? (skill.grade === '2' || skill.grade === '3');
+  let calm = st.calm ?? (feed.grade() === '2' || feed.grade() === '3');
   let right = 0;
   let answered = 0;
   let blasted = 0;
@@ -63,7 +61,6 @@ export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLE
   let timer = 0;
 
   const meter = growthMeter(p, 'math');
-  const score = scoreBar(rec.s);
   const rock = h('div', { class: 'meteor' }, svg(ROCK, 'meteor-rock'), h('span', { class: 'meteor-label' }));
   const label = rock.querySelector('.meteor-label') as HTMLElement;
   const beam = h('div', { class: 'fire-beam', hidden: true });
@@ -98,11 +95,11 @@ export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLE
   const launch = (): void => {
     howTo.hidden = true;
     paused = false;
-    const level = levelFor(rec.s);
-    problem = skill.gen(Math.random, level);
-    fall = fallSeconds(problem, level);
+    const n = feed.next();
+    problem = n.problem;
+    fall = fallSeconds(problem, n.level);
     area = answerArea(problem, onAnswer);
-    cardHost.replaceChildren(problemCard(problem), area.display ?? '');
+    cardHost.replaceChildren(n.tag ?? '', problemCard(problem), area.display ?? '');
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     label.textContent = rockLabel(problem);
@@ -118,10 +115,9 @@ export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLE
     // After reading the steps, the new problem gets most of the fall back.
     y = Math.min(y, 0.35);
     place();
-    const level = levelFor(rec.s);
-    problem = skill.gen(Math.random, level);
+    problem = feed.again().problem;
     area = answerArea(problem, onAnswer);
-    cardHost.replaceChildren(problemCard(problem), area.display ?? '');
+    cardHost.replaceChildren(cardHost.querySelector('.jp-tag') ?? '', problemCard(problem), area.display ?? '');
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     label.textContent = rockLabel(problem);
@@ -149,8 +145,11 @@ export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLE
     paused = true;
     area.lock(true);
     answered++;
-    const res = noteSkillAnswer(rec, ok, today());
-    score.set(rec.s, res.after - res.before);
+    const res = feed.answer(ok);
+    if (res.newGrade) {
+      sfx.fanfare();
+      gradeUp(sky, res.newGrade);
+    }
     persist();
     if (ok) {
       right++;
@@ -166,7 +165,7 @@ export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLE
         rock.classList.add('boom');
         sfx.crack();
         drawHud();
-        timer = window.setTimeout(() => (blasted >= WAVE || masteredNow ? endWave() : launch()), reduced ? 250 : 550);
+        timer = window.setTimeout(() => (blasted >= WAVE || (masteredNow && !feed.just) ? endWave() : launch()), reduced ? 250 : 550);
       }, reduced ? 50 : 300);
       return;
     }
@@ -227,7 +226,7 @@ export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLE
     const reward = settle();
     if (!reward) return back();
     const title = masteredNow ? 'Skill mastered! ⭐' : shields > 0 ? 'Nest defended!' : 'The shield needs a rest';
-    drillResult(root, p, 'math', { title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(skill.id, back)), levels: back });
+    drillResult(root, p, 'math', { title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(src, back)), levels: back });
     const extra = h('p', { class: 'md-result-line' }, `⭐ ${waveScore}   🔥 best combo ×${best}`);
     root.querySelector('.drill-result h2')?.after(extra);
   };
@@ -258,7 +257,7 @@ export const meteorDefense = (skillId: string, back: () => void) => (root: HTMLE
       settle();
       back();
     }, 'Math'),
-    h('main', { class: 'drill-play math-play meteor-play' }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, skill.title), score.el, calmBtn), sky, h('div', { class: 'mp-stage' }, cardHost), padHost),
+    h('main', { class: `drill-play math-play meteor-play${feed.just ? ' just-play' : ''}` }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, feed.title), feed.head, calmBtn), sky, h('div', { class: 'mp-stage' }, cardHost), padHost),
   );
   document.body.classList.add('drill-fit', 'theme-math');
   launch();

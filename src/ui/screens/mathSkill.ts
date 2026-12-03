@@ -1,18 +1,17 @@
 // Practice one math skill, IXL style: SmartScore climbs to 100 with right answers and drops
 // with wrong ones. A wrong answer shows how to solve it before the next question.
 
-import { skillById, gradeLabel } from '../../game/mathSkills/catalog';
 import { answerText } from '../../game/mathSkills/num';
-import type { MathSkill, Problem } from '../../game/mathSkills/types';
-import { CHALLENGE, MASTERED, levelFor, newRecord, noteSkillAnswer, type SkillRecord } from '../../game/smartScore';
+import type { Problem } from '../../game/mathSkills/types';
+import { CHALLENGE, MASTERED, newRecord, type SkillRecord } from '../../game/smartScore';
 import { drillPoints, recordDrill } from '../../game/progress';
-import { today } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h, replay } from '../dom';
 import { drillResult, drillState, growthMeter } from '../drillParts';
 import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { sfx } from '../sound';
 import { flushSkillScores } from '../classMath';
+import { feedFor, gradeUp } from '../mathFeed';
 import { refreshEmbers, topBar } from './hub';
 
 /** Points and embers for mastering a skill (SmartScore 100). */
@@ -47,22 +46,23 @@ export function scoreBar(score: number): { el: HTMLElement; set: (s: number, del
   return { el, set };
 }
 
-export const mathSkill = (skillId: string, back: () => void) => (root: HTMLElement): (() => void) => {
+/** Practice one skill by id, or 'just' for the Just Play mix. */
+export const mathSkill = (src: string, back: () => void) => (root: HTMLElement): (() => void) => {
   const p = profile();
-  const skill = skillById(skillId) as MathSkill;
-  const rec = skillRecord(skill.id);
+  const feed = feedFor(src);
   const started = Date.now();
   let right = 0;
   let answered = 0;
   let recorded = false;
+  let masteredAny = false;
   let problem: Problem;
   let area: AnswerArea;
   let busy = false;
   let timer = 0;
 
   const meter = growthMeter(p, 'math');
-  const score = scoreBar(rec.s);
   const cardHost = h('div', { class: 'mp-host' });
+  const stage = h('div', { class: 'mp-stage' }, cardHost);
   const padHost = h('div', { class: 'mp-pad-host' });
   const howTo = h('div', { class: 'mp-howto', hidden: true, 'aria-live': 'polite' });
   const count = h('small', { class: 'mp-count' });
@@ -70,7 +70,7 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     count.textContent = `${right}/${answered}`;
   };
 
-  const settle = (bonus = false): ReturnType<typeof recordDrill> | null => {
+  const settle = (bonus = masteredAny): ReturnType<typeof recordDrill> | null => {
     if (recorded || answered === 0) return null;
     recorded = true;
     const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, durationMs: Date.now() - started, bonus: bonus ? MASTERY_BONUS : undefined });
@@ -80,17 +80,18 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     return reward;
   };
   const finish = (mastered: boolean): void => {
-    const reward = settle(mastered);
+    const reward = settle(mastered || masteredAny);
     if (!reward) return back();
-    drillResult(root, p, 'math', { title: mastered ? 'Skill mastered! ⭐' : 'Nice work!', firstTry: right, total: answered, reward, again: () => go(mathSkill(skill.id, back)), levels: back });
+    drillResult(root, p, 'math', { title: mastered || masteredAny ? 'Skill mastered! ⭐' : 'Nice work!', firstTry: right, total: answered, reward, again: () => go(mathSkill(src, back)), levels: back });
   };
 
   const next = (): void => {
     howTo.hidden = true;
     busy = false;
-    problem = skill.gen(Math.random, levelFor(rec.s));
+    const n = feed.next();
+    problem = n.problem;
     area = answerArea(problem, onAnswer);
-    cardHost.replaceChildren(problemCard(problem), area.display ?? '');
+    cardHost.replaceChildren(n.tag ?? '', problemCard(problem), area.display ?? '');
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     cardHost.scrollTop = 0;
@@ -101,18 +102,22 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     area.lock(true);
     answered++;
     if (ok) right++;
-    const res = noteSkillAnswer(rec, ok, today());
-    score.set(rec.s, res.after - res.before);
+    const res = feed.answer(ok);
+    if (res.masteredNow) masteredAny = true;
+    if (res.newGrade) {
+      sfx.fanfare();
+      gradeUp(stage, res.newGrade);
+    }
     drawCount();
     meter.update(drillPoints(right, 0));
     persist();
     if (ok) {
       sfx.coin();
       cardHost.classList.add('right');
-      replay(score.el, 'pop');
+      replay(feed.head, 'pop');
       timer = window.setTimeout(() => {
         cardHost.classList.remove('right');
-        if (res.masteredNow) {
+        if (res.masteredNow && !feed.just) {
           sfx.fanfare();
           finish(true);
         } else next();
@@ -156,10 +161,10 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     }, 'Math'),
     h(
       'main',
-      { class: 'drill-play math-play skill-play' },
-      h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, `${gradeLabel(skill.grade)} · ${skill.title}`), score.el, count, button('Done', () => finish(false), 'btn ghost small mp-done')),
+      { class: `drill-play math-play skill-play${feed.just ? ' just-play' : ''}` },
+      h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, feed.fullTitle), feed.head, count, button('Done', () => finish(false), 'btn ghost small mp-done')),
       meter.el,
-      h('div', { class: 'mp-stage' }, cardHost),
+      stage,
       padHost,
     ),
   );
