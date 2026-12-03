@@ -6,6 +6,7 @@ import { answerText } from '../../game/mathSkills/num';
 import type { MathSkill, Problem } from '../../game/mathSkills/types';
 import { CHALLENGE, MASTERED, levelFor, newRecord, noteSkillAnswer, type SkillRecord } from '../../game/smartScore';
 import { drillPoints, recordDrill } from '../../game/progress';
+import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { today } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h, replay } from '../dom';
@@ -59,6 +60,11 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
   let area: AnswerArea;
   let busy = false;
   let timer = 0;
+  // What the kid did this round, for the finish card's praise line.
+  const tally = newTally();
+  const run = { now: 0, lastMiss: false };
+  const startScore = rec.s;
+  let afterSteps = false;
 
   const meter = growthMeter(p, 'math');
   const score = scoreBar(rec.s);
@@ -82,12 +88,22 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
   const finish = (mastered: boolean): void => {
     const reward = settle(mastered);
     if (!reward) return back();
-    drillResult(root, p, 'math', { title: mastered ? 'Skill mastered! ⭐' : 'Nice work!', firstTry: right, total: answered, reward, again: () => go(mathSkill(skill.id, back)), levels: back });
+    drillResult(root, p, 'math', {
+      title: mastered ? 'Skill mastered! ⭐' : 'Round done!',
+      firstTry: right,
+      total: answered,
+      reward,
+      again: () => go(mathSkill(skill.id, back)),
+      levels: back,
+      praise: praiseLine(tally, { from: startScore, to: rec.s }),
+      climb: { from: startScore, to: rec.s },
+    });
   };
 
   const next = (): void => {
     howTo.hidden = true;
     busy = false;
+    praise.classList.remove('show');
     problem = skill.gen(Math.random, levelFor(rec.s));
     area = answerArea(problem, onAnswer);
     cardHost.replaceChildren(problemCard(problem), area.display ?? '');
@@ -95,12 +111,25 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     padHost.replaceChildren(area.pad);
     cardHost.scrollTop = 0;
   };
+  const tryLikeIt = (): void => {
+    afterSteps = true;
+    next();
+  };
+  const praise = h('div', { class: 'mp-cheer', 'aria-live': 'polite' });
+  const cheer = (text: string): void => {
+    praise.textContent = text;
+    replay(praise, 'show');
+  };
   const onAnswer = (ok: boolean): void => {
     if (busy) return;
     busy = true;
     area.lock(true);
     answered++;
     if (ok) right++;
+    const wasSteps = afterSteps;
+    const wasMiss = run.lastMiss;
+    tallyAnswer(tally, ok, afterSteps, run);
+    afterSteps = false;
     const res = noteSkillAnswer(rec, ok, today());
     score.set(rec.s, res.after - res.before);
     drawCount();
@@ -109,6 +138,9 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     if (ok) {
       sfx.coin();
       cardHost.classList.add('right');
+      // Name the comeback the moment it happens: it's the habit worth growing.
+      if (wasSteps) cheer('You used the steps!');
+      else if (wasMiss) cheer('Nice comeback!');
       replay(score.el, 'pop');
       timer = window.setTimeout(() => {
         cardHost.classList.remove('right');
@@ -122,10 +154,11 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     sfx.miss();
     replay(cardHost, 'shake');
     howTo.replaceChildren(
-      h('strong', { class: 'mp-howto-title' }, 'Here’s how'),
+      h('strong', { class: 'mp-howto-title' }, 'Not yet. Here’s how'),
       h('div', { class: 'mp-howto-ans' }, 'Answer: ', h('b', {}, answerText(problem.answer))),
       h('ol', {}, ...problem.steps.map((s) => h('li', {}, s))),
-      button('Got it ›', () => next(), 'btn mp-gotit'),
+      // Worked example, then a fresh one like it, so the steps get used straight away.
+      button('Try one like it ›', () => tryLikeIt(), 'btn mp-gotit'),
     );
     // The steps take the pad's place, so the problem stays in view above them.
     padHost.style.minHeight = `${padHost.offsetHeight}px`;
@@ -139,7 +172,7 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     if (!howTo.hidden) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        next();
+        tryLikeIt();
       }
       return;
     }
@@ -159,7 +192,7 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
       { class: 'drill-play math-play skill-play' },
       h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, `${gradeLabel(skill.grade)} · ${skill.title}`), score.el, count, button('Done', () => finish(false), 'btn ghost small mp-done')),
       meter.el,
-      h('div', { class: 'mp-stage' }, cardHost),
+      h('div', { class: 'mp-stage' }, cardHost, praise),
       padHost,
     ),
   );

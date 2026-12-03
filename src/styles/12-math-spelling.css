@@ -202,3 +202,7 @@ body.theme-spelling::before {
     radial-gradient(circle at 71% 10%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 93% 22%, #e3fafc 0 1px, transparent 2px),
     radial-gradient(circle at 12% 58%, #fff 0 1px, transparent 2px), radial-gradient(circle at 88% 64%, #fff 0 1.5px, transparent 2.5px);
 }
+
+/* The finish card's one line naming what the kid did this round. */
+.drill-praise { margin: -2px 0 10px; text-align: center; font-size: 0.98rem; font-weight: 600; line-height: 1.3; opacity: 0.9; }
+.lr-card.climb strong { white-space: nowrap; }

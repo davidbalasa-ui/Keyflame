@@ -257,3 +257,10 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
   .md-dragon { width: clamp(56px, min(20%, 24vh), 110px); }
 }
 .md-calm { white-space: nowrap; }
+
+/* A quick "Nice comeback!" over the problem when a kid gets one right after a miss or after the steps. */
+.mp-stage { position: relative; }
+.mp-cheer { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); pointer-events: none; opacity: 0; white-space: nowrap; padding: 4px 12px; border-radius: 999px; background: #2f9e44; color: #fff; font-weight: 800; font-size: 0.95rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
+.mp-cheer.show { animation: mp-cheer 1.4s ease-out; }
+@keyframes mp-cheer { 0% { opacity: 0; transform: translate(-50%, 6px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -4px); } }
+@media (prefers-reduced-motion: reduce) { .mp-cheer.show { animation: mp-cheer-calm 1.4s linear; } @keyframes mp-cheer-calm { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }

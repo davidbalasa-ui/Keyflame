@@ -326,3 +326,8 @@ body.kb-pinned .flight { height: clamp(96px, 19vh, 190px); margin: 4px 0; }
   .tab-bar-in { max-width: 520px; }
 }
 
+
+/* Progress page: start speed vs now, the kid's own growth. */
+.then-now { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; padding: 6px 12px; border-radius: 999px; background: rgba(94, 230, 168, 0.14); border: 2px solid rgba(94, 230, 168, 0.45); font-weight: 700; }
+.then-now b { font-size: 1.15rem; }
+.then-now .tn-arrow { color: #5ee6a8; font-size: 1.2rem; }

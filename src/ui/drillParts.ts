@@ -142,7 +142,7 @@ export function growthMeter(p: Profile, mode: DrillMode): { el: HTMLElement; upd
 }
 
 /** The finish card: picture cards, then the usual Home / Nest / play-again bar. */
-export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: { title: string; firstTry: number; total: number; reward: DrillRewards; again: () => void; levels: () => void }): void {
+export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: { title: string; firstTry: number; total: number; reward: DrillRewards; again: () => void; levels: () => void; praise?: string | null; climb?: { from: number; to: number } }): void {
   const card = (icon: string, value: string, label: string, cls = ''): HTMLElement =>
     h('div', { class: `lr-card ${cls}` }, h('span', { class: 'lr-icon', 'aria-hidden': 'true' }, icon), h('strong', {}, value), h('small', {}, label));
   const d = activeDragon(p);
@@ -151,6 +151,8 @@ export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: {
   const levelUp = r.levelAfter > r.levelBefore;
   const cards = [
     card('⭐', `${o.firstTry}/${o.total}`, 'First try'),
+    // Then vs now: how far this round moved the skill's SmartScore.
+    o.climb && o.climb.to > o.climb.from ? card('📈', `${o.climb.from} → ${o.climb.to}`, 'SmartScore', 'climb') : null,
     card('🔥', `+${r.embers}`, 'Embers'),
     card(word.icon, `+${r.points}`, d ? word.name : 'For your first dragon'),
     levelUp ? card('🆙', `${word.name} ${r.levelAfter}`, d?.name ?? '', 'gold') : null,
@@ -163,6 +165,7 @@ export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: {
       { class: `modal lesson-result drill-result result-${mode}` },
       d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), `modal-dragon${levelUp ? ' level-up' : ''}`) : null,
       h('h2', {}, levelUp ? `${d?.name ?? 'Your dragon'} grew!` : o.title),
+      o.praise ? h('p', { class: 'drill-praise' }, o.praise) : null,
       h('div', { class: 'lr-cards' }, ...cards),
       finishBar(button('↻ Again', o.again), [button('Levels', o.levels, 'btn ghost small')]),
     ),
