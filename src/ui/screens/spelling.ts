@@ -16,6 +16,7 @@ import { button, h, replay, svg } from '../dom';
 import { ROUND_SIZE, drillState, letterPad, roundDots } from '../drillParts';
 import { refreshAssignments } from '../classMath';
 import { finishBar } from '../finishBar';
+import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { sfx } from '../sound';
 import { powerDragon, runeSvg } from '../spellFx';
 import { hub, refreshEmbers, topBar } from './hub';
@@ -251,6 +252,9 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   let retry = 0;
   let streak = 0;
   let bestStreak = 0;
+  // What the kid did this round, for the finish card's praise line.
+  const tally = newTally();
+  const run = { now: 0, lastMiss: false };
   let waiting = true;
   let timer = 0;
   let used: boolean[] = [];
@@ -405,6 +409,8 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   };
   const right = (first: boolean): void => {
     waiting = true;
+    // A right spelling after the word was shown counts as using the help.
+    tallyAnswer(tally, true, !first, run);
     const counts = first && !helped;
     if (counts) firstTry++;
     else retry++;
@@ -434,6 +440,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     waiting = true;
     showWord(letterMarks(w, typed));
     if (tries === 1) {
+      tallyAnswer(tally, false, false, run);
       noteSpell(st, w, q().kind, false);
       note.textContent = '';
       gotIt.hidden = false;
@@ -475,7 +482,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     const runes = noteRunes(st, activeDragon(p));
     persist();
     refreshEmbers();
-    result(root, p, { firstTry, total: qs.length, bestStreak, reward, runes, levelBefore, again: () => go(towerRound(src)) });
+    result(root, p, { firstTry, total: qs.length, bestStreak, reward, runes, levelBefore, praise: praiseLine(tally, undefined, 'word'), again: () => go(towerRound(src)) });
   };
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal-backdrop')) return;
@@ -521,7 +528,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
 function result(
   root: HTMLElement,
   p: Profile,
-  o: { firstTry: number; total: number; bestStreak: number; reward: ReturnType<typeof recordDrill>; runes: string[]; levelBefore: number; again: () => void },
+  o: { firstTry: number; total: number; bestStreak: number; reward: ReturnType<typeof recordDrill>; runes: string[]; levelBefore: number; praise: string | null; again: () => void },
 ): void {
   const d = activeDragon(p);
   const card = (icon: Node | string, value: string, label: string, cls = ''): HTMLElement =>
@@ -548,6 +555,7 @@ function result(
       { class: 'modal lesson-result drill-result result-spelling rt-result' },
       dragon.el,
       h('h2', {}, title),
+      o.praise ? h('p', { class: 'drill-praise' }, o.praise) : null,
       h('div', { class: 'lr-cards' }, ...cards),
       finishBar(button('↻ Again', o.again), [button('Tower', () => go(spellingHome), 'btn ghost small')]),
     ),

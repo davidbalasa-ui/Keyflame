@@ -29,8 +29,11 @@ export function tallyAnswer(t: RoundTally, ok: boolean, afterSteps: boolean, run
 }
 
 /** The one line for the finish card, or null when the round was too short to say anything true. */
-export function praiseLine(t: RoundTally, climb?: { from: number; to: number }): string | null {
+export function praiseLine(t: RoundTally, climb?: { from: number; to: number }, help: 'steps' | 'word' = 'steps'): string | null {
   if (t.answered === 0) return null;
+  // Spelling's help is a look at the word, then the same word again.
+  if (help === 'word' && t.usedSteps >= 2) return `You studied the word and got it ${t.usedSteps} times.`;
+  if (help === 'word' && t.usedSteps === 1) return 'You studied the word and then spelled it.';
   if (t.usedSteps >= 2) return `You used the steps and got ${t.usedSteps} right after them.`;
   if (t.usedSteps === 1) return 'You used the steps and got the next one right.';
   if (t.comebacks >= 2) return `You bounced back after a miss ${t.comebacks} times.`;

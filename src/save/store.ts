@@ -192,7 +192,7 @@ export interface DrillProgress {
   /** Spelling: runes carved before the rider had a dragon; the next dragon wears them. */
   runeBank?: string[];
   /** Math: SmartScore and counts by skill id (game/smartScore.ts). */
-  skills?: Record<string, { s: number; best: number; n: number; right: number; last: string; mastered?: string; unsent?: boolean }>;
+  skills?: Record<string, { s: number; best: number; n: number; right: number; last: string; mastered?: string; fresh?: { n: number; day: string }; unsent?: boolean }>;
   /** Math: the grade tab picked last time. */
   grade?: string;
   /** Math: Meteor Defense best wave score, and whether calm mode (meteors wait) is on. */
