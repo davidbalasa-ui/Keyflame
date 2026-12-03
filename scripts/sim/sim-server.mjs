@@ -105,7 +105,8 @@ async function look(p) {
       el.setAttribute('data-sim', String(n));
       const r = el.getBoundingClientRect();
       const label = (el.getAttribute('aria-label') || el.innerText || el.labels?.[0]?.innerText || el.value || el.placeholder || el.title || el.getAttribute('alt') || '').replace(/\s+/g, ' ').trim().slice(0, 70);
-      const kind = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? `box${el.value ? ` (has "${el.value.slice(0, 20)}")` : ' (empty)'}` : el.getAttribute('role') === 'switch' || el.type === 'checkbox' ? `switch ${el.checked || el.getAttribute('aria-checked') === 'true' ? 'ON' : 'off'}` : '';
+      // Switches first: a checkbox is an INPUT whose value is always "on", which read as a text box.
+      const kind = el.getAttribute('role') === 'switch' || el.type === 'checkbox' ? `switch ${el.checked || el.getAttribute('aria-checked') === 'true' ? 'ON' : 'off'}` : el.type === 'radio' ? `choice ${el.checked ? 'PICKED' : 'not picked'}` : el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? `box${el.value ? ` (has "${el.value.slice(0, 20)}")` : ' (empty)'}` : '';
       const where = r.bottom < 0 ? ' [above, scroll up]' : r.top > innerHeight ? ' [below, scroll down]' : '';
       items.push(`[${n}] ${label || '(no label)'}${kind ? ` ${kind}` : ''}${where}`);
     }
@@ -279,6 +280,23 @@ async function run(who, cmd, args) {
       await page.reload();
       await page.waitForTimeout(1500);
       note = 'Closed and reopened the game.';
+      break;
+    case 'wipe':
+      // What Safari does after 7 days without a visit: the site's storage is erased.
+      // Leave the game first (its pagehide save runs now), then clear storage from an empty page
+      // on the same origin, so nothing in memory can write the old save back.
+      await page.goto('about:blank');
+      await page.route(`http://localhost:${GAME_PORT}/wipe`, (r) => r.fulfill({ body: '<html></html>', contentType: 'text/html' }));
+      await page.goto(`http://localhost:${GAME_PORT}/wipe`);
+      await page.evaluate(async () => {
+        localStorage.clear();
+        sessionStorage.clear();
+        for (const db of (await indexedDB.databases?.()) ?? []) if (db.name) indexedDB.deleteDatabase(db.name);
+      });
+      await page.unroute(`http://localhost:${GAME_PORT}/wipe`);
+      await page.goto(`http://localhost:${GAME_PORT}/`);
+      await page.waitForTimeout(1500);
+      note = 'The browser erased this site\'s saved data (like Safari after 7 days away) and reopened the game.';
       break;
     case 'goto':
       await page.goto(`http://localhost:${GAME_PORT}/${args[0] ?? ''}`);
