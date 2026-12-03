@@ -7,7 +7,7 @@
 // - Any miss sends the word back to box 0 and onto My tricky words, where it stays until known.
 // Unscramble and Fix the mistake are practice: they pay points but never move a word up.
 
-import { SPELL_UNITS, type SpellUnit } from '../content/spellingWords';
+import { NOT_MISSPELLINGS, SPELL_UNITS, type SpellUnit } from '../content/spellingWords';
 import { hasBlockedRoot } from '../content/safety';
 import type { ReadingLevel } from '../content/facts';
 import { today, type DrillProgress, type OwnedDragon } from '../save/store';
@@ -101,7 +101,7 @@ const SLIPS: Array<[RegExp, string]> = [
   [/([^aeiou])(ing|ed)$/, '$1e$2'], // kept the e
 ];
 
-const fine = (word: string, s: string): boolean => s !== word && s.length >= 2 && /^[a-z]+$/.test(s) && !ALL_WORDS.has(s) && !hasBlockedRoot(s);
+const fine = (word: string, s: string): boolean => s !== word && s.length >= 2 && /^[a-z]+$/.test(s) && !ALL_WORDS.has(s) && !NOT_MISSPELLINGS.has(s) && !hasBlockedRoot(s);
 
 /** A believable wrong spelling for Fix the mistake, or null when none is safe. */
 export function misspell(word: string, rand: () => number = Math.random): string | null {
