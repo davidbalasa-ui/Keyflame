@@ -562,12 +562,12 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
     const msg2 = h('p', { class: 'fine', role: 'status' });
     const open = async (): Promise<void> => {
       const c = normalizeCode(code.value);
-      if (!isClassCode(c)) return void (msg2.textContent = 'A class code is 6 letters.');
+      if (!isClassCode(c)) return void (msg2.textContent = fam ? 'A wing code is 6 letters.' : 'A class code is 6 letters.');
       msg2.textContent = 'Opening…';
       try {
         const res = await pullVault(c, pw2.value);
         if (!res.ok) {
-          msg2.textContent = res.why === 'none' ? 'No class with a teacher password has that code.' : 'That password doesn’t match. Check it and try again.';
+          msg2.textContent = res.why === 'none' ? (fam ? 'No wing with a grown-up password has that code.' : 'No class with a teacher password has that code.') : 'That password doesn’t match. Check it and try again.';
           return;
         }
         writeRoster(res.data.roster);
