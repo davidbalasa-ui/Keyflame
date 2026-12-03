@@ -2,7 +2,7 @@ import { MASTERED } from '../../game/smartScore';
 import { mathHome } from './math';
 import { ROWS } from '../../content/keyboard';
 import { achievements } from '../../game/achievements';
-import { lessonsPassed, personalBests, recentAccuracy, recentAccuracySeries, recentSessions, unitProgress } from '../../game/riderStats';
+import { lessonsPassed, personalBests, recentAccuracy, recentAccuracySeries, recentSessions, thenAndNow, unitProgress } from '../../game/riderStats';
 import type { Profile } from '../../save/store';
 import { go, profile } from '../app';
 import { lineChart } from '../charts';
@@ -17,6 +17,19 @@ import { trickyButton } from './lessons';
 const stat = (value: string, label: string, note = ''): HTMLElement =>
   h('div', { class: 'stat-tile' }, h('small', {}, label), h('strong', {}, value), note ? h('small', { class: 'st-note' }, note) : null);
 
+/** "When you started 8 WPM, now 14": the kid's own growth, shown only once it is real. */
+function growthLine(p: Profile): HTMLElement | null {
+  const g = thenAndNow(p);
+  if (!g) return null;
+  return h(
+    'p',
+    { class: 'then-now', 'aria-label': `When you started: ${g.then} words per minute. Now: ${g.now}.` },
+    h('span', {}, '🌱 Start ', h('b', {}, `${g.then}`)),
+    h('span', { class: 'tn-arrow', 'aria-hidden': 'true' }, '→'),
+    h('span', {}, '🔥 Now ', h('b', {}, `${g.now} WPM`)),
+  );
+}
+
 /** Speed and accuracy charts plus lesson stars, shared with the Family view. */
 export function progressCharts(p: Profile): Array<HTMLElement | null> {
   const recent = recentSessions(p, 20);
@@ -28,6 +41,7 @@ export function progressCharts(p: Profile): Array<HTMLElement | null> {
       'section',
       { class: 'pg-card' },
       h('h2', {}, 'Speed'),
+      growthLine(p),
       recent.length >= 2
         ? lineChart(recent.map((r) => r.wpm), { label: 'Words per minute in recent races and lessons', unit: ' WPM', hollow })
         : h('p', { class: 'fine' }, 'Finish two races or lessons to see your chart.'),

@@ -94,3 +94,21 @@ export function personalBests(p: Profile): Bests {
     wins: p.totals.wins,
   };
 }
+
+/**
+ * Then vs now: the rider's starting speed against their last few races on the same input.
+ * Seeing their own growth (not a rank) is what keeps kids practicing. Null until there is
+ * a real gain to show, so it never shows a kid a drop.
+ */
+export function thenAndNow(p: Profile): { kind: 'keyboard' | 'touch'; then: number; now: number } | null {
+  let best: { kind: 'keyboard' | 'touch'; then: number; now: number } | null = null;
+  for (const kind of ['keyboard', 'touch'] as const) {
+    const start = p.startSpeed?.[kind];
+    if (!start) continue;
+    const later = p.races.filter((r) => (r.input === 'touch' || r.input === 'device') === (kind === 'touch') && r.at > start.at).slice(0, 3);
+    if (later.length < 3) continue;
+    const now = Math.round(later.reduce((n, r) => n + r.wpm, 0) / later.length);
+    if (now > start.wpm && (!best || now - start.wpm > best.now - best.then)) best = { kind, then: start.wpm, now };
+  }
+  return best;
+}
