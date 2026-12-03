@@ -15,7 +15,8 @@
     "check:flows": "node scripts/check-flows.mjs",
     "check:typing": "node scripts/check-typing.mjs",
     "check:sounds": "node scripts/check-sounds.mjs",
-    "codes": "vite-node scripts/supporter-codes.ts"
+    "codes": "vite-node scripts/supporter-codes.ts",
+    "check:learning": "node scripts/check-learning.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.12",

@@ -1,0 +1,315 @@
+// Plays Math and Spelling the way a kid would, wrong answers included, and fails if a round
+// can't be finished, the page throws, a screen scrolls sideways, or the answer pad slips off screen.
+// Every math skill opens and takes a few answers; Meteor Defense, Just play, Spark facts and
+// the Rune Tower each play a whole round.
+// Run: npm run build && npm run check:learning   (BROWSER=webkit for Safari's engine)
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+let playwright;
+try {
+  playwright = require('playwright');
+} catch {
+  console.error('Playwright is not installed. Install it with: npm i -D playwright && npx playwright install chromium webkit');
+  process.exit(2);
+}
+
+const PORT = 4187;
+const URL = `http://localhost:${PORT}/`;
+const ALL_SIZES = [
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'iPad upright', width: 820, height: 1180 },
+  { name: 'iPad sideways', width: 1180, height: 820 },
+];
+const SIZES = process.env.SIZES ? ALL_SIZES.filter((s) => process.env.SIZES.split(',').includes(s.name)) : ALL_SIZES;
+const T0 = Date.now();
+const log = (m) => process.env.VERBOSE && console.log(`${Math.round((Date.now() - T0) / 1000)}s ${m}`);
+// ALL_SKILLS_AT=phone opens every skill at that size; otherwise each size opens every 7th skill,
+// starting at a different one per size. Whole rounds are played at every size.
+const ALL_SKILLS_AT = process.env.ALL_SKILLS_AT ?? 'none';
+
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const stop = () => server.kill();
+process.on('exit', stop);
+for (let i = 0; i < 50; i++) {
+  try {
+    await fetch(URL);
+    break;
+  } catch {
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
+const ENGINE = process.env.BROWSER === 'webkit' ? 'webkit' : 'chromium';
+const browser = await playwright[ENGINE].launch();
+const failures = [];
+let rounds = 0;
+let skillsOpened = 0;
+
+const visible = (page, sel) => page.locator(sel).first().isVisible().catch(() => false);
+
+/** Layout problems right now: sideways scroll, or the answer area below the screen. */
+const layout = (page) =>
+  page.evaluate(() => {
+    const out = [];
+    if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`scrolls sideways (${document.documentElement.scrollWidth} > ${innerWidth})`);
+    for (const sel of ['.mp-pad-host', '.tap-pad:not([hidden])', '.mp-choices']) {
+      const el = document.querySelector(sel);
+      if (!el || el.closest('[hidden]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.bottom > innerHeight + 2 && document.scrollingElement.scrollHeight <= innerHeight + 2) out.push(`${sel} ends at ${Math.round(r.bottom)} below the screen (${innerHeight}) and can't scroll`);
+    }
+    return out;
+  });
+
+/** The number a "Here's how" card ends on, like "= 42" or "So the answer is 3/4". */
+const lastAnswer = (text) => {
+  const m = (text ?? '').replace(/,/g, '').match(/(-?\d+(?:\.\d+)?(?:\/\d+)?)(?!.*\d)/s);
+  return m ? m[1].replace('−', '-') : null;
+};
+
+/** Answers math questions until the finish card shows. Wrong on purpose every third question. */
+async function playMath(page, label, name, maxSteps = 80, untilResult = true) {
+  let n = 0;
+  for (let step = 0; step < maxSteps; step++) {
+    if (await visible(page, '.drill-result')) return true;
+    const issues = await layout(page);
+    for (const i of issues) failures.push(`${label} ${name}: ${i}`);
+    if (issues.length) return false;
+    if (await visible(page, '.mp-gotit')) {
+      await page.click('.mp-gotit');
+      await page.waitForTimeout(250);
+      continue;
+    }
+    if (await visible(page, '.drill-next:not([hidden])')) {
+      await page.click('.drill-next:not([hidden])');
+      await page.waitForTimeout(250);
+      continue;
+    }
+    n++;
+    const wrong = n % 3 === 0;
+    const choices = page.locator('.mp-choice:not([disabled])');
+    if ((await choices.count()) > 0) {
+      await choices.nth(wrong ? (await choices.count()) - 1 : 0).click().catch(() => {});
+    } else if (await visible(page, '.mq-text')) {
+      // Spark facts: "7 × 8 = ?"
+      const q = (await page.locator('.mq-text').textContent()) ?? '';
+      const [a, op, b] = q.split(' ');
+      const ans = op === '+' ? +a + +b : op === '−' ? a - b : op === '×' ? a * b : a / b;
+      await page.keyboard.type(String(wrong ? ans + 1 : ans));
+      await page.keyboard.press('Enter');
+    } else {
+      // Plain sums on the big line ("345 + 278") get the right answer, so rounds can be won.
+      const big = ((await page.locator('.mp-big').first().textContent().catch(() => '')) ?? '').replace(/,/g, '').replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/').trim();
+      let ans = '1';
+      if (/^[\d\s+\-*/().]+$/.test(big) && /[+\-*/]/.test(big)) {
+        let v = NaN;
+        try {
+          v = Function(`return (${big})`)();
+        } catch {
+          // "1 1/2" and other mixed numbers are not plain sums.
+        }
+        if (Number.isFinite(v) && Number.isInteger(v)) ans = String(v);
+      }
+      await page.keyboard.type(wrong ? '999' : ans);
+      await page.keyboard.press('Enter');
+    }
+    await page.waitForTimeout(450);
+    // After a miss the steps show the answer; read it so the steps really end on a number.
+    if (await visible(page, '.mp-howto-ans')) {
+      const t = await page.locator('.mp-howto-ans').first().textContent();
+      if (!/\S/.test(t ?? '')) failures.push(`${label} ${name}: "Here's how" shows no answer`);
+      if (/NaN|undefined|Infinity|\[object/.test(t ?? '')) failures.push(`${label} ${name}: "Here's how" shows "${t}"`);
+    }
+    const text = await page.locator('.math-play, .drill-play').first().textContent().catch(() => '');
+    if (/NaN|undefined|Infinity|\[object/.test(text ?? '')) {
+      failures.push(`${label} ${name}: the screen shows "${(text ?? '').match(/.{0,30}(NaN|undefined|Infinity|\[object).{0,30}/)?.[0]}"`);
+      return false;
+    }
+  }
+  if (untilResult) failures.push(`${label} ${name}: no finish card after ${maxSteps} steps`);
+  return false;
+}
+
+/** Spells until the finish card shows: misses first, then retypes the word it was shown. */
+async function playSpelling(page, label, name) {
+  let known = '';
+  let tries = 0;
+  for (let step = 0; step < 120; step++) {
+    if (await visible(page, '.drill-result')) return true;
+    const issues = await layout(page);
+    for (const i of issues) failures.push(`${label} ${name}: ${i}`);
+    if (issues.length) return false;
+    if (await visible(page, '.rt-start')) {
+      await page.click('.rt-start');
+      await page.waitForTimeout(300);
+      continue;
+    }
+    const reveal = page.locator('.spell-reveal.on');
+    if (await reveal.isVisible().catch(() => false)) known = ((await reveal.textContent()) ?? '').trim();
+    if (await visible(page, '.drill-next:not([hidden])')) {
+      await page.locator('.drill-next:not([hidden])').first().click();
+      await page.waitForTimeout(300);
+      continue;
+    }
+    const slots = await page.locator('.spell-slots .slot').count();
+    if (await visible(page, '.tile-pad')) {
+      // Unscramble: tap tiles in the right order when the word is known, else the first one.
+      const tiles = page.locator('.tile-pad button:not([disabled])');
+      const c = await tiles.count();
+      if (!c) {
+        await page.waitForTimeout(300);
+        continue;
+      }
+      let clicked = false;
+      if (known) {
+        const typed = ((await page.locator('.spell-slots').textContent()) ?? '').trim();
+        const want = known[typed.length];
+        for (let i = 0; i < c && want; i++) {
+          if (((await tiles.nth(i).textContent()) ?? '').trim() === want) {
+            await tiles.nth(i).click();
+            clicked = true;
+            break;
+          }
+        }
+      }
+      if (!clicked) await tiles.first().click();
+      await page.waitForTimeout(150);
+      continue;
+    }
+    if (!slots) {
+      await page.waitForTimeout(300);
+      if (++tries > 20) break;
+      continue;
+    }
+    // Look, hide, spell: read the word, then tap Ready so it hides and typing counts.
+    const ready = page.locator('.spell-peek', { hasText: 'Ready' });
+    if (await ready.isVisible().catch(() => false)) {
+      await ready.click();
+      await page.waitForTimeout(200);
+    }
+    const word = known && known.length === slots ? known : 'q'.repeat(slots);
+    await page.keyboard.type(word, { delay: 10 });
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(500);
+    if (word === known) known = '';
+  }
+  failures.push(`${label} ${name}: no finish card`);
+  return false;
+}
+
+for (const size of SIZES) {
+  const label = `${size.name} (${size.width}x${size.height})`;
+  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: true, isMobile: size.name === 'phone', deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(3000);
+  page.on('pageerror', (e) => failures.push(`${label}: page error ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/Failed to load resource|supabase|net::|favicon/i.test(m.text())) failures.push(`${label}: console error ${m.text()}`);
+  });
+
+  // Spark facts: a whole round.
+  await page.goto(`${URL}math/`);
+  await page.waitForSelector('.grade-tabs');
+  await page.click('.grade-tab[aria-label="Spark facts"]');
+  await page.click('.drill-go');
+  if (await playMath(page, label, 'Spark facts')) rounds++;
+  log(`${label} Spark facts done`);
+
+  // Just play: grade chip, then the 10-question warm-up to its finish.
+  for (const grade of ['Grade 3', 'Not sure']) {
+    await page.goto(`${URL}math/`);
+    await page.waitForSelector('.grade-tabs');
+    await page.click('.just-play-btn');
+    if (await visible(page, '.jp-redo')) await page.click('.jp-redo');
+    await page.click(`.grade-chip[aria-label="${grade}"]`, { timeout: 3000 }).catch(() => failures.push(`${label} Just play: no ${grade} chip`));
+    await page.waitForTimeout(400);
+    let done = false;
+    for (let step = 0; step < 40 && !done; step++) {
+      if (await visible(page, '.warm-done, .drill-result')) done = true;
+      else await playMath(page, label, `Just play ${grade} warm-up`, 1, false);
+    }
+    if (!done) failures.push(`${label} Just play ${grade}: warm-up never finished`);
+    else rounds++;
+    // After the warm-up, the climb plays as practice.
+    const go = page.locator('.warm-done .pick-practice, .warm-done .btn').first();
+    if (done && (await go.count())) {
+      await go.click().catch(() => {});
+      await page.waitForTimeout(400);
+      await playMath(page, label, `Just play ${grade} climb`, 12, false);
+    }
+  }
+
+  // Every skill in every grade: open practice, answer a few, wrong ones included.
+  await page.goto(`${URL}math/`);
+  await page.waitForSelector('.grade-tabs');
+  const tabCount = await page.locator('.grade-tab').count();
+  for (let t = 0; t < tabCount; t++) {
+    await page.goto(`${URL}math/`);
+    await page.waitForSelector('.grade-tabs');
+    const tab = page.locator('.grade-tab').nth(t);
+    const tabName = (await tab.getAttribute('aria-label')) ?? `tab ${t}`;
+    await tab.click();
+    const skills = await page.locator('.skill-tile').count();
+    if (!skills) continue;
+    const every = size.name === ALL_SKILLS_AT;
+    log(`${label} ${tabName}: ${skills} skills`);
+    for (let s = every ? 0 : SIZES.indexOf(size) % Math.min(7, skills); s < skills; s += every ? 1 : 7) {
+      await page.goto(`${URL}math/`);
+      await page.waitForSelector('.grade-tabs');
+      await page.locator('.grade-tab').nth(t).click();
+      const tile = page.locator('.skill-tile').nth(s);
+      const skillName = `${tabName} / ${((await tile.textContent()) ?? '').trim().slice(0, 40)}`;
+      await tile.click();
+      await page.click('.pick-practice', { timeout: 3000 }).catch(() => failures.push(`${label} ${skillName}: no Practice button`));
+      await page.waitForSelector('.math-play', { timeout: 3000 }).catch(() => failures.push(`${label} ${skillName}: practice did not open`));
+      skillsOpened++;
+      await playMath(page, label, skillName, 4, false);
+    }
+    // One Meteor Defense round per grade, played to its finish.
+    if (/^Grade [234]$/.test(tabName)) {
+      await page.goto(`${URL}math/`);
+      await page.waitForSelector('.grade-tabs');
+      await page.locator('.grade-tab').nth(t).click();
+      await page.locator('.skill-tile').first().click();
+      await page.click('.pick-meteor', { timeout: 3000 }).catch(() => failures.push(`${label} ${tabName}: no Meteor button`));
+      let finished = false;
+      for (let step = 0; step < 120 && !finished; step++) {
+        finished = await visible(page, '.drill-result');
+        if (!finished) await playMath(page, label, `${tabName} Meteor Defense`, 1, false);
+      }
+      log(`${label} ${tabName} meteor finished=${finished}`);
+      if (!finished) failures.push(`${label} ${tabName} Meteor Defense: no finish card`);
+      else rounds++;
+    }
+  }
+
+  // Spelling: two whole Rune Tower rounds (the second mixes kinds once words are known).
+  for (let r = 0; r < 2; r++) {
+    await page.goto(`${URL}spelling/`);
+    await page.waitForSelector('.spell-home');
+    await page.click('.drill-go');
+    if (await playSpelling(page, label, `Rune Tower round ${r + 1}`)) rounds++;
+    log(`${label} spelling round ${r + 1}`);
+  }
+  // My tricky words opens and can add a word.
+  await page.goto(`${URL}spelling/`);
+  await page.waitForSelector('.spell-home');
+  await page.click('.rt-tricky-btn').catch(() => failures.push(`${label}: no My tricky words button`));
+  await page.fill('.rt-add-input', 'because').catch(() => failures.push(`${label}: tricky words has no input`));
+  await page.click('.rt-add button[type=submit]').catch(() => {});
+  await page.waitForTimeout(300);
+  if (!(await page.locator('.rt-chip', { hasText: 'because' }).count())) failures.push(`${label}: adding a tricky word did not show it`);
+  for (const i of await layout(page)) failures.push(`${label} tricky words: ${i}`);
+
+  await ctx.close();
+}
+await browser.close();
+stop();
+
+if (failures.length) {
+  console.error(`${ENGINE}: Math and Spelling problems:\n  ` + [...new Set(failures)].join('\n  '));
+  process.exit(1);
+}
+console.log(`${ENGINE}: played ${rounds} whole Math and Spelling rounds and opened ${skillsOpened} math skills at ${SIZES.length} sizes with no errors, stuck rounds, sideways scroll or hidden answer pads.`);

@@ -75,3 +75,15 @@ export function replay(el: Element, cls: string): void {
     ),
   );
 }
+
+/**
+ * After a question swaps in, focus can be left on a button that just hid (Got it, Next), which
+ * drops a screen reader or keyboard rider to the top of the page. Move it to the new question.
+ */
+export function keepFocus(target: HTMLElement): void {
+  const a = document.activeElement as HTMLElement | null;
+  if (a && a !== document.body && a.isConnected && !a.closest('[hidden]')) return;
+  target.tabIndex = -1;
+  target.setAttribute('data-focus-home', '');
+  target.focus({ preventScroll: true });
+}

@@ -8,7 +8,7 @@ import type { Problem } from '../../game/mathSkills/types';
 import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
 import { dragonSvg, stageFor } from '../../game/dragons';
 import { go, persist, profile } from '../app';
-import { button, h, replay, svg } from '../dom';
+import { button, h, keepFocus, replay, svg } from '../dom';
 import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { drillResult, drillState, growthMeter } from '../drillParts';
 import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
@@ -128,6 +128,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     label.textContent = rockLabel(problem);
+    keepFocus(cardHost);
   };
 
   const breathe = (): void => {

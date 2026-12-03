@@ -12,7 +12,7 @@ import { letterMarks, spelledRight } from '../../game/spelling';
 import { nextPower, powerLevel, powersBetween } from '../../game/spellPowers';
 import type { DrillProgress, Profile } from '../../save/store';
 import { go, persist, profile } from '../app';
-import { button, h, replay, svg } from '../dom';
+import { button, h, keepFocus, replay, svg } from '../dom';
 import { ROUND_SIZE, drillState, letterPad, roundDots } from '../drillParts';
 import { refreshAssignments } from '../classMath';
 import { finishBar } from '../finishBar';
@@ -194,7 +194,7 @@ export const trickyScreen = (root: HTMLElement): (() => void) => {
   const st = drillState(p, 'spelling');
   const list = h('div', { class: 'rt-chips' });
   const msg = h('small', { class: 'rt-msg', 'aria-live': 'polite' });
-  const input = h('input', { type: 'text', class: 'rt-add-input', maxlength: '20', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Add a word', placeholder: 'Type a word to add' }) as HTMLInputElement;
+  const input = h('input', { type: 'text', class: 'rt-add-input', maxlength: '20', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Add a word', placeholder: 'Type a word to add' }) as HTMLInputElement;
   const practice = button('▶ Practice', () => (sfx.click(), go(towerRound({ list: 'tricky' }))), 'btn drill-go');
   const draw = (): void => {
     const words = st.tricky ?? [];
@@ -429,6 +429,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
       drawTiles();
       say();
     }
+    keepFocus(card);
   };
   const advance = (): void => {
     i++;
@@ -470,6 +471,8 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   };
   const check = (): void => {
     if (waiting || !typed || isScramble()) return;
+    // A Peek still counting down would hide the marked word (or the next word's Look) early.
+    clearTimeout(timer);
     const w = word();
     tries++;
     if (spelledRight(w, typed)) return right(tries === 1);

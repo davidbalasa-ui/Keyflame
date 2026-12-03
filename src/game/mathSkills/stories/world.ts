@@ -43,7 +43,7 @@ export interface StoryCtx {
 
 export function storyCtx(name: string | null, tribe: TribeId | null): StoryCtx {
   const n = name?.trim() || 'your dragon';
-  return { name: n, Name: n.charAt(0).toUpperCase() + n.slice(1), w: WORLDS[tribe ?? 'emberback'] };
+  return { name: n, Name: n.charAt(0).toUpperCase() + n.slice(1), w: WORLDS[tribe ?? 'emberback'] ?? WORLDS.emberback };
 }
 
 export type Story = (r: Rand, lv: 0 | 1 | 2, c: StoryCtx) => Problem;

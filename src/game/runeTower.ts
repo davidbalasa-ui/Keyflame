@@ -142,14 +142,15 @@ export function planRound(st: DrillProgress, pool: string[], size: number, o: { 
   });
   const tryKind = (kind: 'fix' | 'scramble', ok: (q: TowerQuestion) => boolean): void => {
     if (qs.some((q) => q.kind === kind)) return;
-    const pick = shuffle(qs.filter((q) => q.kind !== 'fix' && q.kind !== 'scramble' && ok(q)), rand)[0];
-    if (!pick) return;
-    if (kind === 'fix') {
-      const wrong = misspell(pick.word, rand);
-      if (wrong) Object.assign(pick, { kind, wrong });
-    } else {
-      const tiles = scramble(pick.word, rand);
-      if (tiles) Object.assign(pick, { kind, tiles });
+    // Try each fitting word in turn: a short word like "the" has no believable misspelling.
+    for (const pick of shuffle(qs.filter((q) => q.kind !== 'fix' && q.kind !== 'scramble' && ok(q)), rand)) {
+      if (kind === 'fix') {
+        const wrong = misspell(pick.word, rand);
+        if (wrong) return void Object.assign(pick, { kind, wrong });
+      } else {
+        const tiles = scramble(pick.word, rand);
+        if (tiles) return void Object.assign(pick, { kind, tiles });
+      }
     }
   };
   // Fix only words the rider has spelled right before: seeing a wrong spelling of a brand new
