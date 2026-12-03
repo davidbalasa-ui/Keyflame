@@ -150,6 +150,7 @@ describe('My tricky words', () => {
     expect(addMyWord(st, 'necessary')).toBe('have');
     expect(addMyWord(st, "don't")).toBe('letters');
     expect(addMyWord(st, 'a')).toBe('long');
+    expect(addMyWord(st, 'abcdefghijklmnopq')).toBe('long');
     expect(addMyWord(st, '')).toBe('empty');
     expect(addMyWord(st, 'crapple')).toBe('unsafe');
     expect(addMyWord(st, 'rhythm')).toBeNull();

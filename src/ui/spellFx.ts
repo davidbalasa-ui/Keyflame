@@ -42,7 +42,7 @@ let fxId = 0;
 
 /** The dragon with its powers. With no dragon, an egg waits. */
 export function powerDragon(d: OwnedDragon | null, cls = '', extraClass = 'flap'): PowerDragon {
-  if (!d) return { el: h('div', { class: `pd pd-egg ${cls}`, 'aria-hidden': 'true' }, '🥚'), blast: () => undefined };
+  if (!d) return { el: h('div', { class: `pd pd-egg ${cls}`, 'aria-hidden': 'true' }, '🐉'), blast: () => undefined };
   const id = `pf${++fxId}`;
   const big = hasPower(d, 'big-breath');
   const bolt = hasPower(d, 'bolt');

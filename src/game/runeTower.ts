@@ -200,7 +200,7 @@ export function addMyWord(st: DrillProgress, raw: string): 'empty' | 'letters' |
   const word = raw.trim().toLowerCase();
   if (!word) return 'empty';
   if (!/^[a-z]+$/.test(word)) return 'letters';
-  if (word.length > 20 || word.length < 2) return 'long';
+  if (word.length > 16 || word.length < 2) return 'long';
   if (hasBlockedRoot(word) && !ALL_WORDS.has(word)) return 'unsafe';
   if ((st.tricky ?? []).includes(word)) return 'have';
   addTricky(st, word);

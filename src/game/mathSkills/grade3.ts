@@ -140,7 +140,7 @@ export const GRADE3: MathSkill[] = [
       const m = int(r, 0, 59);
       if (lv === 0) {
         const t = `${h}:${String(m).padStart(2, '0')}`;
-        return { text: 'What time does the clock show?', visual: { kind: 'clock', h, m }, answer: choice(r, t, [`${h}:${String((m + 5) % 60).padStart(2, '0')}`, `${(h % 12) + 1}:${String(m).padStart(2, '0')}`, `${h}:${String(Math.max(0, m - 10)).padStart(2, '0')}`]), steps: ['Short hand: hour. Long hand: count minutes by 5s, then 1s.', t] };
+        return { text: 'What time does the clock show?', visual: { kind: 'clock', h, m }, answer: choice(r, t, [`${h}:${String((m + 5) % 60).padStart(2, '0')}`, `${(h % 12) + 1}:${String(m).padStart(2, '0')}`, `${h}:${String((m + 50) % 60).padStart(2, '0')}`]), steps: ['Short hand: hour. Long hand: count minutes by 5s, then 1s.', t] };
       }
       const add = 5 * int(r, 3, lv === 2 ? 30 : 11);
       const m0 = 5 * int(r, 0, 11);
