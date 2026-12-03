@@ -29,7 +29,7 @@ export const GRADE6: MathSkill[] = [
       const p = pick(r, lv ? [5, 15, 20, 30, 40, 60, 75, 80, 12.5] : [10, 25, 50, 75]);
       const base = pick(r, [20, 40, 60, 80, 120, 200, 240, 400]);
       const v = (p / 100) * base;
-      if (lv === 2 && Number.isInteger(v) && v > 0) return num(base, [`${p}% of the whole is ${v}.`, `Whole = ${v} ÷ ${p / 100} = ${base}`], `${show(v)} is ${p}% of what number?`);
+      if (lv === 2 && Number.isInteger(v) && v > 0) return num(base, [`${p}% of the whole is ${v}.`, `${p}% = ${p / 100}`, `Whole = ${v} ÷ ${p / 100} = ${base}`], `${show(v)} is ${p}% of what number?`);
       return { text: 'Work it out.', big: `${p}% of ${base}`, answer: { kind: 'num', value: tidy(v), keys: ['.'] }, steps: [`${p}% = ${p}/100.`, `${base} × ${p} ÷ 100 = ${show(tidy(v))}`] };
     },
   },

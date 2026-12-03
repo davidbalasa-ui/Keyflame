@@ -128,7 +128,7 @@ export function growthMeter(p: Profile, mode: DrillMode): { el: HTMLElement; upd
   const el = h(
     'div',
     { class: `growth-meter gm-${mode}` },
-    d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), 'gm-dragon') : h('span', { class: 'gm-egg', 'aria-hidden': 'true' }, '🥚'),
+    d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), 'gm-dragon') : h('span', { class: 'gm-egg', 'aria-hidden': 'true' }, '🐉'),
     h('span', { class: 'gm-bar', 'aria-hidden': 'true' }, fill),
     label,
   );
