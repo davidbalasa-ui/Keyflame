@@ -5,6 +5,9 @@
 
 import { answerText } from '../../game/mathSkills/num';
 import type { Problem } from '../../game/mathSkills/types';
+import { fallSeconds } from '../../game/meteorPace';
+
+export { fallSeconds };
 import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
 import { dragonSvg, stageFor } from '../../game/dragons';
 import { go, persist, profile } from '../app';
@@ -19,12 +22,6 @@ import { feedFor, gradeUp } from '../mathFeed';
 
 export const WAVE = 10;
 export const SHIELDS = 3;
-
-/** Seconds a meteor takes to fall: longer for wordy problems, pictures, and harder levels' thinking. */
-export function fallSeconds(p: Problem, level: 0 | 1 | 2): number {
-  const words = p.text.length + (p.big?.length ?? 0);
-  return Math.round(18 + Math.max(0, words - 30) * 0.12 + (p.visual ? 6 : 0) + level * 3);
-}
 
 /** What fits on the rock itself: a short math line, else a question mark. */
 const rockLabel = (p: Problem): string => (p.big && p.big.length <= 12 && !p.big.includes('\n') ? p.big : '?');
@@ -90,7 +87,8 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
   };
 
   const place = (): void => {
-    rock.style.top = `${(y * 74).toFixed(2)}%`;
+    // Starts below the score line in the top corner, lands on the shield at the same spot as before.
+    rock.style.top = `${(14 + y * 60).toFixed(2)}%`;
   };
   const launch = (): void => {
     howTo.hidden = true;

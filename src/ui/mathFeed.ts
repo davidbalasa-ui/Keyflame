@@ -26,7 +26,7 @@ export interface MathFeed {
   /** A fresh problem from the same skill as now, after a wrong answer's steps. */
   again(): { problem: Problem; level: 0 | 1 | 2 };
   /** Scores the answer. `newGrade` is set when Just Play reached a grade for the first time. */
-  answer(right: boolean): { masteredNow: boolean; newGrade: GradeId | null };
+  answer(right: boolean, hinted?: boolean): { masteredNow: boolean; newGrade: GradeId | null };
 }
 
 const recFor = (id: string): SkillRecord => {
@@ -50,8 +50,8 @@ export function skillFeed(skillId: string): MathFeed {
     grade: () => skill.grade,
     next: () => ({ ...make(), tag: null }),
     again: make,
-    answer(right) {
-      const res = noteSkillAnswer(rec, right, today());
+    answer(right, hinted = false) {
+      const res = noteSkillAnswer(rec, right, today(), hinted);
       bar.set(rec.s, res.after - res.before);
       return { masteredNow: res.masteredNow, newGrade: null };
     },
@@ -95,8 +95,8 @@ export function justFeed(): MathFeed | null {
       return { problem: skill.gen(Math.random, level), level, tag };
     },
     again: () => ({ problem: skill.gen(Math.random, level), level }),
-    answer(right) {
-      const res = noteSkillAnswer(recFor(skill.id), right, today());
+    answer(right, hinted = false) {
+      const res = noteSkillAnswer(recFor(skill.id), right, today(), hinted);
       const { newGrade } = justAnswer(c, right);
       badge.set(c.x);
       if (newGrade) replay(badge.el, 'pop');

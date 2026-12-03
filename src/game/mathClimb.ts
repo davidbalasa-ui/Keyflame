@@ -194,3 +194,10 @@ export function justAnswer(c: Climb, right: boolean): { newGrade: GradeId | null
 
 /** Stars for the step inside a grade: ★☆☆ start, ★★☆ middle, ★★★ challenge. */
 export const stepStars = (x: number): number => levelAt(x) + 1;
+
+/** The skill to go on with: the last one practiced that isn't mastered yet, else the first not tried. */
+export function nextSkill(list: MathSkill[], skills: Record<string, SkillRecord>): MathSkill | null {
+  const open = list.filter((s) => !(skills[s.id]?.mastered || (skills[s.id]?.best ?? 0) >= MASTERED));
+  const going = open.filter((s) => skills[s.id]?.n).sort((a, b) => (skills[b.id].last > skills[a.id].last ? 1 : skills[b.id].last < skills[a.id].last ? -1 : 0));
+  return going[0] ?? open[0] ?? null;
+}

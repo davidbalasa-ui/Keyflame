@@ -52,3 +52,13 @@
 }
 @keyframes jp-up { 0% { opacity: 0; transform: translate(-50%, 8px) scale(0.8); } 12%, 75% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -8px); } }
 @media (prefers-reduced-motion: reduce) { .jp-up { animation: none; } .climb-badge.pop { animation: none; } }
+
+/* Gemini review 2026-12-03: Go on each grade tab, and Practice's streak pill and Hint. */
+.skill-go { margin-bottom: 10px; }
+.mp-tools { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 0; flex: none; }
+.mp-tools:has(> :not([hidden])) { min-height: 44px; }
+.mp-streak { padding: 4px 12px; border-radius: 14px; font-weight: 800; color: #2a1200; background: linear-gradient(180deg, #ffe066, #fab005); white-space: nowrap; }
+.mp-streak.pop { animation: ss-pop 0.45s ease-out; }
+.mp-hint { white-space: nowrap; }
+.mp-hint-line { margin: 6px 0 0; padding: 6px 10px; border-radius: 12px; background: #0b2328; color: #ffe066; font-weight: 600; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .mp-streak.pop { animation: none; } }

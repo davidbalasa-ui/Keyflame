@@ -22,8 +22,9 @@ export function loss(score: number): number {
   return 10;
 }
 
-export function nextScore(score: number, right: boolean): number {
-  return Math.max(0, Math.min(MASTERED, right ? score + gain(score) : score - loss(score)));
+export function nextScore(score: number, right: boolean, hinted = false): number {
+  const up = hinted ? Math.ceil(gain(score) / 2) : gain(score);
+  return Math.max(0, Math.min(MASTERED, right ? score + up : score - loss(score)));
 }
 
 /** Problem difficulty for the current score: start, middle, Challenge Zone. */
@@ -47,9 +48,10 @@ export interface SkillRecord {
 
 export const newRecord = (): SkillRecord => ({ s: 0, best: 0, n: 0, right: 0, last: '' });
 
-export function noteSkillAnswer(rec: SkillRecord, right: boolean, day: string): { before: number; after: number; masteredNow: boolean } {
+/** `hinted`: the kid looked at the first step. Never a drop for asking, just a smaller climb. */
+export function noteSkillAnswer(rec: SkillRecord, right: boolean, day: string, hinted = false): { before: number; after: number; masteredNow: boolean } {
   const before = rec.s;
-  rec.s = nextScore(rec.s, right);
+  rec.s = nextScore(rec.s, right, hinted);
   rec.best = Math.max(rec.best, rec.s);
   rec.n++;
   if (right) rec.right++;

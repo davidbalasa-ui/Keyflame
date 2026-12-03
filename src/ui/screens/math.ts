@@ -18,6 +18,7 @@ import { sheet } from '../picker';
 import { mathSkill, scoreBar } from './mathSkill';
 import { meteorDefense } from './meteor';
 import { justPlayButton } from './mathJust';
+import { nextSkill } from '../../game/mathClimb';
 import { hub, refreshEmbers, topBar } from './hub';
 
 type TabId = 'class' | 'facts' | GradeId;
@@ -78,9 +79,14 @@ function skillList(list: MathSkill[], skills: Record<string, SkillRecord>, byGra
     );
     return b;
   };
+  const nxt = byGrade ? null : nextSkill(list, skills);
+  const goBtn: HTMLElement | null = nxt
+    ? button(h('span', { class: 'drill-go-in' }, h('strong', {}, '▶ Go'), h('small', {}, nxt.title)), () => (sfx.click(), playSheet(nxt, skills[nxt.id], goBtn as HTMLElement)), 'btn drill-go skill-go')
+    : null;
   return h(
     'div',
     { class: 'skill-list' },
+    goBtn,
     h('p', { class: 'skill-count' }, `⭐ ${done} of ${list.length} mastered`),
     ...groups.map((g) => h('section', { class: 'strand' }, h('h2', { class: 'strand-name' }, g), h('div', { class: 'skill-grid' }, ...list.filter((s) => groupOf(s) === g).map(tile)))),
   );
