@@ -68,6 +68,10 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
   const run = { now: 0, lastMiss: false };
   const startScore = rec.s;
   let afterSteps = false;
+  // A missed problem comes back a few questions later, so the fix is checked once it has cooled
+  // (re-asking later beats a hot streak for keeping it).
+  const comeBack: Array<{ p: Problem; at: number }> = [];
+  let isReturn = false;
 
   const meter = growthMeter(p, 'math');
   const score = scoreBar(rec.s);
@@ -108,11 +112,16 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     busy = false;
     praise.classList.remove('show');
     const lv = levelFor(rec.s);
-    // Now and then the same skill comes as a story from the kid's own dragon world.
-    const story = Math.random() < STORY_SHARE ? storyFor(skill.id, Math.random, lv, activeDragon(p)) : null;
-    problem = story ?? skill.gen(Math.random, lv);
+    const due = afterSteps ? -1 : comeBack.findIndex((c) => answered >= c.at);
+    isReturn = due >= 0;
+    if (isReturn) problem = comeBack.splice(due, 1)[0].p;
+    else {
+      // Now and then the same skill comes as a story from the kid's own dragon world.
+      const story = Math.random() < STORY_SHARE ? storyFor(skill.id, Math.random, lv, activeDragon(p)) : null;
+      problem = story ?? skill.gen(Math.random, lv);
+    }
     area = answerArea(problem, onAnswer);
-    cardHost.replaceChildren(problemCard(problem), area.display ?? '');
+    cardHost.replaceChildren(...(isReturn ? [h('span', { class: 'mp-again-tag' }, '🔁 One from earlier')] : []), problemCard(problem), area.display ?? '');
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     cardHost.scrollTop = 0;
@@ -145,7 +154,8 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
       sfx.coin();
       cardHost.classList.add('right');
       // Name the comeback the moment it happens: it's the habit worth growing.
-      if (wasSteps) cheer('You used the steps!');
+      if (isReturn) cheer('You remembered it!');
+      else if (wasSteps) cheer('You used the steps!');
       else if (wasMiss) cheer('Nice comeback!');
       replay(score.el, 'pop');
       timer = window.setTimeout(() => {
@@ -159,6 +169,7 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     }
     sfx.miss();
     replay(cardHost, 'shake');
+    if (!isReturn) comeBack.push({ p: problem, at: answered + 3 });
     howTo.replaceChildren(
       h('strong', { class: 'mp-howto-title' }, 'Not yet. Here’s how'),
       h('div', { class: 'mp-howto-ans' }, 'Answer: ', h('b', {}, answerText(problem.answer))),
