@@ -10,6 +10,37 @@ const FILL = '#ffd43b';
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const txt = (x: number, y: number, s: string, size = 14, anchor = 'middle', fill = INK): string => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${fill}" font-family="inherit" font-weight="600">${esc(s)}</text>`;
 
+/** One flame pip (a dragon shot or an ember), centered at x, y. */
+const flame = (x: number, y: number, r: number, fill = '#ff922b'): string =>
+  `<path d="M${x} ${y - r * 1.4} C${x + r} ${y - r * 0.4} ${x + r} ${y + r} ${x} ${y + r} C${x - r} ${y + r} ${x - r} ${y - r * 0.4} ${x} ${y - r * 1.4} Z" fill="${fill}" stroke="#7a2e00" stroke-width="0.8"/><circle cx="${x}" cy="${y + r * 0.3}" r="${r * 0.4}" fill="#ffe066"/>`;
+
+/** A pile of gems for the hoard: chests of 100, pouches of 10, single gems. Returns markup and width. */
+function pile(n: number, x0: number, faded: boolean): { s: string; w: number; h: number } {
+  const hundreds = Math.floor(n / 100);
+  const tens = Math.floor((n % 100) / 10);
+  const ones = n % 10;
+  let s = '';
+  let x = x0;
+  let bottom = 26;
+  const grid = (count: number, cell: number, draw: (cx: number, cy: number) => string): void => {
+    if (!count) return;
+    const cols = Math.min(3, count);
+    bottom = Math.max(bottom, 14 + Math.ceil(count / 3) * cell);
+    for (let i = 0; i < count; i++) s += draw(x + (i % cols) * cell + cell / 2, 14 + Math.floor(i / 3) * cell + cell / 2);
+    x += cols * cell + 6;
+  };
+  grid(hundreds, 22, (cx, cy) => `<rect x="${cx - 9}" y="${cy - 7}" width="18" height="14" rx="2" fill="#c98a2b" stroke="#5c3b0a" stroke-width="1.2"/><rect x="${cx - 9}" y="${cy - 7}" width="18" height="5" rx="2" fill="#e0a43a" stroke="#5c3b0a" stroke-width="1"/><rect x="${cx - 2}" y="${cy - 3}" width="4" height="4" fill="#ffd43b"/>`);
+  grid(tens, 16, (cx, cy) => `<path d="M${cx - 6} ${cy + 6} Q${cx - 7} ${cy - 2} ${cx - 3} ${cy - 4} L${cx - 4} ${cy - 7} H${cx + 4} L${cx + 3} ${cy - 4} Q${cx + 7} ${cy - 2} ${cx + 6} ${cy + 6} Z" fill="#9775fa" stroke="#3b2a80" stroke-width="1.1"/>${txt(cx, cy + 4, '10', 6.5)}`);
+  grid(ones, 12, (cx, cy) => `<path d="M${cx} ${cy - 5} L${cx + 4.5} ${cy - 1} L${cx} ${cy + 5} L${cx - 4.5} ${cy - 1} Z" fill="#4dd4ff" stroke="#0b5a75" stroke-width="1"/>`);
+  if (x === x0) x += 10;
+  const w = x - x0 - 6;
+  return { s: faded ? `<g opacity="0.5">${s}</g>` : s, w, h: bottom };
+}
+
+/** One log from (x1, y1) to (x2, y2), with bark lines and round ends. */
+const log = (x1: number, y1: number, x2: number, y2: number): string =>
+  `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#5c3a17" stroke-width="12" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#a9733a" stroke-width="8" stroke-linecap="round"/><circle cx="${x1}" cy="${y1}" r="4" fill="#e0b177" stroke="#5c3a17" stroke-width="1.2"/><circle cx="${x2}" cy="${y2}" r="4" fill="#e0b177" stroke="#5c3a17" stroke-width="1.2"/>`;
+
 export function visualSvg(v: Visual): string {
   switch (v.kind) {
     case 'clock': {
@@ -124,6 +155,108 @@ export function visualSvg(v: Visual): string {
     }
     case 'circle':
       return `<svg viewBox="0 0 160 140" role="img" aria-label="A circle"><circle cx="80" cy="70" r="60" fill="#2f6f73" stroke="${INK}" stroke-width="3"/>${v.show === 'r' ? `<line x1="80" y1="70" x2="140" y2="70" stroke="${FILL}" stroke-width="3"/>${txt(110, 62, `r = ${v.r}`, 13)}` : `<line x1="20" y1="70" x2="140" y2="70" stroke="${FILL}" stroke-width="3"/>${txt(80, 62, `d = ${2 * v.r}`, 13)}`}<circle cx="80" cy="70" r="3" fill="${INK}"/></svg>`;
+    case 'meteors': {
+      const cell = 48;
+      let out = '';
+      for (let i = 0; i < v.count; i++) {
+        const cx = 10 + i * cell + cell / 2;
+        out += `<path d="M${cx + 10} ${18} L${cx + 26} ${2}" stroke="#ff922b" stroke-width="6" stroke-linecap="round" opacity="0.7"/><circle cx="${cx}" cy="24" r="14" fill="#8c6a4f" stroke="#3d2b1f" stroke-width="2"/><circle cx="${cx - 4}" cy="20" r="3.5" fill="#6b4f3a"/><circle cx="${cx + 5}" cy="28" r="2.5" fill="#6b4f3a"/>`;
+        for (let k = 0; k < v.shots; k++) out += flame(cx - 12 + (k % 3) * 12, 52 + Math.floor(k / 3) * 14, 4.2);
+      }
+      const h = 52 + Math.ceil(v.shots / 3) * 14;
+      return `<svg viewBox="0 0 ${20 + v.count * cell} ${h}" role="img" aria-label="${v.count} meteors, each with ${v.shots} shots under it">${out}</svg>`;
+    }
+    case 'nests': {
+      const cell = 62;
+      const W = Math.max(20 + v.nests * cell, 200);
+      let out = '';
+      let top = 0;
+      if (!v.each) {
+        // The embers waiting to be shared, in rows above the empty nests.
+        const per = Math.max(6, Math.floor((W - 20) / 14));
+        for (let i = 0; i < v.total; i++) out += flame(16 + (i % per) * 14, 14 + Math.floor(i / per) * 16, 4.5);
+        top = Math.ceil(v.total / per) * 16 + 6;
+      }
+      for (let n = 0; n < v.nests; n++) {
+        const cx = (W - v.nests * cell) / 2 + n * cell + cell / 2;
+        const cy = top + 40;
+        if (v.each) for (let k = 0; k < v.each; k++) out += flame(cx - 14 + (k % 3) * 14, cy - 22 + Math.floor(k / 3) * 11 - (v.each > 6 ? 8 : 0), 4.2);
+        out += `<path d="M${cx - 26} ${cy - 4} Q${cx} ${cy + 26} ${cx + 26} ${cy - 4} Z" fill="#a9733a" stroke="#4a2c0c" stroke-width="2"/><path d="M${cx - 22} ${cy + 2} q8 4 14 0 M${cx - 4} ${cy + 6} q8 4 16 -2" stroke="#6e4317" stroke-width="1.5" fill="none"/>`;
+        if (v.each) out += txt(cx, cy + 34, String(v.each), 13);
+      }
+      const label = v.each ? `${v.nests} nests with ${v.each} embers in each` : `${v.total} embers and ${v.nests} empty nests`;
+      return `<svg viewBox="0 0 ${W} ${top + 76}" role="img" aria-label="${label}">${out}</svg>`;
+    }
+    case 'hoard': {
+      // Each pile has its number right under it; the svg is only as tall as the taller pile.
+      const left = pile(v.a, 8, false);
+      const label = (x: number, w: number, y: number, n: number, faded = false): string => txt(x + w / 2, y + 18, String(n), 15, 'middle', faded ? SOFT : INK);
+      if (v.b === undefined) return `<svg viewBox="0 0 ${left.w + 16} ${left.h + 26}" role="img" aria-label="${v.a} gems: chests are 100, pouches are 10">${left.s}${label(8, left.w, left.h, v.a)}</svg>`;
+      const opX = 8 + left.w + 16;
+      const right = pile(v.b, opX + 18, v.op === '−');
+      const H = Math.max(left.h, right.h);
+      const W = opX + 18 + right.w + 10;
+      return `<svg viewBox="0 0 ${W} ${H + 26}" role="img" aria-label="${v.a} gems ${v.op === '−' ? 'take away' : 'and'} ${v.b} gems: chests are 100, pouches are 10">${left.s}${label(8, left.w, H, v.a)}${txt(opX, H / 2 + 12, v.op ?? '+', 24)}${right.s}${label(opX + 18, right.w, H, v.b, v.op === '−')}</svg>`;
+    }
+    case 'logs': {
+      // A regular nest shape; each log is labeled with its length on the outside.
+      const R = 70;
+      const pts = Array.from({ length: v.sides }, (_, i) => {
+        const a = -Math.PI / 2 + Math.PI / v.sides + (i * 2 * Math.PI) / v.sides;
+        return { x: 110 + R * Math.cos(a), y: 92 + R * Math.sin(a) };
+      });
+      let out = `<polygon points="${pts.map((q) => `${q.x},${q.y}`).join(' ')}" fill="#3b2a1a" opacity="0.6"/>`;
+      pts.forEach((q, i) => {
+        const n = pts[(i + 1) % pts.length];
+        out += log(q.x, q.y, n.x, n.y);
+        const mx = (q.x + n.x) / 2;
+        const my = (q.y + n.y) / 2;
+        const k = 1 + 22 / Math.hypot(mx - 110, my - 92);
+        out += txt(110 + (mx - 110) * k, 92 + (my - 92) * k + 5, `${v.len} ${v.unit}`, 13);
+      });
+      return `<svg viewBox="0 0 220 190" role="img" aria-label="A nest made of ${v.sides} logs, each ${v.len} ${v.unit} long">${out}</svg>`;
+    }
+    case 'logRect': {
+      const k = Math.min(170 / v.w, 100 / v.h);
+      const W = v.w * k;
+      const H = v.h * k;
+      const x0 = 60;
+      const y0 = 20;
+      let out = `<rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="#3b2a1a" opacity="0.6"/>`;
+      if (v.grid) {
+        for (let i = 1; i < v.w; i++) out += `<line x1="${x0 + i * k}" y1="${y0}" x2="${x0 + i * k}" y2="${y0 + H}" stroke="${SOFT}" stroke-width="1"/>`;
+        for (let j = 1; j < v.h; j++) out += `<line x1="${x0}" y1="${y0 + j * k}" x2="${x0 + W}" y2="${y0 + j * k}" stroke="${SOFT}" stroke-width="1"/>`;
+      }
+      out += log(x0, y0, x0 + W, y0) + log(x0 + W, y0, x0 + W, y0 + H) + log(x0, y0 + H, x0 + W, y0 + H) + log(x0, y0, x0, y0 + H);
+      out += txt(x0 + W / 2, y0 + H + 26, v.hideW ? '?' : `${v.w} ${v.unit}`, 14, 'middle', v.hideW ? FILL : INK) + txt(x0 - 12, y0 + H / 2 + 5, `${v.h} ${v.unit}`, 14, 'end');
+      return `<svg viewBox="0 0 ${x0 + W + 30} ${y0 + H + 36}" role="img" aria-label="A nest of logs, ${v.hideW ? 'unknown' : v.w} by ${v.h} ${v.unit}">${out}</svg>`;
+    }
+    case 'areaModel': {
+      // Split each side into tens and ones so 34 × 27 becomes four easy rectangles.
+      const split = (n: number): number[] => [Math.floor(n / 10) * 10, n % 10].filter(Boolean);
+      const ws = split(v.w);
+      const hs = split(v.h);
+      const k = Math.min(200 / v.w, 130 / v.h);
+      const px = (n: number): number => Math.max(n * k, 26);
+      const x0 = 30;
+      const y0 = 24;
+      let out = '';
+      let y = y0;
+      const colors = ['#2f6f73', '#3c8f8a', '#24585b', '#4a9a8f'];
+      hs.forEach((hh, j) => {
+        let x = x0;
+        ws.forEach((ww, i) => {
+          out += `<rect x="${x}" y="${y}" width="${px(ww)}" height="${px(hh)}" fill="${colors[(i + j) % 4]}" stroke="${INK}" stroke-width="2"/>`;
+          if (v.products) out += txt(x + px(ww) / 2, y + px(hh) / 2 + 5, show(ww * hh), 13, 'middle', FILL);
+          if (j === 0) out += txt(x + px(ww) / 2, y0 - 8, String(ww), 13);
+          x += px(ww);
+        });
+        out += txt(x0 - 6, y + px(hh) / 2 + 5, String(hh), 13, 'end');
+        y += px(hh);
+      });
+      const W = x0 + ws.reduce((s2, n) => s2 + px(n), 0) + 10;
+      return `<svg viewBox="0 0 ${W} ${y + 8}" role="img" aria-label="An area model of ${v.w} by ${v.h}, split into tens and ones">${out}</svg>`;
+    }
     case 'parallel': {
       // Two flat lines crossed by a slanted one; the given angle is top right at the upper crossing.
       const a = (v.deg * Math.PI) / 180;

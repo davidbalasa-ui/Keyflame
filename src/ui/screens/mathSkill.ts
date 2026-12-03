@@ -3,13 +3,16 @@
 
 import { skillById, gradeLabel } from '../../game/mathSkills/catalog';
 import { answerText } from '../../game/mathSkills/num';
+import { STORY_SHARE, storyFor } from '../../game/mathSkills/stories/index';
+import { activeDragon } from '../../game/progress';
+import { visualSvg } from '../mathVisual';
 import type { MathSkill, Problem } from '../../game/mathSkills/types';
 import { CHALLENGE, MASTERED, levelFor, newRecord, noteSkillAnswer, type SkillRecord } from '../../game/smartScore';
 import { drillPoints, recordDrill } from '../../game/progress';
 import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { today } from '../../save/store';
 import { go, persist, profile } from '../app';
-import { button, h, replay } from '../dom';
+import { button, h, replay, svg } from '../dom';
 import { drillResult, drillState, growthMeter } from '../drillParts';
 import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { sfx } from '../sound';
@@ -104,7 +107,10 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     howTo.hidden = true;
     busy = false;
     praise.classList.remove('show');
-    problem = skill.gen(Math.random, levelFor(rec.s));
+    const lv = levelFor(rec.s);
+    // Now and then the same skill comes as a story from the kid's own dragon world.
+    const story = Math.random() < STORY_SHARE ? storyFor(skill.id, Math.random, lv, activeDragon(p)) : null;
+    problem = story ?? skill.gen(Math.random, lv);
     area = answerArea(problem, onAnswer);
     cardHost.replaceChildren(problemCard(problem), area.display ?? '');
     padHost.style.minHeight = '';
@@ -156,6 +162,7 @@ export const mathSkill = (skillId: string, back: () => void) => (root: HTMLEleme
     howTo.replaceChildren(
       h('strong', { class: 'mp-howto-title' }, 'Not yet. Here’s how'),
       h('div', { class: 'mp-howto-ans' }, 'Answer: ', h('b', {}, answerText(problem.answer))),
+      ...(problem.model ? [svg(visualSvg(problem.model), 'mp-visual mp-model')] : []),
       h('ol', {}, ...problem.steps.map((s) => h('li', {}, s))),
       // Worked example, then a fresh one like it, so the steps get used straight away.
       button('Try one like it ›', () => tryLikeIt(), 'btn mp-gotit'),

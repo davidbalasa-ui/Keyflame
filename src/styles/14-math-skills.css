@@ -264,3 +264,11 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
 .mp-cheer.show { animation: mp-cheer 1.4s ease-out; }
 @keyframes mp-cheer { 0% { opacity: 0; transform: translate(-50%, 6px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -4px); } }
 @media (prefers-reduced-motion: reduce) { .mp-cheer.show { animation: mp-cheer-calm 1.4s linear; } @keyframes mp-cheer-calm { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
+
+/* Story problems can be taller than the card: center with auto margins so the top never clips
+   (justify-content: center would cut it off when the card scrolls). */
+.mp-host { justify-content: flex-start; }
+.mp-host > :first-child { margin-top: auto; }
+.mp-host > :last-child { margin-bottom: auto; }
+.meteor-play .mp-host { justify-content: center; }
+.meteor-play .mp-host > :first-child, .meteor-play .mp-host > :last-child { margin-top: 0; margin-bottom: 0; }
