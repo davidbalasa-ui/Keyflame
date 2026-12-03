@@ -31,7 +31,7 @@ export const SPELL_UNITS: SpellUnit[] = [
   unit(1, 'short', 'Short vowels', 'cat', 'One short vowel between two consonants.', 'cat dog hat bed pig cup map fox bus hen jam log net wig mud fan sit hop web'),
   unit(1, 'digraph', 'sh ch th', 'ship', 'Two letters, one sound: sh, ch, th.', 'ship chin moth chop thin wish much shop fish bath chick that this then dish rich'),
   unit(1, 'blends', 'Blends', 'frog', 'Say both sounds: f and r make fr.', 'frog stamp crab flag drum swim black plant trip bring slip snap spot step glad clap'),
-  unit(1, 'endings', 'ck ll ss ff', 'duck', 'After a short vowel, end with ck, ll, ss or ff.', 'duck kick sock back neck lock hill doll kiss dress mess pack spill smell stuff cliff'),
+  unit(1, 'endings', 'ck ll ss ff', 'duck', 'Short vowel, then a k, l, s or f sound on its own at the end? Spell it ck, ll, ss or ff (duck, but desk).', 'duck kick sock back neck lock hill doll kiss dress mess pack spill smell stuff cliff'),
   unit(1, 'tricky', 'Tricky words 1', 'said', 'No rule here. Look, say, cover, spell.', 'said was the of they come have give live from put were want very'),
 
   // Floor 2: about grade 2
@@ -53,7 +53,7 @@ export const SPELL_UNITS: SpellUnit[] = [
 
   // Floor 4: about grade 4
   unit(4, 'dis-mis-pre', 'dis mis pre', 'mistake', 'Add the front part. Keep every letter of the word.', 'dislike disagree disappear disobey discover mistake misspell misplace misread preview preheat prefix preschool pretend'),
-  unit(4, 'ly-ness-ment', 'ly ness ment', 'kindness', 'Add the ending. Keep every letter of the word.', 'quickly slowly kindness darkness sadness happiness loudly softly brightly movement payment enjoyment amazement excitement treatment'),
+  unit(4, 'ly-ness-ment', 'ly ness ment', 'kindness', 'Add the ending. Consonant then y? The y turns to i (happy, happiness).', 'quickly slowly kindness darkness sadness happiness loudly softly brightly movement payment enjoyment amazement excitement treatment'),
   unit(4, 'silent', 'Silent letters', 'knee', 'Some letters stay quiet: kn, wr, mb, gh, st.', 'knee knife kneel wrist wrong wreck lamb thumb comb crumb ghost listen castle island half calf knuckle'),
   unit(4, 'le', 'Ends in le', 'table', 'The last sound is often spelled le.', 'table little apple bubble candle puzzle turtle purple jungle simple gentle middle bottle tickle eagle'),
   unit(4, 'tion', 'tion', 'action', 'The shun sound at the end is often tion.', 'action nation station lotion motion fraction caption vacation solution collection direction attention invention'),
@@ -61,7 +61,7 @@ export const SPELL_UNITS: SpellUnit[] = [
   unit(4, 'long', 'Long words', 'together', 'Clap the parts. Spell one part at a time.', 'different important together remember dinosaur adventure wonderful yesterday tomorrow library family animal breakfast surprise'),
 
   // Floor 5: about grade 5
-  unit(5, 'sion', 'sion', 'vision', 'The zhun sound at the end is spelled sion.', 'vision decision television explosion confusion division version tension mansion permission discussion expression erosion'),
+  unit(5, 'sion', 'sion', 'vision', 'The zhun sound at the end is sion (vision). After l, n or s, the shun sound is often sion too (tension, permission).', 'vision decision television explosion confusion division version tension mansion permission discussion expression erosion'),
   unit(5, 'able-ible', 'able and ible', 'possible', 'A whole word before it? Usually able. Not a whole word? Often ible.', 'comfortable valuable washable breakable enjoyable reliable possible terrible horrible visible incredible responsible sensible flexible'),
   unit(5, 'greek', 'ph and Greek parts', 'dolphin', 'ph says f. tele far, graph write, scope look.', 'photograph telephone microphone microscope telescope autograph paragraph geography biology thermometer alphabet symphony dolphin elephant'),
   unit(5, 'ous', 'ous', 'famous', 'The us sound at the end of a describing word is ous.', 'famous nervous dangerous enormous generous curious delicious mysterious various jealous fabulous gorgeous courageous adventurous'),
@@ -71,7 +71,7 @@ export const SPELL_UNITS: SpellUnit[] = [
   // Floor 6: about grade 6
   unit(6, 'latin', 'Latin roots', 'transport', 'port carry, ject throw, rupt break, struct build.', 'transport import export portable reject project inject erupt interrupt disrupt construct instruct structure destruction'),
   unit(6, 'ance-ence', 'ance and ence', 'distance', 'Listen for the word family: distant, distance. Different, difference.', 'balance distance entrance importance appearance difference silence confidence excellence evidence independence absence performance allowance'),
-  unit(6, 'ie-ei', 'ie and ei', 'believe', 'i before e, except after c, and a few rule breakers.', 'believe receive ceiling field niece shield chief thief achieve weird receipt deceive relief brief protein either neither foreign'),
+  unit(6, 'ie-ei', 'ie and ei', 'believe', 'i before e, except after c, and a few rule breakers.', 'believe receive perceive field niece shield chief thief achieve weird receipt deceive relief brief protein either neither foreign'),
   unit(6, 'stress', 'Doubling long words', 'beginning', 'Strong beat on the last part? Double before ing or ed.', 'beginning forgetting forgotten forbidden preferred referred occurred admitted controlled regretted equipped permitted upsetting submitted'),
   unit(6, 'ant-ent', 'ant and ent', 'student', 'Listen for the family: distant, distance. Absent, absence.', 'elegant distant brilliant pleasant restaurant servant vacant fragrant excellent student parent confident absent ancient patient'),
   unit(6, 'tricky', 'Tricky words 6', 'separate', 'No rule here. Look, say, cover, spell.', 'separate definitely knowledge calendar mischief vacuum guarantee rhythm government environment temperature vocabulary'),
@@ -82,6 +82,13 @@ export const SPELL_UNITS: SpellUnit[] = [
   unit(7, 'science', 'Science words', 'molecule', 'Break it into parts you know, then spell each part.', 'molecule particle experiment atmosphere population community conclusion parallel category summary language skeleton volcano oxygen'),
   unit(7, 'often-missed', 'Often missed', 'necessary', 'Find the tricky part and say it in a silly way: neCessary has one c, two s.', 'necessary accommodate occasion conscience conscious privilege recommend immediately occasionally disappoint committee millennium until'),
 ];
+
+/**
+ * Real English words the dragon's made-up mistakes must never be, reviewed by hand from a full
+ * English word list run over every slip the game can make (so Fix the mistake never shows a
+ * real word as the wrong one).
+ */
+export const NOT_MISSPELLINGS = new Set(w('carb form went cub kit tun shin slid glob bot cot sop bran planed siting ridding shinning thou lam mic loves claves confidant nee'));
 
 export const unitById = (id: string): SpellUnit | undefined => SPELL_UNITS.find((u) => u.id === id);
 

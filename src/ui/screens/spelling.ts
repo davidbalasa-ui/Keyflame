@@ -13,6 +13,7 @@ import { nextPower, powerLevel, powersBetween } from '../../game/spellPowers';
 import type { DrillProgress, Profile } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h, replay, svg } from '../dom';
+import { BOX_DAYS } from '../../game/drill';
 import { ROUND_SIZE, drillState, letterPad, roundDots } from '../drillParts';
 import { refreshAssignments } from '../classMath';
 import { finishBar } from '../finishBar';
@@ -252,6 +253,9 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   let retry = 0;
   let streak = 0;
   let bestStreak = 0;
+  // Words moved up a box this round (remembered on a due day), and the soonest one comes back.
+  let remembered = 0;
+  let backIn = 0;
   // What the kid did this round, for the finish card's praise line.
   const tally = newTally();
   const run = { now: 0, lastMiss: false };
@@ -273,6 +277,8 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   gotIt.hidden = true;
   next.hidden = true;
   const letters = letterPad((k) => onKey(k));
+  // The rule card comes first: no keyboard until Start.
+  letters.hidden = true;
   const tiles = h('div', { class: 'tap-pad tile-pad' });
   tiles.hidden = true;
 
@@ -453,7 +459,16 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     if (counts) firstTry++;
     else retry++;
     // A peek is help, not a miss: the word just doesn't move up this time.
+    const boxBefore = st.log[word()]?.b ?? 0;
+    const dueBefore = st.log[word()]?.d;
     if (counts || tries > 1 || !helped) noteSpell(st, word(), q().kind, counts);
+    const after = st.log[word()];
+    const kept = counts && !!after && after.b > 0 && (after.b > boxBefore || after.d !== dueBefore);
+    if (kept && after) {
+      remembered++;
+      const days = BOX_DAYS[after.b];
+      backIn = backIn ? Math.min(backIn, days) : days;
+    }
     dots.mark(i, counts ? 'first' : 'retry');
     pw.update(drillPoints(firstTry, retry));
     card.classList.add('right');
@@ -465,7 +480,10 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     if (storm) {
       note.textContent = `⚡ Rune storm! ${streak} in a row`;
       sfx.dash();
-    } else sfx.coin();
+    } else {
+      if (kept) note.textContent = '🧠 Remembered today';
+      sfx.coin();
+    }
     timer = window.setTimeout(advance, storm ? 1100 : 750);
   };
   const check = (): void => {
@@ -523,7 +541,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     const runes = noteRunes(st, activeDragon(p));
     persist();
     refreshEmbers();
-    result(root, p, { firstTry, total: qs.length, bestStreak, reward, runes, levelBefore, praise: praiseLine(tally, undefined, 'word'), again: () => go(towerRound(src)) });
+    result(root, p, { firstTry, total: qs.length, bestStreak, reward, runes, levelBefore, praise: praiseLine(tally, undefined, 'word'), again: () => go(towerRound(src)), remembered, backIn, nextUnit: 'unit' in src ? nextUnitAfter(st, src.unit) : null });
   };
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal-backdrop')) return;
@@ -564,12 +582,20 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   };
 };
 
+/** The unit the tower now suggests, when it is not the one just played. */
+function nextUnitAfter(st: DrillProgress, id: string): SpellUnit | null {
+  const cur = unitById(id);
+  if (!cur) return null;
+  const nxt = suggestedUnit(st, cur.floor);
+  return nxt.id !== id ? nxt : null;
+}
+
 // ---------- The finish card ----------
 
 function result(
   root: HTMLElement,
   p: Profile,
-  o: { firstTry: number; total: number; bestStreak: number; reward: ReturnType<typeof recordDrill>; runes: string[]; levelBefore: number; praise: string | null; again: () => void },
+  o: { firstTry: number; total: number; bestStreak: number; reward: ReturnType<typeof recordDrill>; runes: string[]; levelBefore: number; praise: string | null; again: () => void; remembered: number; backIn: number; nextUnit: SpellUnit | null },
 ): void {
   const d = activeDragon(p);
   const card = (icon: Node | string, value: string, label: string, cls = ''): HTMLElement =>
@@ -582,6 +608,7 @@ function result(
     card('⭐', `${o.firstTry}/${o.total}`, 'First try'),
     card('🔥', `+${o.reward.embers}`, 'Embers'),
     card('✨', `+${o.reward.points}`, d ? 'Power' : 'For your first dragon'),
+    o.remembered ? card('🧠', `${o.remembered}`, 'Remembered today') : null,
     o.bestStreak >= 3 ? card('⚡', `${o.bestStreak}`, 'In a row') : null,
     ...opened.map((pw) => card(pw.icon, pw.name, 'New power', 'gold')),
     ...o.runes.map((r) => card(svg(runeSvg(r, 'rune lr-rune'), 'lr-icon'), unitById(r)?.label ?? '', 'Rune carved', 'gold rune-card')),
@@ -598,7 +625,11 @@ function result(
       h('h2', {}, title),
       o.praise ? h('p', { class: 'drill-praise' }, o.praise) : null,
       h('div', { class: 'lr-cards' }, ...cards),
-      finishBar(button('↻ Again', o.again), [button('Tower', () => go(spellingHome), 'btn ghost small')]),
+      o.remembered ? h('p', { class: 'rt-back' }, o.backIn <= 1 ? 'Spell them again tomorrow to lock them in.' : `Spell them again in ${o.backIn} days to lock them in.`) : null,
+      // Moved on to a new unit? The big button starts it, named; Again steps aside.
+      o.nextUnit
+        ? finishBar(button(`▶ ${o.nextUnit.label}`, () => go(towerRound({ unit: o.nextUnit!.id }))), [button('↻ Again', o.again, 'btn ghost small'), button('Tower', () => go(spellingHome), 'btn ghost small')])
+        : finishBar(button('↻ Again', o.again), [button('Tower', () => go(spellingHome), 'btn ghost small')]),
     ),
   );
   root.append(modal);
