@@ -53,10 +53,10 @@ export const STORIES2: Record<string, Story> = {
     const t = int(r, 0, 9);
     const o = int(r, 0, 9);
     const n = h * 100 + t * 10 + o;
-    if (lv === 0) return num(n, [`${h} chests of 100 = ${h * 100}. ${t} pouches of 10 = ${t * 10}. ${o} single ${c.w.gems} = ${o}.`, `${h * 100} + ${t * 10} + ${o} = ${n}`], `${c.Name} keeps ${c.w.gems} in chests of 100 and pouches of 10.\nHow many ${c.w.gems} are here?`, { visual: { kind: 'hoard', a: n } });
+    if (lv === 0) return num(n, [`${h} ${h === 1 ? 'chest' : 'chests'} of 100 = ${h * 100}. ${t} ${t === 1 ? 'pouch' : 'pouches'} of 10 = ${t * 10}. ${o} single = ${o}.`, `${h * 100} + ${t * 10} + ${o} = ${n}`], `${c.Name} keeps ${c.w.gems} in chests of 100 and pouches of 10.\nHow many ${c.w.gems} are here?`, { visual: { kind: 'hoard', a: n } });
     const place = pick(r, ['hundreds', 'tens', 'ones'] as const);
     const digit = place === 'hundreds' ? h : place === 'tens' ? t : o;
-    return num(digit, [`${n} is ${h} chests, ${t} pouches and ${o} single ${c.w.gems}.`, `${digit}`], `${c.Name} has ${show(n)} ${c.w.gems}.\nWhat digit is in the ${place} place?`);
+    return num(digit, [`${n} is ${h} ${h === 1 ? 'chest' : 'chests'}, ${t} ${t === 1 ? 'pouch' : 'pouches'} and ${o} single.`, `${digit}`], `${c.Name} has ${show(n)} ${c.w.gems}.\nWhat digit is in the ${place} place?`);
   },
   'g2-compare': (r, _lv, c) => {
     const a = int(r, 100, 999);
@@ -73,7 +73,7 @@ export const STORIES2: Record<string, Story> = {
     return { text: `${c.Name} counts ${c.w.gems} in piles of ${step}.\nWhat number comes next?`, big: `${seq.join(', ')}, ?`, answer: { kind: 'num', value: start + 4 * step }, steps: [`Each pile adds ${step}.`, `${seq[3]} + ${step} = ${start + 4 * step}`] };
   },
   'g2-evenodd': (r, lv, c) => {
-    const n = int(r, 1, lv ? 999 : 30);
+    const n = int(r, 2, lv ? 999 : 30);
     const even = n % 2 === 0;
     return { text: `${c.Name} has ${n} ${c.w.embers} to share between 2 baby dragons.\nIs ${n} even or odd?`, answer: choice(r, even ? 'Even' : 'Odd', ['Even', 'Odd']), steps: [`Even numbers share into 2 equal piles with none left. Look at the ones digit: ${n % 10}.`, even ? '0, 2, 4, 6, 8 mean even.' : '1, 3, 5, 7, 9 mean odd: one is left over.', even ? 'Even' : 'Odd'] };
   },

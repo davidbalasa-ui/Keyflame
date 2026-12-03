@@ -520,12 +520,18 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     sfx.key();
     drawSlots();
   };
-  const finish = (): void => {
-    if (canSpeak()) speechSynthesis.cancel();
+  let recorded = false;
+  const save = (): { reward: ReturnType<typeof recordDrill>; runes: string[] } => {
+    recorded = true;
     const reward = recordDrill(p, { mode: 'spelling', firstTry, retry, durationMs: Date.now() - started });
     const runes = noteRunes(st, activeDragon(p));
     persist();
     refreshEmbers();
+    return { reward, runes };
+  };
+  const finish = (): void => {
+    if (canSpeak()) speechSynthesis.cancel();
+    const { reward, runes } = save();
     result(root, p, { firstTry, total: qs.length, bestStreak, reward, runes, levelBefore, praise: praiseLine(tally, undefined, 'word'), again: () => go(towerRound(src)) });
   };
   const onKeyDown = (e: KeyboardEvent): void => {
@@ -561,6 +567,9 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   document.body.classList.add('drill-fit', ...THEME);
   return () => {
     clearTimeout(timer);
+    // Back during the cheer after the last word: the round is done, so keep it.
+    if (!recorded && i === qs.length - 1 && card.classList.contains('right')) save();
+    else if (!recorded && i >= 0) persist();
     document.body.classList.remove('drill-fit', ...THEME);
     window.removeEventListener('keydown', onKeyDown);
     if (canSpeak()) speechSynthesis.cancel();

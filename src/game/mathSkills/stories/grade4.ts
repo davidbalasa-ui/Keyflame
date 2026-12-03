@@ -39,7 +39,7 @@ export const STORIES4: Record<string, Story> = {
     const rem = int(r, 1, b - 1);
     const n = b * q + rem;
     const right = `${q} R${rem}`;
-    const wrong = [`${q + 1} R${rem}`, `${q} R${rem === b - 1 ? rem - 1 || b : rem + 1}`, `${q > 2 ? q - 1 : q + 2} R${rem}`];
+    const wrong = [`${q + 1} R${rem}`, `${q} R${rem === b - 1 ? rem - 1 : rem + 1}`, `${q > 2 ? q - 1 : q + 2} R${rem}`];
     return { text: `${c.Name} shares ${n} ${c.w.embers} into ${b} nests, the same in each. Some are left over.\nWhich answer is right?`, big: `${n} ÷ ${b}`, answer: choice(r, right, wrong), steps: [`${q} in each nest: ${q} × ${b} = ${q * b}.`, `${n} − ${q * b} = ${rem} left over.`, `${q} R${rem}`] };
   },
   'g4-factors': (r, lv, c) => {
@@ -91,7 +91,7 @@ export const STORIES4: Record<string, Story> = {
     const d = pick(r, [2, 3, 4, 5, 6, 8]);
     const w = int(r, 1, 5);
     const n = int(r, 1, d - 1);
-    return { text: `${c.Name} has ${w} whole ${c.w.pie}s and ${n}/${d} of another, all cut in ${d}ths.\nHow many slices is that, as a fraction like 7/3?`, big: `${w} ${n}/${d}`, answer: { kind: 'frac', n: w * d + n, d, keys: ['/'] }, steps: [`${w} whole pies = ${w} × ${d} = ${w * d} slices.`, `${w * d} + ${n} = ${w * d + n}`, `${w * d + n}/${d}`] };
+    return { text: `${c.Name} has ${w} whole ${c.w.pie}${w === 1 ? '' : 's'} and ${n}/${d} of another, all cut in ${d}ths.\nHow many slices is that, as a fraction like 7/3?`, big: `${w} ${n}/${d}`, answer: { kind: 'frac', n: w * d + n, d, keys: ['/'] }, steps: [`${w} whole ${w === 1 ? 'pie' : 'pies'} = ${w} × ${d} = ${w * d} slices.`, `${w * d} + ${n} = ${w * d + n}`, `${w * d + n}/${d}`] };
   },
   'g4-frac-whole': (r, _lv, c) => {
     const d = pick(r, [2, 3, 4, 5, 6, 8, 10]);
@@ -134,7 +134,7 @@ export const STORIES4: Record<string, Story> = {
   'g4-units': (r, _lv, c) => {
     const [big, small, k] = pick(r, [['m', 'cm', 100], ['km', 'm', 1000], ['kg', 'g', 1000], ['L', 'mL', 1000], ['hours', 'minutes', 60], ['minutes', 'seconds', 60], ['feet', 'inches', 12], ['yards', 'feet', 3]] as const);
     const n = int(r, 2, 12);
-    return num(n * k, [`1 ${big.replace(/s$/, '')} = ${k} ${small}.`, `${n} × ${k} = ${n * k}`], `${c.Name} measures ${n} ${big} for the trip to ${c.w.home}.\nHow many ${small} is that?`);
+    return num(n * k, [`1 ${big === 'feet' ? 'foot' : big.replace(/s$/, '')} = ${k} ${small}.`, `${n} × ${k} = ${n * k}`], `${c.Name} measures ${n} ${big} for the trip to ${c.w.home}.\nHow many ${small} is that?`);
   },
   'g4-pattern': (r, lv, c) => {
     const start = int(r, 1, 20);

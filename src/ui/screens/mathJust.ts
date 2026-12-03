@@ -54,7 +54,6 @@ export function justPlayButton(): HTMLElement {
         h('div', { class: 'ps-title skill-sheet-title' }, h('strong', {}, '▶ Just play'), climbBadge(c.x).el),
         playPicks(() => close()),
         button('↺ New warm-up', () => (close(), go(gradePick)), 'btn ghost small jp-redo'),
-        b,
       );
       (document.querySelector('.picker-sheet .pick-meteor') as HTMLElement | null)?.focus({ preventScroll: true });
     },
@@ -121,13 +120,17 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
       next();
     }, ok ? 600 : 350);
   };
-  const finish = (): void => {
+  const save = (): number => {
     done = true;
     const x = placementResult(pl);
     st.climb = newClimb(chip, x, today());
     recordDrill(p, { mode: 'math', firstTry: right, retry: 0, durationMs: Date.now() - started });
     persist();
     refreshEmbers();
+    return x;
+  };
+  const finish = (): void => {
+    const x = save();
     sfx.fanfare();
     main.className = 'drill-home math-home warm-done';
     main.replaceChildren(h('h1', { class: 'drill-title' }, 'Start here'), h('div', { class: 'wd-badge' }, climbBadge(x).el), playPicks());
@@ -153,6 +156,8 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
   next();
   return () => {
     clearTimeout(timer);
+    // Back during the pause after the last answer: the warm-up is done, so keep it.
+    if (!done && placementDone(pl)) save();
     document.body.classList.remove('drill-fit', 'theme-math');
     window.removeEventListener('keydown', onKeyDown);
   };
