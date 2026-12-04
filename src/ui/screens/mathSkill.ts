@@ -1,6 +1,7 @@
 // Practice one math skill, IXL style: SmartScore climbs to 100 with right answers and drops
 // with wrong ones. A wrong answer shows how to solve it before the next question.
 
+import { lightChapters } from '../../game/questMap';
 import { answerText } from '../../game/mathSkills/num';
 import { EXAMPLE_AFTER_MISSES, stepsShown } from '../../game/mathExample';
 import { WARM_BACK_AFTER, warmUpFor } from '../../game/mathPaths';
@@ -191,7 +192,10 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     const reward = settle(mastered || masteredAny);
     if (!reward) return back();
     const climb = startScore === undefined ? undefined : { from: startScore, to: feed.score?.() ?? startScore };
+    const lit = lightChapters(p);
+    if (lit.length) persist();
     drillResult(root, p, 'math', {
+      lit,
       title: wrap?.title ?? (mastered || masteredAny ? 'Skill mastered! ⭐' : 'Round done!'),
       firstTry: right,
       total: answered,

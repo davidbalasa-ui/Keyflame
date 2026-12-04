@@ -9,6 +9,8 @@ import type { DrillProgress, Profile } from '../save/store';
 import { button, h, svg, type Child } from './dom';
 import { finishBar } from './finishBar';
 import { sfx } from './sound';
+import { crestDragon } from './spellFx';
+import type { MathPath } from '../game/mathPaths';
 
 /** Questions in one round: short enough for a 7-year-old, about two minutes. */
 export const ROUND_SIZE = 10;
@@ -142,10 +144,11 @@ export function growthMeter(p: Profile, mode: DrillMode): { el: HTMLElement; upd
 }
 
 /** The finish card: picture cards, then the usual Home / Nest / play-again bar. */
-export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: { title: string; firstTry: number; total: number; reward: DrillRewards; again: () => void; levels: () => void; praise?: string | null; climb?: { from: number; to: number } }): void {
+export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: { title: string; firstTry: number; total: number; reward: DrillRewards; again: () => void; levels: () => void; praise?: string | null; climb?: { from: number; to: number }; lit?: MathPath[] }): void {
   const card = (icon: string, value: string, label: string, cls = ''): HTMLElement =>
     h('div', { class: `lr-card ${cls}` }, h('span', { class: 'lr-icon', 'aria-hidden': 'true' }, icon), h('strong', {}, value), h('small', {}, label));
   const d = activeDragon(p);
+  const lit = o.lit ?? [];
   const word = GROWTH_WORD[mode];
   const r = o.reward;
   const levelUp = r.levelAfter > r.levelBefore;
@@ -163,14 +166,16 @@ export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: {
     h(
       'div',
       { class: `modal lesson-result drill-result result-${mode}` },
-      d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), `modal-dragon${levelUp ? ' level-up' : ''}`) : null,
+      d && lit.length ? crestDragon(d, 'modal-dragon level-up crest-new') : d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), `modal-dragon${levelUp ? ' level-up' : ''}`) : null,
       h('h2', {}, levelUp ? `${d?.name ?? 'Your dragon'} grew!` : o.title),
+      // Quest map surprise: a chapter just lit, and the dragon's tail now sparkles with a new gem.
+      lit.length ? h('p', { class: 'drill-crest' }, `✨ Chapter lit: ${lit.map((x) => x.title).join(', ')}! ${d ? `Look at ${d.name}'s tail.` : 'Your first dragon will wear it.'}`) : null,
       o.praise ? h('p', { class: 'drill-praise' }, o.praise) : null,
       h('div', { class: 'lr-cards' }, ...cards),
       finishBar(button('↻ Again', o.again), [button('Levels', o.levels, 'btn ghost small')]),
     ),
   );
   root.append(modal);
-  if (levelUp) sfx.fanfare();
+  if (levelUp || lit.length) sfx.fanfare();
   else sfx.cheer();
 }

@@ -36,6 +36,8 @@ export interface OwnedDragon {
   spark?: number;
   /** Runes carved in the Rune Tower while this dragon flew: glowing markings (unit ids). */
   runes?: string[];
+  /** Quest map crests (path ids): a small glowing gem on the back for each chapter lit while this dragon flew. */
+  crests?: string[];
 }
 
 /** The supporter pack's own dragon. It sits outside every tribe, set and perk. */
@@ -214,6 +216,9 @@ export interface DrillProgress {
   climb?: { x: number; top: number; start: string; placed: string; recent?: string[] };
   /** Math check-in (game/checkIn.ts): one in progress, and the last result (steps per area, next skills). */
   checkin?: { run?: CheckIn; chip?: string; last?: { day: string; areas: Record<AreaId, number>; next: string[]; unsent?: boolean } };
+  /** Math quest map: chapters (path ids) already lit, and crests waiting for the first dragon (game/questMap.ts). */
+  questLit?: string[];
+  crestBank?: string[];
 }
 
 export interface StartSpeed {

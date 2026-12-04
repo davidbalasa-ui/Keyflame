@@ -23,6 +23,7 @@ import { classWeekTotal } from '../../net/classApi';
 import { riderSeat } from '../classTrack';
 import { nextSkill } from '../../game/mathClimb';
 import { pathNext, pathsIn, type MathPath } from '../../game/mathPaths';
+import { QUEST_LIT, questCtx, questFor, type Chapter } from '../../game/questMap';
 import { freshDue } from '../mathFeed';
 import { goalProgress, goalStatus, kidDayLabel, kidOrder } from '../../game/goals';
 import type { DrillProgress } from '../../save/store';
@@ -141,29 +142,52 @@ function goalCards(goals: NonNullable<NonNullable<DrillProgress['assigned']>['go
   );
 }
 
-/** A grade's Paths: short runs of skills in order, each with its next skill one tap away. */
+/**
+ * A grade's quest map: each Path is a chapter, with a story beat starring the kid's dragon. Every
+ * chapter is open; it lights up (✨) when all its skills reach 80. The dragon marks where the kid is.
+ * One tap on a chapter opens its next skill. Nothing here promises a reward (see game/questMap.ts).
+ */
 function pathRow(paths: MathPath[], skills: Record<string, SkillRecord>): HTMLElement {
+  const grade = paths[0].grade;
+  const quest = questFor(grade, skills, questCtx(profile()));
+  const started = (c: Chapter): boolean => c.path.skills.some((id) => (skills[id]?.n ?? 0) > 0);
+  const here = quest.chapters.find((c) => !c.lit && started(c)) ?? quest.chapters.find((c) => !c.lit);
   return h(
     'section',
-    { class: 'path-row' },
-    h('h2', { class: 'strand-name' }, '🧭 Paths'),
+    { class: 'path-row quest' },
+    h('h2', { class: 'strand-name quest-title' }, `🗺 ${quest.title}`),
     h(
       'div',
-      { class: 'path-cards' },
-      ...paths.map((path) => {
-        const nextId = pathNext(path.skills, skills);
+      { class: 'path-cards quest-trail' },
+      ...quest.chapters.map((ch) => {
+        const path = ch.path;
+        // First the skill that keeps the chapter from lighting (under 80), then on toward 100.
+        const nextId = path.skills.find((id) => (skills[id]?.best ?? 0) < QUEST_LIT) ?? pathNext(path.skills, skills);
         const next = nextId ? skillById(nextId) : null;
-        // ⭐ mastered, ◐ started, ○ not yet: a filled mark only ever means work done.
-        const dots = path.skills.map((id) => ((skills[id]?.mastered || (skills[id]?.best ?? 0) >= MASTERED) ? '⭐' : (skills[id]?.n ?? 0) > 0 ? '◐' : '○')).join(' ');
+        // Marks: ring = not yet, half = started, full = reached 80, star = mastered. Filled only ever means work done.
+        const dots = path.skills.map((id) => h('i', { class: `pd-dot ${(skills[id]?.mastered || (skills[id]?.best ?? 0) >= MASTERED) ? 'star' : (skills[id]?.best ?? 0) >= 80 ? 'lit' : (skills[id]?.n ?? 0) > 0 ? 'half' : ''}` }));
+        const isHere = ch === here;
         const b: HTMLElement = button(
-          h('span', { class: 'path-in' }, h('strong', {}, path.title), h('span', { class: 'path-dots', 'aria-hidden': 'true' }, dots), h('small', {}, next ? `Next: ${next.title}` : 'All mastered ⭐')),
+          h(
+            'span',
+            { class: 'qc-wrap' },
+            h('span', { class: 'qc-num', 'aria-hidden': 'true' }, ch.lit ? '✨' : isHere ? '🐉' : String(ch.n)),
+            h(
+              'span',
+              { class: 'path-in' },
+              h('strong', {}, path.title),
+              h('span', { class: 'qc-beat' }, ch.beat),
+              h('span', { class: 'path-dots', 'aria-hidden': 'true' }, ...dots),
+              h('small', {}, next ? `Next: ${next.title}` : 'All mastered ⭐'),
+            ),
+          ),
           () => {
             if (!next) return;
             sfx.click();
             playSheet(next, skills[next.id], b);
           },
-          `btn path-card${next ? '' : ' done'}`,
-          { 'aria-label': `${path.title} path. ${next ? `Next: ${next.title}` : 'All mastered'}` },
+          `btn path-card quest-ch${ch.lit ? ' lit done' : ''}${isHere ? ' here' : ''}`,
+          { 'aria-label': `Chapter ${ch.n}: ${path.title}. ${ch.beat} ${ch.lit ? 'Lit.' : ''} ${next ? `Next: ${next.title}` : ''}`.trim() },
         );
         return b;
       }),

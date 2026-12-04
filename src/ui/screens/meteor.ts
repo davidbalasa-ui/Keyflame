@@ -3,6 +3,7 @@
 // it. SmartScore moves exactly as in practice, so the game is real learning.
 // No game over screen: if the shield runs out, the wave just ends and you keep what you earned.
 
+import { lightChapters } from '../../game/questMap';
 import { answerText } from '../../game/mathSkills/num';
 import type { Problem } from '../../game/mathSkills/types';
 import { fallSeconds } from '../../game/meteorPace';
@@ -234,7 +235,9 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     const reward = settle();
     if (!reward) return back();
     const title = masteredNow ? 'Skill mastered! ⭐' : shields > 0 ? 'Nest defended!' : 'The shield needs a rest';
-    drillResult(root, p, 'math', { title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(src, back)), levels: back, praise: praiseLine(tally) });
+    const lit = lightChapters(p);
+    if (lit.length) persist();
+    drillResult(root, p, 'math', { lit, title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(src, back)), levels: back, praise: praiseLine(tally) });
     const extra = h('p', { class: 'md-result-line' }, `⭐ ${waveScore}   🔥 best combo ×${best}`);
     root.querySelector('.drill-result h2')?.after(extra);
   };

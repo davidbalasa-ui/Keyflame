@@ -347,6 +347,12 @@ for (const size of SIZES) {
     await page.getByRole('tab', { name: 'Grade 3' }).click();
     const paths = await page.locator('.path-card').count();
     if (paths < 3) failures.push(`${label}: Grade 3 shows ${paths} Paths, not 3 or more`);
+    // The quest map: a title and a story beat on every chapter, and no promise of a reward anywhere on it.
+    if (!(await visible(page, '.quest-title'))) failures.push(`${label}: Grade 3 has no quest title`);
+    const beats = await page.locator('.qc-beat').allTextContents();
+    if (beats.length !== paths || beats.some((b) => b.trim().length < 10)) failures.push(`${label}: a quest chapter has no story beat`);
+    const mapText = (await page.locator('.quest').textContent()) ?? '';
+    if (/crest|reward|earn|unlock|prize|gift/i.test(mapText)) failures.push(`${label}: the quest map promises a reward`);
     await page.locator('.skill-tile', { hasText: 'Missing factor' }).first().click();
     await page.click('.pick-practice');
     await page.waitForSelector('.math-play');
