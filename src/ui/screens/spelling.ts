@@ -24,7 +24,8 @@ import { powerDragon, runeSvg } from '../spellFx';
 import { hub, refreshEmbers, topBar } from './hub';
 
 export { canSpeak, sayWord } from '../speech';
-import { canSpeak, sayWord } from '../speech';
+import { canSpeak, sayWord, speak as speak2 } from '../speech';
+import { SPELL_SENTENCES } from '../../content/spellSentences';
 
 const THEME = ['theme-spelling', 'theme-rune'];
 
@@ -319,6 +320,11 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
       timer = window.setTimeout(() => (q().kind === 'fix' ? showWrong() : hideWord()), 1400);
     }, 'btn ghost spell-peek');
   // On a Hear it word the button pulses, in case the browser kept quiet on its own.
+  // 🗣 In a sentence: the word, then one short sentence with it (tower words only; never shown).
+  const sentenceBtn = (): HTMLElement[] => {
+    const line = SPELL_SENTENCES[word()];
+    return speak && line ? [button(h('span', {}, '🗣 In a sentence'), () => (sfx.click(), speak2(`${word()}. ${line}`, 0.85)), 'btn ghost spell-sentence')] : [];
+  };
   const hearBtn = (pulse = false): HTMLButtonElement => button(h('span', {}, '🔊 Hear it'), () => (sfx.click(), say()), `btn spell-hear${pulse ? ' pulse' : ''}`);
 
   // Unscramble: tap tiles in any order to build the word; ⌫ takes the last one back. When every
@@ -400,19 +406,19 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     note.textContent = '';
     drawSlots();
     if (k === 'hear') {
-      tools.replaceChildren(hearBtn(true), peekBtn());
+      tools.replaceChildren(hearBtn(true), ...sentenceBtn(), peekBtn());
       say();
     } else if (k === 'look') {
       look();
     } else if (k === 'fix') {
       showWrong();
-      tools.replaceChildren(...(speak ? [hearBtn()] : []));
+      tools.replaceChildren(...(speak ? [hearBtn(), ...sentenceBtn()] : []));
       note.textContent = 'Spell it right';
       say();
     } else {
       used = (q().tiles ?? []).map(() => false);
       placed = [];
-      tools.replaceChildren(...(speak ? [hearBtn()] : []));
+      tools.replaceChildren(...(speak ? [hearBtn(), ...sentenceBtn()] : []));
       drawTiles();
       say();
     }
