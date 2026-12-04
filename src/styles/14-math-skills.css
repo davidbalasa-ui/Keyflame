@@ -304,10 +304,15 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
 /* Paths (src/game/mathPaths.ts): a row of short skill runs on each grade tab, next skill one tap away. */
 .path-row { margin: 0 0 14px; }
 .path-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
-.path-card { min-height: 64px; padding: 8px 12px; border-radius: 16px; text-align: left; justify-content: flex-start; }
+.path-card {
+  min-height: 64px; padding: 8px 12px; border-radius: 16px; text-align: left; justify-content: flex-start; color: #fff;
+  background: linear-gradient(180deg, #1c4a4f, #183640); border: 2px solid #8ce99a; box-shadow: 0 3px 0 #0b2328;
+}
+.path-card:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b2328; }
 .path-card.done { opacity: 0.75; }
 .path-in { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.path-in small { color: var(--muted); font-weight: 600; overflow-wrap: anywhere; }
+.path-in strong { color: #fff; }
+.path-in small { color: #a5d8d0; font-weight: 600; overflow-wrap: anywhere; }
 .path-dots { letter-spacing: 1px; font-size: 0.85rem; color: #ffd43b; }
 /* On a goal with a few skills, the next one to work on is lit. */
 .skill-tile.next { border-color: #8ce99a; box-shadow: 0 0 0 3px rgba(140, 233, 154, 0.35), 0 3px 0 #0b2328; }
