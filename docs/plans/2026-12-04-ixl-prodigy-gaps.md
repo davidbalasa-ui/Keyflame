@@ -1,193 +1,177 @@
 # Plan: close the gaps with IXL and Prodigy (Math + Spelling)
 
-Status: DRAFT v1 (2026-12-04). Waits on: ChatGPT #152 and Gemini #153 reviews, then a critical Fable 5.2 review.
-David asked to close every gap. Build order below. One PR per phase, CI green (Chromium + WebKit) before the next.
+Status: v3 (2026-12-04). Gemini review (#153) and a critical Fable 5.2 code-checked review folded in.
+ChatGPT (#152) pending; its points get added before the phase they touch. David asked to close every gap and
+chose Claude threads to build it. One PR per phase, CI green (Chromium + WebKit), Claude verifies, then merge.
 
 ## 0. Ground rules for every phase
-- Product rules (CLAUDE.md): no ads, original IP, nothing controversial, works in Safari on iPad and on phones,
-  kids' names never leave the device unencrypted, lesson text typeable on the tap keyboard.
-- Love-of-learning rules: no countdowns or "late" shown to kids, no public per-kid ranks, no "do X to get a reward",
-  no streak loss, no fixed labels ("struggling", "below grade") shown to kids. Teacher views may show plain data.
-- Privacy: kids' devices send only badge numbers, skill ids, numbers, seeds and pad answers. Never free text.
-  Teacher-entered text (group labels, questions) is checked on the teacher's device against the local roster so a
-  kid's name can't be saved to the server.
-- Old cached clients (PWA) keep working: never change the signature of an existing RPC; add new ones.
-- Each phase adds: vitest for every pure rule, PGlite migration tests (pattern: tests/teacherDashboard.test.ts),
-  an extension of check:classroom for teacher+kid flows, check:overflow for new screens (phone 390x844, iPad
-  portrait and landscape), check:a11y. One migration file per phase, named 20261204HHMMSS_<topic>.sql.
+- Product rules (CLAUDE.md): no ads, original IP (own feature names, not IXL's: "Sticky spots", "Paths",
+  "Class review"), nothing controversial, works in Safari on iPad and phones, kids' names never leave the device
+  unencrypted.
+- Love-of-learning rules: no countdowns or "late" shown to kids, no public per-kid ranks, no streak loss, no
+  "do X to get a reward", no fixed labels for kids (kids never see their group colour or "needs a hand").
+- No stored free text from anyone except what already exists. Kids' devices send only badge, rider key, skill ids,
+  indexes, numbers, seeds and pad answers. The server checks every value against a whitelist (skill id exists in
+  a goal, word index into a goal list, numbers clamped).
+- Old cached clients keep working: never change an existing RPC signature; new clients fall back when a new RPC
+  is missing. Goal kinds are a slug and clients skip unknown kinds (test).
+- Family wings use the same panel (teacherMath.ts family flag). Families get goals, results and plans; groups,
+  class review, sticky-spot class ranking and standards are hidden. Every new string has a family variant and
+  check:classroom covers one family path.
+- Each phase: vitest for every pure rule, PGlite tests for every migration (tests/teacherDashboard.test.ts
+  pattern) including auth, limits and spoofed input, check:classroom for teacher+kid flows, check:overflow for new
+  screens (phone 390x844, iPad portrait + landscape), check:a11y. 44 px targets, src/ui/picker.ts, no native
+  select or date input. Migrations named with the real build timestamp (after 20261202180000).
+- Astra security review right after B (before C and D add write paths); batched UX reviews after D, G+H, end.
 
-## Today (baseline, from code)
-- classes.math_skills (<=40) and classes.spell_words (<=60): one list for the whole wing (teacher_set_assignments,
-  class_assignments). Kids see a "From your teacher" tab; Just Play mixes assigned skills ~1/3 until mastered.
-- class_skill_scores: per rider and skill: score, best, answered. Teacher sees them in teacherMath.ts.
-- No target, no due day, no groups, no status board, no time spent, no spelling results, no miss details.
-- Kids get worked steps only after a wrong answer (mathSkill.ts "Not yet. Here's how"), one Hint (first step).
-- Speech exists only in spelling (spelling.ts speak/canSpeak).
-- Skills have strand + grade but no standards codes and no prerequisites.
+## Today (baseline, checked in code)
+- classes.math_skills (<=40) / spell_words (<=60), one list per wing (teacher_set_assignments, class_assignments).
+  Kids: "From your teacher" tab; Just Play mixes assigned skills ~1/3 until mastered.
+- class_skill_scores per rider+skill: score, best, answered (running max). post_skill_score has a 2 s limit per
+  rider; flushSkillScores sends one skill per 2.1 s after a round. teacher_skill_scores limit 5000 rows.
+- Worked steps only after a miss (mathSkill.ts), one Hint. Speech only in spelling. No standards, no
+  prerequisites. Spelling log is {b, d} per word, no misses, no unsent flag. Time = one lifetime minutes total.
+- All generators take rand (types.ts gen). Math.random only in mathFeed.ts and mathJust.ts. Pad already returns
+  the given answer (mathAnswer.ts) but mathSkill.ts and meteor.ts drop it.
 
-## Phase A. Hear it and See an example (kid side only, no backend). ~1 day
-A1. Move speech to src/ui/speech.ts (canSpeak, speak, cancel; voice pick as in spelling.ts). Spelling imports it.
-A2. speakMath(text): pure function in src/game/mathSpeech.ts turning a problem into words: × "times", ÷ "divided by",
-    − "minus", "=" "equals", "?"/blank "what number", a/b "a over b" (and "one half", "three fourths" for small
-    common ones), decimals "3 point 2 5", negatives "negative 4", money "$3.50" "3 dollars and 50 cents",
-    times "7:05" "seven oh five", powers "squared"/"cubed"/"to the power of", √ "square root of", units spelled out.
-    Unit tests for each rule plus a sweep: every skill x level x 20 seeds produces text with no raw symbols left.
-A3. 🔊 button on Practice (mathSkill.ts), the worked-steps card, the example card (A4) and Just Play practice.
-    Not in Meteor Defense (it is a game with moving targets). iPad Safari: speak only from a tap; the setting
-    "Read math out loud" (Settings, off by default, on by default for grade 2 in Just Play) reads each new question
-    only after the first tap of the session has unlocked speech. Choice answers read as "A ..., B ...".
-A4. "See an example" (worked example first, then faded). Shown automatically the first time a rider opens a
-    skill (rec.n === 0) for grades 2 to 5; a 📖 button in the tools row always.
-    Card flow: example problem at level 0 with its picture/model -> steps appear one per tap ("Next step") ->
-    "Your turn": a new problem of the same skill with the first step already filled in -> then normal practice.
-    Never moves SmartScore; no rewards. Respects reduced motion.
-A5. Steps audit: test that every skill at every level gives steps.length >= 2 and the last step contains the
-    answer text; a human-readable dump (scripts/dumpSteps.ts) so Claude can read the steps for quality.
-Checks: vitest mathSpeech + steps; check:flows extended (first open shows example, Your turn, then practice);
-check:a11y; manual iPad Safari speech check by David later (real device).
+## Phase A1. See an example first. ~1.5 days
+- Single-skill Practice only: shown automatically the first time a rider opens a skill (rec.n === 0) for grades
+  2 to 5; 📖 button in the tools row always (Practice and Just Play practice). Not in Meteor Defense.
+- Card: example problem at level 0 with its picture/model -> steps appear one per tap ("Next step") -> "Your
+  turn": a new problem of the same skill with the first step filled in -> normal practice. Never moves SmartScore,
+  no rewards, reduced motion respected.
+- After 2 misses in a row on a skill, the "Not yet" card adds "See another example".
+- Steps audit: test that every skill x level gives >= 2 steps and the last step shows the answer;
+  scripts/dumpSteps.ts writes all steps so Claude reads them for quality and fixes weak ones.
+- Checks: vitest; check:flows (first open -> example -> Your turn -> practice).
 
-## Phase B. Assignments with a goal. ~1.5 days
-Data (migration B):
-- class_goals: id uuid pk, class_code, kind 'math'|'spell'|'plan'|'checkin', items text[] (skill ids or words,
-  <=40 / <=60), target smallint (math: 70..100, default 80; spelling: percent of words known 50..100, default 100),
-  due date null (a calendar day, no time), badges int[] null (null = whole class), group_id uuid null,
-  created_at, archived bool. Max 30 not-archived goals per class.
-- class_groups: id, class_code, label from a fixed list (Red, Blue, Green, Gold, Purple, Silver: no typing, so no
-  names), badges int[]. Max 6 per class.
-- class_skill_scores gets secs int default 0 (active seconds). New RPC post_skill_score2(... p_secs); the old one
-  stays and keeps working.
-- RPCs: teacher_save_goal, teacher_archive_goal, teacher_save_group (all teacher_ok-gated, validated like
-  teacher_set_assignments), class_goals_for(code, badge, rider_key) returns the goals for the whole class plus the
-  ones that name this badge or its group (checks the rider key like post_skill_score).
-- Back-compat: when a teacher saves goals, classes.math_skills/spell_words are set to the union of active goal
-  items so old kid clients still get a list from class_assignments. A class with an old list and no goals shows it
-  in the new panel as one goal "Everyone, 100" so nothing is lost.
-Rules (src/game/goals.ts, pure): status per rider per goal: not started (no answers), working, reached
-(best >= target for every skill; spelling: known words / items >= target%). "Reached" uses best, so a later dip
-never undoes it. Ordering for kids: not reached first, then by due day, then newest.
-Teacher UI (teacherMath.ts split into teacherGoals.ts): "New goal" sheet: pick skills (existing picker) or words,
-target chips 70/80/90/100, "For" day chips (none, tomorrow, the next 5 school days by name, or a date picker using
-src/ui/picker.ts, never a native select), Who: Everyone / a group / pick badges. Status board per goal: counts
-(not started / working / reached) and a kid x skill grid with score cells colored by band, time spent, last
-active. Overdue shown to the teacher as a muted "was for Fri". Archive button. Groups editor (badges into colors).
-Kid UI: the 📌 tab lists goals as cards: skill tiles with a small flag on the SmartScore bar at the target, "For
-Friday" as plain text (no countdown, nothing after the day passes), "Goal reached ✓" once reached (stays). Just
-Play mix weights: unreached goal skills ~1/3 of questions, earliest day first.
-Time: mathSkill/meteor/mathFeed track active seconds per skill (pauses after 30 s with no input, page hidden
-pauses), saved on SkillRecord.secs, sent with scores.
-Checks: PGlite tests (auth, limits, group filter, back-compat union), vitest goals.ts, check:classroom: teacher
-sets an 80 goal for the Blue group with a day -> Blue kid sees it, a non-Blue kid doesn't -> kid reaches 80 ->
-teacher board shows reached.
+## Phase B. Goals (assignments with a target and a day). ~2.5 days
+Data (migration):
+- class_goals: id, class_code, kind slug ^[a-z]{2,12}$ ('math','spell','path','checkin' now; more later),
+  items text[] validated per kind (skill ids exist in a server-side list? no: regex + client check, plus kids'
+  posts are only accepted for skills in a goal), target smallint (math 70..100 default 80; spell 50..100 % known),
+  due date null, badges int[] null, group_id null, created_at, archived. Max 30 active per class.
+- class_groups: id, class_code, colour from a fixed list (no typing), badges int[]. Max 6. Teacher-only.
+- class_goals_for(code, badge, rider_key): returns whole-class goals and goals naming this badge or its group,
+  without badges, group or colour. New kid clients use it and fall back to class_assignments if it is missing.
+- Back-compat: classes.math_skills/spell_words mirror ONLY whole-class goals, newest first, truncated to 40/60
+  (constraint stays). teacher_set_assignments (old teacher client) upserts one whole-class "legacy" goal.
+  A class with an old list and no goals shows it as one goal "Everyone, 100".
+- post_skill_scores2(code, badge, key, rows jsonb): batched, max 20 rows per call, one 2 s limit per call;
+  each row {skill, score, best, answered, secs}; secs is a running total merged with greatest and clamped to
+  +3600 per call; answered clamped to +500 per call. Increments class_week_counts(class_code, week, solved) by the
+  clamped answered delta (feeds the class milestone in H). Old post_skill_score stays.
+- teacher_goal_scores(code, key, goal_id): rows filtered to that goal's skills and riders (no 5000-row cut-off).
+Device:
+- SkillRecord gets secs (both declarations: smartScore.ts and store.ts). Active time counted in Practice,
+  Meteor, Just Play: pauses after 30 s without input and when the page is hidden.
+- Day log on the profile: {day, mode, secs, answered} for typing/math/spelling, kept 60 days (for I and growth).
+- Flush scores mid-round too (every 10 answers) through post_skill_scores2, so teacher views are fresh.
+- src/game/goals.ts (pure): status per rider per goal: not started / working / reached (best >= target for every
+  skill; spelling known/items >= target%). Reached never undoes. Kid order: unreached first, then by day.
+Teacher UI (new teacherGoals.ts): New goal sheet (skills or words or a Path, target chips, "For" day chips with
+the next 5 school days by name + picker, Who: everyone / group / badges), status board (counts, kid x skill grid
+by band, time, last active, muted "was for Fri"), archive, groups editor.
+Kid UI: 📌 tab with goal cards, a flag on the SmartScore bar at the target, "For Friday" plain text that simply
+disappears after the day, "Goal reached ✓". Just Play mix favours unreached goal skills, earliest day first.
+Checks: PGlite (auth, limits, group filter, no group leak, mirror truncation, legacy upsert, clamps),
+check:classroom (Blue-group goal at 80 -> Blue kid sees it, other kid doesn't -> reached on teacher board).
+Then: Astra security review of B.
 
-## Phase C. Spelling results for teachers. ~0.5 day
-- class_word_results: rider_id, word ^[a-z]{2,16}$, box smallint 0..5, misses int, updated_at; pk (rider, word).
-  Only words in an active spelling goal are posted (cap 120 rows per rider). RPCs post_word_result,
-  teacher_word_results.
-- Kid: after each Rune Tower round, post changed assigned words (outbox like flushSkillScores, 2 s spacing).
-  "Known" = the existing runeTower rule (right on two different days).
-- Teacher: per spelling goal: each kid's known / learning / not tried, the class's 5 hardest words (most misses),
-  tap a word to see who has it tricky (badges + local names).
-Checks: PGlite + check:classroom spelling path.
+## Phase C1. Spelling results for teachers. ~1 day
+- Save shape: spelling log gets misses count and unsent flag; rebuild.ts / restoreRider keep working (test).
+- class_word_results(rider_id, goal_id, word_index, box 0..5, misses, updated_at). The kid sends an index into
+  an active spelling goal; the server stores only that. post_word_results batched like scores.
+- "Known" = runeTower rule (right on two different days). Teacher: per goal, each kid known / learning / not
+  tried, the 5 most-missed words, tap a word to see whose it is tricky (local names).
 
-## Phase D. Trouble spots and "who needs a hand now". ~1.5 days
-D1. Seeded problems: every generated problem gets a seed (mulberry32, 32-bit). mathFeed/mathSkill/meteor generate
-    with rand = seeded(seed). Story vs plain choice is part of the seed. Test: same skill+level+seed+storyFlag gives
-    the same numbers for any dragon name and tribe (so the teacher's device can rebuild the question without the
-    kid's dragon name).
-D2. Item kinds: Problem gets optional kind (short slug, e.g. 'regroup', 'no-regroup', 'remainder'). Default kind is
-    "L" + level. Add real kinds to the ~40 skills where one skill mixes clearly different question types (list made
-    during the build, audited).
-D3. class_misses: rider_id, skill, kind, level, seed bigint, story bool, given text ^[0-9./ -]{0,16}$ or choice
-    index, at. Cap 300 per rider per day; rows older than 60 days deleted by the insert function. RPCs post_misses
-    (batched, max 20 per call), teacher_misses(code, key, since).
-D4. Rules (src/game/troubleSpots.ts): a trouble spot = a rider missed 3+ of the same skill+kind in the last 14 days
-    (IXL's rule) and has not since got 3 right in that kind. Class view ranks spots by how many kids share them.
-    Needs a hand now (last 15 min): 3+ misses in a row on one skill, or score fell 15+ in the session, or 3+ hints.
-D5. Teacher UI: "Trouble spots" panel on Progress: each spot shows the skill, kids (badge + local name), and 2-3 of
-    the real missed questions rebuilt from seeds with the kid's given answer ("answered 52"), plus the worked steps.
-    "Needs a hand now" strip at the top of Live and Progress, refreshes every 30 s, quiet (no sound, no red).
-Checks: vitest determinism + troubleSpots rules, PGlite, check:classroom (kid misses 3 regrouping questions ->
-teacher sees the spot with the rebuilt questions).
+## Phase D. Sticky spots and "who needs a hand". ~3 days
+- Seeds: every problem built with rand = mulberry32(seed). Story and plain versions must consume rand the same
+  way (test across all skills); the teacher's rebuild always uses the plain form, so no dragon names or tribe words.
+  Each skill has a generator version gv; the rebuild shows "a question like this" when gv differs or the skill
+  is unknown.
+- Item kinds: Problem.kind slug (default "L"+level); real kinds for the ~40 skills that mix question types
+  (audited list).
+- The kid's device computes the facts (pure src/game/stickySpots.ts): per skill+kind misses in 14 days and
+  cleared (3 right since); needs-a-hand (3 misses in a row on one skill, score fell 15+ this session, or 3+ hints).
+  Posted through one batched RPC post_skill_flags, mid-round on the third miss in a row, plus up to 3 recent miss
+  samples per sticky spot {skill, kind, gv, seed, given}. Rate limited per call; old rows pruned at most once
+  per rider per day; 60-day retention.
+- Teacher (Progress tab only, never Live): Sticky spots ranked by how many kids share them, with rebuilt
+  questions, the kid's answer and the worked steps; "Needs a hand" strip, quiet, refresh 30 s.
+- A "Projecting" switch on the teacher dashboard hides every per-kid row; Class review turns it on.
 
-## Phase E. Standards (Common Core). ~1 day
-- MathSkill gets ccss: string[] (e.g. '3.NBT.A.2'; HS codes like 'HSA-REI.B.3' for alg1, 'HSG-...' for geo).
-  All 126 skills tagged by Claude, then audited against the CCSS text (corestandards.org). Test: format regex,
-  every skill tagged, grade prefix matches skill grade (or the documented exceptions list).
-- Teacher picker: "By grade" / "By standard" toggle, filter box for a code ("4.NF"), standard text one line each.
-- Coverage view: for a grade, each standard with: skills that cover it, kids reached 80 / 100. Standards with no
-  skill are listed as "not in Keyflame yet" (honest gap list for us).
-- Other state standards (TEKS etc.): not in v1.
+## Phase A2. Hear the question. ~1.5 days
+- src/ui/speech.ts shared with spelling (canSpeak, speak with cancel() first, voiceschanged, lang en-US, stop on
+  page hide, respects settings.sound like spelling.ts).
+- speakMath (pure, src/game/mathSpeech.ts) for grades 2 to 5 skills first: ×, ÷, −, =, blanks, fractions,
+  decimals, money, times, units. Sweep test: no raw symbols left for every grade 2-5 skill x level x 20 seeds.
+  Grades 6+ get the button only where the sweep passes.
+- 🔊 tap-to-hear only (no auto-read; off by default everywhere), on Practice, steps card, example card.
 
-## Phase F. Skill plans and warm-up skills. ~1 day
-- src/game/mathPlans.ts: ready-made ordered sets, 3 to 5 per grade (about 35), e.g. "Grade 3: Multiplying",
-  "Grade 4: Fractions". Each plan: id, title, grade, skills in order. Test: all ids exist, no duplicates.
-- Skills get after?: string[] (prerequisites, mostly the previous skill in the same strand). Test: no cycles, all ids
-  exist, prerequisites are same grade or lower.
-- Kid: when a rider misses 3 in a row and SmartScore < 40, a calm card "Want a warm-up first?" offers one
-  prerequisite skill (one tap there, a "Back to <skill>" button after 5 right). Never forced.
-- Teacher: assign a whole plan as one goal (kind 'plan'), kids see the plan as a path with the next skill lit.
-- Kid: "Plans" row on each grade tab so kids can pick a plan too.
+## Phase E. Standards (Common Core), teacher-only. ~1 day
+- MathSkill.ccss codes for all skills, audited; tests for format, coverage, grade prefix (with listed exceptions).
+- Teacher picker toggle "Standards (CCSS)": filter by code, our own one-line paraphrase (not the CCSS text),
+  NGA/CCSSO notice. A plain list of codes with how many kids reached the goal. Never on kid or family screens.
 
-## Phase G. Check-in (placement) the teacher can see. ~1.5 days
-- Four areas from strands: Numbers and operations (Add and subtract, Multiply and divide, Place value),
-  Fractions and decimals (Fractions, Decimals, Ratios and percents), Shapes and measuring (Geometry, Measurement,
-  Time and money), Algebra and data (Patterns, Expressions, Equations, Functions, Integers, Exponents and roots,
-  Data, Probability).
-- Check-in = the Just Play staircase run per area, 8 questions per area (about 12 min total), can stop after any
-  area and resume. Doesn't touch SmartScore. Kid sees "Start here" per area, never "below grade".
-- Result per area: a level on the existing ladder (grade + step). Saved on the device and posted as
-  class_checkins(rider_id, area, level numeric, at); keep every check-in so growth shows (then vs now).
-  A new check-in is offered after 30 days.
-- Teacher: grid kids x areas with the level as "Gr 3.5", class median, and per kid "Next 3 skills" (first
-  not-mastered skills at that level in that area, prerequisites first). One tap turns a kid's next skills into a
-  goal for that kid. Teacher can post a 'checkin' goal so kids see "Your teacher asked for a check-in".
-- Just Play warm-up reuses the check-in result when there is one.
+## Phase F. Paths and warm-up skills. ~1.5 days
+- src/game/mathPaths.ts: ~35 ready-made ordered skill sets (3-5 per grade). Skills get after?: string[]
+  prerequisites. Tests: ids exist, no cycles, prerequisites same grade or lower.
+- Kid: 3 misses in a row with SmartScore < 40 -> calm "Want a warm-up first?" offering one prerequisite (never
+  forced, "Back to <skill>" after 5 right). Paths row on each grade tab.
+- Teacher: assign a Path as one goal; kids see it as a path with the next skill lit.
 
-## Phase H. Review together (whole class, like IXL Instant Review / Group Jam). ~2 days
-- Teacher (Live tab) "Review together": pick 3 to 8 questions from the class's trouble spots, or any skill. The
-  teacher's screen (projector) shows the question big with its picture.
-- Uses the existing class realtime channel (src/net/classLink.ts, broadcast). New events: review-start, review-q
-  (skill, level, seed, story=false so no dragon names), review-reveal, review-end. Kids' class screen opens the
-  question with the number pad; each answer is broadcast as {badge-free id, right:boolean}. Teacher screen shows
-  only totals ("19 of 24 answered, 15 right"), never names or order. "Show how" shows the steps.
-- Class goal: a shared bar for the class (e.g. "Class got 80% right" lights a rune on the class banner).
-  Cooperative only, no ranks, no per-kid display on the projector.
-- Late joiners join at the current question. Works on iPad Safari (test in WebKit).
-- Answers in review count as practice for SmartScore only if right on first try (same as Practice), so it's never a
-  test that drops scores in public.
+## Phase G. Check-in the teacher can see. ~2 days
+- Four areas from strands (Numbers and operations; Fractions and decimals; Shapes and measuring; Algebra and
+  data). Area-filtered staircase, 10 questions per area, resumable; falls back to the nearest grade with skills;
+  test that every area x grade has >= 2 skills or a mapped fallback. Never touches SmartScore.
+- Result shown as a band ("around Grade 3") to teachers; kids see "Start here" only. class_checkins keeps every
+  check-in; growth shown only for a change of at least one full grade. New check-in offered after 30 days.
+- Teacher grid kids x areas + "Next 3 skills" per kid, one tap turns them into that kid's goal. Just Play warm-up
+  reuses the result.
 
-## Phase I. Family weekly summary + teacher printouts. ~1 day
-- Grown-ups page: "This week" per rider on this device: minutes in typing / math / spelling, skills that climbed
-  (from -> to), words learned, then vs now, and one talk prompt chosen from what they did (about 40 prompts in
-  src/content/talkPrompts.ts, kid-safe, audited). On device only; no email (COPPA). Print button.
-- Teacher: printable one-page per kid (names from the local roster): goals and status, check-in levels, trouble
-  spots, next skills. Printable class page: goals board and top trouble spots. window.print with print CSS.
+## Phase H. Class review (whole class together). ~2.5 days
+- teacher_start_review(code, key, questions jsonb) stores the review; class_review_now(code) returns it.
+  Kids act on a broadcast only after class_review_now confirms it (same pattern as classRaceOk); late joiners
+  read the RPC. Questions are {skill, level, seed, gv} rebuilt in plain form.
+- Kids must be on the wing screen (a "Class review is on" pill shows on the Math home when a review is live, via
+  class_review_now on focus). Answers counted once per presence id; projector shows totals only; Projecting mode
+  on. Review never moves SmartScore.
+- Teacher questions (replaces old Phase J, no stored free text): the teacher can type a question for the
+  projector only; it is kept on the teacher's device and shown on the projector; kids answer on the pad or A-D,
+  and only {question index, answer} travels.
+- Class milestone: kid class screen shows "Our class solved N this week" from class_week_counts. No per-kid
+  numbers, quiet weekly reset.
 
-## Phase J. Teacher-written questions. ~1.5 days
-- Teacher writes up to 20 questions per set, up to 5 sets: text <= 140 chars, answer = a number (pad) or 2 to 4
-  choices. Checked with isSafeText on both devices and against the local roster (blocks any roster first or last
-  name, case-insensitive whole word). Stored in class_question_sets; posted as a goal kind 'quiz'.
-- Kids answer in the Practice screen style (no SmartScore; shows right/try again; one retry). Results per question
-  go to class_quiz_answers (badge-keyed, numbers only). Teacher sees per-question % right and per-kid scores.
+## Phase I. Family weekly summary + printouts. ~1.5 days
+- Grown-ups page "This week" per rider on this device from the day log: minutes per mode, skills that climbed,
+  words learned, then vs now, one talk prompt (src/content/talkPrompts.ts, ~40, audited). Device only.
+- Teacher printouts reuse the existing class sheet print styles: one page per kid (local names) and a class page.
+  Note on screen: "To print from a home-screen app, open in Safari". Real-iPad check by David.
 
-## Phase K. A quest that ties skills together (Prodigy's world, without the shop). ~2.5 days
-- "Hoard Quest": a map per grade (reuse race-map art style). Each chapter = one skill plan (Phase F) with a short
-  story beat starring the kid's dragon (stories in src/game/mathSkills/stories/ style, audited kid-safe).
-  Finishing a chapter's skills at 80 lights the path and opens the next chapter's story. Free choice: any chapter
-  can be played any time; the path only shows progress.
-- Rules: no shop, no timers, no energy, nothing paid. Map screens must stay a small share of time (a test that
-  the map is one tap from questions; the quest starts practice directly).
-- Surprise reward on each chapter finish (a dragon look, like growth), never announced in advance.
+## Phase L. Hands-on tools, grades 2 to 5. ~2 days (time-boxed)
+- v1: number line (tap to jump) and base-ten blocks (tap to add / break a ten), tap only, no drag, keyboard
+  operable, scratch space never graded. Fraction bars and arrays only if v1 lands well.
 
-## Order and size
-A 1 d -> B 1.5 d -> C 0.5 d -> D 1.5 d -> E 1 d -> F 1 d -> G 1.5 d -> H 2 d -> I 1 d -> J 1.5 d -> K 2.5 d.
-Total about 15 build days. After each phase: Claude verifies (code read of the diff, tests, the narrowest check,
-screens at the changed sizes), then merge. One batched Astra review after B+C+D, one after G+H, one at the end.
+## Phase C2. Hear it in a sentence. ~1.5 days
+- One short kid-safe sentence per built-in word (DeepSeek drafts, Claude audits every line, safety test, word
+  appears once). Audio only, never shown (it would show the spelling); button hidden when speech is off.
+  No teacher-typed sentences; sound-alikes stay disallowed in teacher lists.
+
+## Phase K. Quest map. ~4.5 days
+- Per-grade map, each chapter = a Path with a short story beat starring the kid's dragon (audited). Lights at 80.
+  Any chapter playable any time; no shop, timers, energy or paid items; map one tap from questions (test).
+- A surprise dragon look on chapter finish, never advertised on the map (test that no map text promises it).
+- Gemini suggested cutting this (risk of pulling time off practice); kept because David asked to close every gap,
+  built last, and goes to David as a conflict if ChatGPT also says cut.
+
+## Order and size (Claude build days)
+A1 1.5 -> B 2.5 (+ Astra security review) -> C1 1 -> D 3 -> A2 1.5 -> E 1 -> F 1.5 -> G 2 -> H 2.5 -> I 1.5 ->
+L 2 -> C2 1.5 -> K 4.5. Total about 26 days, plus review rounds (~28-30).
 
 ## Risks
-- Supabase load: misses and word results add writes. Mitigation: batching, per-rider caps, 60-day retention.
-- Speech voices vary on iPad; fall back to hiding the 🔊 button when canSpeak() is false.
-- Seeds must stay stable across versions: changing a generator changes old seeds' questions. Store a generator
-  version with each miss; the teacher view shows "question changed" instead of a wrong rebuild when versions differ.
-- CCSS tags are judgement calls: audit pass + listed exceptions.
-- Teacher-written text is the only free text on the server: roster check + safety filter + 140 chars.
+- Supabase writes grow (scores mid-round, flags, word results): batching, per-call clamps, per-rider caps.
+- Speech voices vary on iPad: hide 🔊 when canSpeak() is false.
+- Generator changes change old seeds: gv per skill.
+- Unverified: what p_name joinBadge / post_class_activity send (classApi.ts) and presence Member.name
+  (classLink.ts). Check in B; new RPCs and broadcasts never carry names.
