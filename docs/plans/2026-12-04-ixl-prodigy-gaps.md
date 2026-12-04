@@ -48,8 +48,8 @@ chose Claude threads to build it. One PR per phase, CI green (Chromium + WebKit)
 ## Phase B. Goals (assignments with a target and a day). ~2.5 days
 Data (migration):
 - class_goals: id, class_code, kind slug ^[a-z]{2,12}$ ('math','spell','path','checkin' now; more later),
-  items text[] validated per kind (skill ids exist in a server-side list? no: regex + client check, plus kids'
-  posts are only accepted for skills in a goal), target smallint (math 70..100 default 80; spell 50..100 % known),
+  items text[] validated per kind on the server (slug regex for skills, ^[a-z]{2,16}$ for words) and against the
+  catalog on both devices, target smallint (math 70..100 default 80; spell 50..100 % known),
   due date null, badges int[] null, group_id null, created_at, archived. Max 30 active per class.
 - class_groups: id, class_code, colour from a fixed list (no typing), badges int[]. Max 6. Teacher-only.
 - class_goals_for(code, badge, rider_key): returns whole-class goals and goals naming this badge or its group,
