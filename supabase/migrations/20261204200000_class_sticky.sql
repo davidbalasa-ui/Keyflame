@@ -79,11 +79,11 @@ begin
   end if;
   if jsonb_typeof(p_spots) = 'array' and jsonb_array_length(p_spots) <= 20 then
     for r in select * from jsonb_array_elements(p_spots) loop
-      continue when jsonb_typeof(r) <> 'object'
+      continue when jsonb_typeof(r) is distinct from 'object'
         or coalesce(r ->> 'skill', '') !~ '^[a-z0-9-]{2,32}$'
         or coalesce(r ->> 'kind', '') !~ '^[A-Za-z0-9-]{1,16}$'
-        or jsonb_typeof(r -> 'misses') <> 'number'
-        or jsonb_typeof(r -> 'cleared') <> 'boolean';
+        or jsonb_typeof(r -> 'misses') is distinct from 'number'
+        or jsonb_typeof(r -> 'cleared') is distinct from 'boolean';
       if (select count(*) from class_sticky where rider_id = rid) >= 200
          and not exists (select 1 from class_sticky where rider_id = rid and skill = r ->> 'skill' and kind = r ->> 'kind') then
         continue;

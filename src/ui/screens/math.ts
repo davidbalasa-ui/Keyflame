@@ -11,13 +11,14 @@ import { button, h, replay } from '../dom';
 import { ROUND_SIZE, drillResult, drillState, growthMeter, levelGrid, numberPad, roundDots } from '../drillParts';
 import { sfx } from '../sound';
 import { GRADES, gradeLabel, skillById, skillsIn } from '../../game/mathSkills/catalog';
-import { flushSkillFlags, flushSkillScores, refreshAssignments } from '../classMath';
+import { flushCheckin, flushSkillFlags, flushSkillScores, refreshAssignments } from '../classMath';
 import type { GradeId, MathSkill } from '../../game/mathSkills/types';
 import { MASTERED, type SkillRecord } from '../../game/smartScore';
 import { sheet } from '../picker';
 import { mathSkill, scoreBar } from './mathSkill';
 import { meteorDefense } from './meteor';
 import { justPlayButton } from './mathJust';
+import { checkInButton } from './mathCheckIn';
 import { nextSkill } from '../../game/mathClimb';
 import { pathNext, pathsIn, type MathPath } from '../../game/mathPaths';
 import { freshDue } from '../mathFeed';
@@ -237,7 +238,7 @@ export const mathHome = (root: HTMLElement): (() => void) => {
   const start = (): TabId => (st.assigned && st.grade !== 'facts' && !GRADES.some((g) => g.id === st.grade) ? 'class' : ((st.grade as TabId | undefined) ?? 'facts'));
   root.append(
     topBar(() => go(hub), 'Home'),
-    h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), justPlayButton(), freshButton(), tabRow, body),
+    h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), justPlayButton(), checkInButton(), freshButton(), tabRow, body),
   );
   drawTabs();
   show(start());
@@ -249,6 +250,7 @@ export const mathHome = (root: HTMLElement): (() => void) => {
   });
   void flushSkillScores();
   void flushSkillFlags();
+  void flushCheckin();
   return () => {
     live = false;
     document.body.classList.remove('theme-math');

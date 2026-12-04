@@ -71,3 +71,9 @@
 .tg-std-list { margin: 4px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .tg-std-n { color: var(--muted); white-space: nowrap; }
 .tg-paths { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+
+/* Check-ins (src/ui/teacherCheckins.ts): kids x areas, growth in whole grades, next 3 skills. */
+.tc-cell { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tc-grew { color: #8ce99a; }
+.tc-next { text-align: left !important; white-space: normal !important; min-width: 14em; }
+.tc-skills { color: var(--muted); font-size: 0.85rem; }

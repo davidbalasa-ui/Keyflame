@@ -37,7 +37,7 @@ begin
   if rid is null then
     return 'removed';
   end if;
-  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 30 then
+  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) > 30 then
     return 'ok';
   end if;
   if exists (select 1 from class_word_results where rider_id = rid and updated_at > now() - interval '2 seconds') then
@@ -53,7 +53,7 @@ begin
   for r in select * from jsonb_array_elements(p_rows) loop
     w := r ->> 'w';
     continue when w is null or not (w = any (allowed));
-    continue when jsonb_typeof(r -> 'box') <> 'number' or jsonb_typeof(r -> 'miss') <> 'number';
+    continue when jsonb_typeof(r -> 'box') is distinct from 'number' or jsonb_typeof(r -> 'miss') is distinct from 'number';
     insert into class_word_results (rider_id, word, box, misses, updated_at)
     values (rid, w, least(9, greatest(0, (r ->> 'box')::numeric))::int, least(50, greatest(0, (r ->> 'miss')::numeric))::int, now())
     on conflict (rider_id, word) do update

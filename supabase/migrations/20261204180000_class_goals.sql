@@ -290,7 +290,7 @@ begin
   if rid is null then
     return 'removed';
   end if;
-  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 20 then
+  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) > 20 then
     return 'ok';
   end if;
   if exists (select 1 from class_skill_scores where rider_id = rid and updated_at > now() - interval '2 seconds') then
@@ -299,8 +299,8 @@ begin
   for r in select * from jsonb_array_elements(p_rows) loop
     sk := r ->> 'skill';
     continue when sk is null or sk !~ '^[a-z0-9-]{2,32}$';
-    continue when jsonb_typeof(r -> 'score') <> 'number' or jsonb_typeof(r -> 'best') <> 'number'
-      or jsonb_typeof(r -> 'answered') <> 'number' or jsonb_typeof(r -> 'secs') <> 'number';
+    continue when jsonb_typeof(r -> 'score') is distinct from 'number' or jsonb_typeof(r -> 'best') is distinct from 'number'
+      or jsonb_typeof(r -> 'answered') is distinct from 'number' or jsonb_typeof(r -> 'secs') is distinct from 'number';
     if (select count(*) from class_skill_scores where rider_id = rid) >= 300
        and not exists (select 1 from class_skill_scores where rider_id = rid and skill = sk) then
       continue;

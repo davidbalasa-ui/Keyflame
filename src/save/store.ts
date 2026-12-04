@@ -3,6 +3,7 @@
 
 import type { DayEntry } from '../game/dayLog';
 import type { HandWhy, StickyMap } from '../game/stickySpots';
+import type { AreaId, CheckIn } from '../game/checkIn';
 import type { KeyStats } from '../engine/typing';
 import type { ActivityPost } from '../net/classApi';
 import type { TribeId } from '../game/dragons';
@@ -211,6 +212,8 @@ export interface DrillProgress {
   assigned?: { code: string; items: string[]; at: string | null; goals?: Array<{ id: string; kind: string; items: string[]; target: number; due: string | null; at: string }> };
   /** Math Just Play: the grade chip tapped, the warm-up's result and the climb since (game/mathClimb.ts). Stays on the device. */
   climb?: { x: number; top: number; start: string; placed: string; recent?: string[] };
+  /** Math check-in (game/checkIn.ts): one in progress, and the last result (steps per area, next skills). */
+  checkin?: { run?: CheckIn; chip?: string; last?: { day: string; areas: Record<AreaId, number>; next: string[]; unsent?: boolean } };
 }
 
 export interface StartSpeed {

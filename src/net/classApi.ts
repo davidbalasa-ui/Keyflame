@@ -396,3 +396,21 @@ export interface HelpRow {
 export function teacherHelp(t: TeacherClass): Promise<HelpRow[]> {
   return rpc<HelpRow[]>('teacher_help', { p_code: t.code, p_key: t.key });
 }
+
+export function postCheckin(seat: ClassSeat, areas: Record<string, number>, next: string[]): Promise<RiderStatus | 'bad'> {
+  return rpc<RiderStatus | 'bad'>('post_checkin', { p_code: seat.code, p_badge: seat.badge, p_rider_key: seat.key, p_areas: areas, p_next: next });
+}
+
+export interface CheckinRow {
+  rider_id: string;
+  num: number;
+  frac: number;
+  shape: number;
+  alg: number;
+  next: string[];
+  at: string;
+}
+
+export function teacherCheckins(t: TeacherClass): Promise<CheckinRow[]> {
+  return rpc<CheckinRow[]>('teacher_checkins', { p_code: t.code, p_key: t.key });
+}

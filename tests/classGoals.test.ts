@@ -165,7 +165,7 @@ describe('goals in the database', () => {
   });
 
   it('keeps every new table closed to direct reads', async () => {
-    for (const t of ['class_goals', 'class_groups', 'class_week_counts', 'class_sticky', 'class_help']) {
+    for (const t of ['class_goals', 'class_groups', 'class_week_counts', 'class_sticky', 'class_help', 'class_checkins']) {
       await expect(db.transaction(async (tx) => { await tx.exec('set local role anon'); await tx.query(`select * from ${t}`); })).rejects.toThrow();
     }
   });
@@ -178,7 +178,7 @@ describe('goals in the database', () => {
     expect(await flags([{ skill: 'g3-mult-tens', kind: 'L1', misses: 3, cleared: false, samples: [sample, { ...sample, given: 'Ava<b>', seed: -1, lv: 9, extra: 'x' }, { ...sample, given: '#2' }, sample] }], { skill: 'g3-mult-tens', why: 'misses' })).toBe('ok');
     expect(await flags([], null)).toBe('slow');
     await unslowFlags();
-    expect(await flags([{ skill: 'Bad Id', kind: 'L1', misses: 3, cleared: false, samples: [] }, { skill: 'g3-div', kind: 'L0', misses: 'x', cleared: false }], { skill: 'g3-div', why: 'cry' })).toBe('ok');
+    expect(await flags([{ skill: 'Bad Id', kind: 'L1', misses: 3, cleared: false, samples: [] }, { skill: 'g3-div', kind: 'L0', misses: 'x', cleared: false }, { skill: 'g3-div', kind: 'L1', misses: 3 }], { skill: 'g3-div', why: 'cry' })).toBe('ok');
     expect(await flags([], null, 1, K2)).toBe('removed');
     expect(await one('post_skill_flags', { p_code: 'ZZZZZZ', p_badge: 1, p_rider_key: K1, p_spots: '[]', p_help: null })).toBe('none');
     const rows = await call<{ skill: string; kind: string; misses: number; samples: Array<Record<string, unknown>> }>('teacher_sticky', { p_code: code, p_key: key });
@@ -199,5 +199,21 @@ describe('goals in the database', () => {
     expect(await call('teacher_sticky', { p_code: code, p_key: key })).toEqual([]);
     await expect(call('teacher_sticky', { p_code: code, p_key: 'nope' })).rejects.toThrow();
     await expect(call('teacher_help', { p_code: code, p_key: 'nope' })).rejects.toThrow();
+  });
+
+  it('keeps check-ins as clamped steps and catalog-shaped skill ids, for the teacher only', async () => {
+    const post = (areas: unknown, next: string[], badge = 2, k = K2) => one<string>('post_checkin', { p_code: code, p_badge: badge, p_rider_key: k, p_areas: JSON.stringify(areas), p_next: next });
+    expect(await post({ num: 4, frac: 2, shape: 99, alg: -3 }, ['g3-frac-name', 'Bad Id!', 'g3-frac-name', 'g3-area', 'g3-time'])).toBe('ok');
+    expect(await post({ num: 4, frac: 2, shape: 5, alg: 3 }, [])).toBe('slow');
+    await db.exec(`update class_checkins set at = at - interval '10 minutes'`);
+    expect(await post({ num: 'x', frac: 2, shape: 5, alg: 3 }, [])).toBe('bad');
+    expect(await post({ num: 4 }, [])).toBe('bad');
+    expect(await post({ num: 4, frac: 2, shape: 5, alg: 3 }, [], 2, K1)).toBe('removed');
+    const rows = await call<{ num: number; frac: number; shape: number; alg: number; next: string[] }>('teacher_checkins', { p_code: code, p_key: key });
+    expect(rows.length).toBe(1);
+    expect([rows[0].num, rows[0].frac, rows[0].shape, rows[0].alg]).toEqual([4, 2, 26, 0]);
+    expect(rows[0].next.length).toBeLessThanOrEqual(3);
+    expect(rows[0].next.every((x) => /^[a-z0-9-]+$/.test(x))).toBe(true);
+    await expect(call('teacher_checkins', { p_code: code, p_key: 'nope' })).rejects.toThrow();
   });
 });

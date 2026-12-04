@@ -395,6 +395,32 @@ try {
     await teacher.locator('.ts-help').screenshot({ path: `${SHOTS}/8i-teacher-hand.png` });
     await teacher.locator('.ts-panel').screenshot({ path: `${SHOTS}/8j-teacher-sticky.png` });
   }
+  // Check-in: Ben skips through all four areas; he sees "Start here" skills, and the teacher sees
+  // his row and turns his next 3 skills into a goal for him alone.
+  await mathTab.goto(`http://localhost:${PORT}/math/`);
+  await mathTab.click('.check-in-btn');
+  await mathTab.click('.grade-chip >> nth=2');
+  for (let i = 0; i < 45 && !(await mathTab.locator('.check-in-done').count()); i++) {
+    await mathTab.click('.wu-skip', { timeout: 3000 }).catch(() => {});
+    await mathTab.waitForTimeout(420);
+  }
+  check((await mathTab.locator('.ci-skill').count()) >= 1, 'after the check-in Ben sees skills to start with, and no grade band');
+  check(!/Grade \d/.test((await mathTab.locator('main').textContent()) ?? ''), 'the kid’s check-in result shows no grade');
+  if (SHOTS) await shot(mathTab, '8l-phone-checkin-done');
+  let ciRow = 0;
+  for (let i = 0; i < 12 && !ciRow; i++) {
+    await teacher.getByRole('tab', { name: 'Live' }).click();
+    await teacher.getByRole('tab', { name: 'Progress' }).click();
+    ciRow = await teacher.locator('.tc-table tbody tr', { hasText: 'Ben' }).count();
+    if (!ciRow) await teacher.waitForTimeout(1000);
+  }
+  check(ciRow === 1, 'the teacher sees Ben’s check-in');
+  const goalsBefore = await teacher.locator('.tg-goal').count();
+  await teacher.locator('.tc-table tbody tr', { hasText: 'Ben' }).locator('.tc-make').click();
+  await teacher.waitForFunction((n) => document.querySelectorAll('.tg-goal').length === n + 1, goalsBefore, { timeout: 8000 }).catch(() => {});
+  check((await teacher.locator('.tg-goal').count()) === goalsBefore + 1, 'one tap turns Ben’s next skills into a goal for him');
+  if (SHOTS) await teacher.locator('.tc-panel').screenshot({ path: `${SHOTS}/8m-teacher-checkins.png` });
+
   // Spelling: Ben plays the class list (spelling every word wrong); the teacher sees his misses.
   await mathTab.goto(`http://localhost:${PORT}/spelling/`);
   await mathTab.waitForSelector('.rt-class-btn', { timeout: 6000 });

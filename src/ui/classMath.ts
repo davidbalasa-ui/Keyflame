@@ -3,7 +3,7 @@
 // id and the numbers go, under the rider's badge; never the rider's name.
 
 import { cleanSkills, safeWords } from '../game/assignments';
-import { classAssignments, classGoalsFor, postSkillFlags, postSkillScore, postSkillScores, postWordResults, type KidGoal, type ScorePost } from '../net/classApi';
+import { classAssignments, classGoalsFor, postCheckin, postSkillFlags, postSkillScore, postSkillScores, postWordResults, type KidGoal, type ScorePost } from '../net/classApi';
 import { cleanGoals, goalSkills } from '../game/goals';
 import { HAND_MINUTES, stickyRows } from '../game/stickySpots';
 import type { Profile } from '../save/store';
@@ -201,5 +201,23 @@ export async function flushSkillFlags(): Promise<void> {
     }
   } finally {
     flushingFlags = false;
+  }
+}
+
+/** Sends a finished check-in (four step numbers and up to 3 skill ids) once. */
+export async function flushCheckin(): Promise<void> {
+  for (const p of allRiders()) {
+    const seat = riderSeat(p);
+    const last = p.math?.checkin?.last;
+    if (!seat || !last?.unsent) continue;
+    try {
+      const status = await postCheckin(seat, last.areas, last.next);
+      if (status === 'ok' || status === 'bad') {
+        delete last.unsent;
+        persist();
+      }
+    } catch {
+      return;
+    }
   }
 }

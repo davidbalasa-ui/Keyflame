@@ -7,6 +7,7 @@ import { lastActive, mergeRoster, nextBadge, riderNotes, ridersCsv, spacedCode, 
 import { removeRider, teacherRiderActivity, teacherRiders, teacherWeeks, type ActivityRow, type RiderRow, type TeacherClass, type WeekRow } from '../../net/classApi';
 import { mathSpellingPanel } from '../teacherMath';
 import { stickyPanel } from '../teacherSticky';
+import { checkinsPanel } from '../teacherCheckins';
 import { button, h, pct } from '../dom';
 import { badgeWord } from '../../game/badgeWord';
 import { joinLink } from '../../game/wing';
@@ -466,6 +467,7 @@ export function progressPanel(t: TeacherClass, rosterChanged: () => void): { el:
   const kidList = (): Array<{ id: string; badge: number; name: string }> => rows().flatMap((r) => (r.rider ? [{ id: r.rider.id, badge: r.badge, name: nameOf(r) }] : []));
   const mathPanel = mathSpellingPanel(t, kidList, isFamily(t));
   const sticky = stickyPanel(t, kidList, isFamily(t));
+  const checkins = checkinsPanel(t, kidList, isFamily(t), () => mathPanel.refresh());
 
   const drawTable = (): void => {
     sortBar.replaceChildren(
@@ -494,6 +496,7 @@ export function progressPanel(t: TeacherClass, rosterChanged: () => void): { el:
         drawTable();
         mathPanel.refresh();
         sticky.refresh();
+        checkins.refresh();
       })
       .catch(() => {
         status.textContent = 'Can’t reach Keyflame right now. Check the Wi-Fi.';
@@ -549,6 +552,7 @@ export function progressPanel(t: TeacherClass, rosterChanged: () => void): { el:
     ),
     mathPanel.el,
     sticky.el,
+    checkins.el,
   );
   refresh();
   const timer = window.setInterval(() => {
