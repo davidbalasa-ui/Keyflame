@@ -34,8 +34,8 @@ export function praiseLine(t: RoundTally, climb?: { from: number; to: number }, 
   // Spelling's help is a look at the word, then the same word again.
   if (help === 'word' && t.usedSteps >= 2) return `You studied the word and got it ${t.usedSteps} times.`;
   if (help === 'word' && t.usedSteps === 1) return 'You studied the word and then spelled it.';
-  if (t.usedSteps >= 2) return `You used the steps and got ${t.usedSteps} right after them.`;
-  if (t.usedSteps === 1) return 'You used the steps and got the next one right.';
+  if (t.usedSteps >= 2) return `After the steps, you got ${t.usedSteps} right.`;
+  if (t.usedSteps === 1) return 'After the steps, you got the next one right.';
   if (t.comebacks >= 2) return `You bounced back after a miss ${t.comebacks} times.`;
   if (climb && climb.to - climb.from >= 10) return `You climbed ${climb.to - climb.from} points by sticking with it.`;
   if (t.bestRun >= 5) return `${t.bestRun} right in a row. Your practice is paying off.`;

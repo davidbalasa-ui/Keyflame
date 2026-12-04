@@ -3,7 +3,7 @@
 // climbing. Only the grade chip and scores are kept, and only on this device.
 
 import { START_CHIPS, newClimb, placementAnswer, placementDone, placementPick, placementResult, startPlacement, PLACEMENT_SIZE } from '../../game/mathClimb';
-import { recordDrill } from '../../game/progress';
+import { drillPoints, recordDrill } from '../../game/progress';
 import { today } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h } from '../dom';
@@ -114,6 +114,8 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
     placementAnswer(pl, ok);
     if (ok) {
       right++;
+      // The Strength bar fills as the warm-up goes, like every other round.
+      meter.update(drillPoints(right, 0));
       sfx.coin();
       cardHost.classList.add('right');
     } else sfx.click();
