@@ -328,7 +328,7 @@ for (const size of SIZES) {
     await page.getByRole('button', { name: 'Jump on 10' }).click();
     await page.getByRole('button', { name: 'Jump on 10' }).click();
     const at = (await page.locator('.mt-said').first().textContent()) ?? '';
-    if (at !== `${first} → ${Math.min(100, first + 20)}`) failures.push(`${label}: number line says "${at}" after two +10 jumps from ${first}`);
+    if (at !== `${first} → ${first + 20}`) failures.push(`${label}: number line says "${at}" after two +10 jumps from ${first}`);
     await page.getByRole('button', { name: '🧱 Blocks' }).click();
     const t0 = Math.floor(first / 10) % 10;
     const o0 = first % 10;

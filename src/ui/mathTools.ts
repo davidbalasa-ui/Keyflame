@@ -43,6 +43,8 @@ function numberLine(first: number): HTMLElement {
     hundred.forEach((b) => (b.hidden = max < 1000));
   };
   const jump = (d: number): void => {
+    // Jumping past the end makes the line longer (0–20 → 0–100 → 0–1000), never a silent stop.
+    if (at + d > max && max < 1000) max = rangeFor(at + d);
     const to = Math.max(0, Math.min(max, at + d));
     if (to === at) return;
     jumps.push([at, to]);
