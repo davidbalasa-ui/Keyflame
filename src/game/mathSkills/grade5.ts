@@ -7,6 +7,21 @@ const num = (value: number, steps: string[], text: string, big?: string, extra: 
 const dec = (value: number, steps: string[], text: string, big?: string): Problem => ({ text, big, answer: { kind: 'num', value: tidy(value), keys: ['.'] }, steps });
 const D = [2, 3, 4, 5, 6, 8, 10, 12];
 
+/**
+ * Partial quotients, a place at a time: for 1,288 ÷ 23, "23 × 50 = 1,150, 138 left", then
+ * "23 × 6 = 138, 0 left", then "50 + 6 = 56". Kids can do every line on their own.
+ */
+export function divSteps(n: number, b: number): string[] {
+  const q = Math.floor(n / b);
+  const parts = String(q).split('').map((d, i, all) => Number(d) * 10 ** (all.length - 1 - i)).filter((x) => x > 0);
+  let left = n;
+  const lines = parts.map((part) => {
+    left -= b * part;
+    return `${b} × ${show(part)} = ${show(b * part)}, ${show(left)} left`;
+  });
+  return [`How many ${b}s fit? Take big chunks first.`, ...lines, parts.length > 1 ? `${parts.map(show).join(' + ')} = ${show(q)}` : show(q)];
+}
+
 export const GRADE5: MathSkill[] = [
   {
     id: 'g5-mult', grade: '5', strand: 'Multiply and divide', title: 'Multiply multi-digit numbers', sample: '427 × 36',
@@ -22,7 +37,7 @@ export const GRADE5: MathSkill[] = [
     gen: (r, lv) => {
       const b = int(r, 11, lv ? 99 : 30);
       const q = int(r, 11, lv === 2 ? 999 : 99);
-      return num(q, [`Estimate how many ${b}s fit, place by place.`, `Check: ${q} × ${b} = ${show(q * b)}`, `${q}`], 'Divide.', `${show(b * q)} ÷ ${b}`);
+      return num(q, divSteps(b * q, b), 'Divide.', `${show(b * q)} ÷ ${b}`);
     },
   },
   {
@@ -81,9 +96,12 @@ export const GRADE5: MathSkill[] = [
   {
     id: 'g5-dec-round', grade: '5', strand: 'Decimals', title: 'Round decimals', sample: '3.468 → 3.47',
     gen: (r) => {
-      const n = int(r, 1000, 99999) / 1000;
+      const t = int(r, 1000, 99999);
+      const n = t / 1000;
       const [to, places] = pick(r, [['whole number', 0], ['tenth', 1], ['hundredth', 2]] as const);
-      const v = Math.round(n * 10 ** places) / 10 ** places;
+      // Round the whole thousandths, not the decimal: 1.005 * 100 is 100.49999 in floating point.
+      const d = 10 ** (3 - places);
+      const v = (Math.floor(t / d) + (2 * (t % d) >= d ? 1 : 0)) / 10 ** places;
       return dec(v, [`Look one place past the ${to}: 5 or more rounds up.`, show(v)], `Round to the nearest ${to}.`, show(n));
     },
   },
