@@ -297,3 +297,6 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
 .goal-count { margin-left: auto; color: var(--muted); font-weight: 600; }
 .skill-goal { display: inline-block; align-self: flex-start; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: rgba(255, 224, 102, 0.16); color: #ffe066; font-size: 0.75rem; font-weight: 700; }
 .skill-goal.done { background: rgba(140, 233, 154, 0.2); color: #8ce99a; }
+
+/* 🔊 Hear it (src/ui/speech.ts): a quiet square button beside Example and Hint. */
+.mp-hear { min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 1.15rem; }

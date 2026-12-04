@@ -23,29 +23,8 @@ import { sfx } from '../sound';
 import { powerDragon, runeSvg } from '../spellFx';
 import { hub, refreshEmbers, topBar } from './hub';
 
-/** True when this browser can read words out loud. */
-export const canSpeak = (): boolean => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
-
-let voice: SpeechSynthesisVoice | null | undefined;
-function pickVoice(): SpeechSynthesisVoice | null {
-  if (voice !== undefined) return voice;
-  const all = speechSynthesis.getVoices();
-  if (!all.length) return null;
-  voice = all.find((v) => v.lang === 'en-US' && v.localService) ?? all.find((v) => v.lang.startsWith('en') && v.localService) ?? all.find((v) => v.lang.startsWith('en')) ?? null;
-  return voice;
-}
-
-/** Says a word slowly. Safari only allows the first one from a tap, which is how every round starts. */
-export function sayWord(word: string): void {
-  if (!canSpeak()) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(word);
-  u.lang = 'en-US';
-  u.rate = 0.8;
-  const v = pickVoice();
-  if (v) u.voice = v;
-  speechSynthesis.speak(u);
-}
+export { canSpeak, sayWord } from '../speech';
+import { canSpeak, sayWord } from '../speech';
 
 const THEME = ['theme-spelling', 'theme-rune'];
 

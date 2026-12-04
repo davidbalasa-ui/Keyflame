@@ -61,3 +61,12 @@
 .ts-right { color: #8ce99a; font-weight: 700; }
 .ts-steps { margin: 4px 0 0; padding-left: 20px; }
 .ts-q details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+
+/* Standards (teacher only): codes in the picker and a short report under the goals. */
+.tg-std-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.tg-std-input { width: 12em; max-width: 100%; }
+.tms-std { display: block; color: #a5d8ff; font-size: 0.78rem; }
+.tg-std-report { margin-top: 10px; padding: 8px 10px; border-radius: 12px; border: 2px solid var(--line); }
+.tg-std-report summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.tg-std-list { margin: 4px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.tg-std-n { color: var(--muted); white-space: nowrap; }

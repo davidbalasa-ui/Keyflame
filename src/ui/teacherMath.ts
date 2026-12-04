@@ -8,7 +8,8 @@ import { MAX_ASSIGNED_SKILLS, cleanSkills, cleanWords } from '../game/assignment
 import {
   DEFAULT_TARGET, KNOWN_WORD_BOX, goalKids, goalTitle, MATH_TARGETS, MAX_GOALS, SPELL_TARGETS, boardCounts, goalStatus, knownKind, nextSchoolDays, scoreBand, teacherDayLabel, timeLabel, type GoalStatus,
 } from '../game/goals';
-import { GRADES, skillById, skillsIn } from '../game/mathSkills/catalog';
+import { GRADES, SKILLS, skillById, skillsIn } from '../game/mathSkills/catalog';
+import { CCSS, CCSS_NOTICE } from '../game/mathSkills/ccss';
 import type { GradeId } from '../game/mathSkills/types';
 import {
   archiveGoal, saveGoal, saveGroup, teacherGoals, teacherGroups, teacherScoresFor, teacherWordResults, type WordResultRow, type GoalDraft, type GoalRow, type GoalScoreRow, type GroupColour, type GroupRow, type TeacherClass,
@@ -26,6 +27,10 @@ export const COLOURS: Array<{ id: GroupColour; label: string; dot: string }> = [
   { id: 'purple', label: 'Purple', dot: '#d0bfff' },
   { id: 'silver', label: 'Silver', dot: '#ced4da' },
 ];
+/** Teacher-only: show Common Core codes in the skill picker (remembered while the page is open). */
+let showStd = false;
+let stdFilter = '';
+
 const colourOf = (id: GroupColour): (typeof COLOURS)[number] => COLOURS.find((c) => c.id === id) ?? COLOURS[0];
 
 export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: boolean): { el: HTMLElement; refresh: () => void } {
@@ -153,6 +158,38 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
     );
   };
 
+  // Teacher-only: the standards in the active math goals, each with how many kids reached its target.
+  const stdBox = h('details', { class: 'tg-std-report', hidden: true });
+  const drawStandards = (active: GoalRow[]): void => {
+    const by = new Map<string, { about: string; kids: Set<string>; reached: Set<string> }>();
+    for (const g of active) {
+      if (g.kind === 'spell') continue;
+      const forKids = goalKids(g, kids(), groups);
+      for (const id of g.items) {
+        const std = CCSS[id];
+        if (!std) continue;
+        const e = by.get(std[0]) ?? { about: std[1], kids: new Set<string>(), reached: new Set<string>() };
+        for (const k of forKids) {
+          e.kids.add(k.id);
+          const best = scores.find((r) => r.rider_id === k.id && r.skill === id)?.best ?? 0;
+          if (best >= g.target) e.reached.add(k.id);
+        }
+        by.set(std[0], e);
+      }
+    }
+    stdBox.hidden = family || !by.size;
+    const rows = [...by.entries()].sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }));
+    stdBox.replaceChildren(
+      h('summary', {}, h('strong', {}, '📐 Standards in these goals')),
+      h(
+        'ul',
+        { class: 'tg-std-list' },
+        ...rows.map(([code, e]) => h('li', {}, h('b', {}, code), ` ${e.about} `, h('span', { class: 'tg-std-n' }, `${e.reached.size} of ${e.kids.size} reached`))),
+      ),
+      h('p', { class: 'fine' }, CCSS_NOTICE),
+    );
+  };
+
   const statusFor = (g: GoalRow, k: Kid): GoalStatus => {
     if (g.kind === 'spell') {
       const mine = wordRows.filter((r) => r.rider_id === k.id);
@@ -193,6 +230,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
       det.addEventListener('toggle', () => (det.open ? open.add(g.id) : open.delete(g.id)));
       return det;
     };
+    drawStandards(active);
     list.replaceChildren(
       ...(active.length ? active.map(card) : [h('p', { class: 'fine tg-empty' }, 'No goals yet. Tap ＋ New goal to give skills a target and a day.')]),
       ...(done.length ? [h('h3', { class: 'tg-done-title' }, 'Put away'), ...done.map(card)] : []),
@@ -283,6 +321,20 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
     const chip = (label: string, on: boolean, onTap: () => void, extra: Record<string, string> = {}): HTMLElement =>
       button(label, onTap, `seg-btn${on ? ' on' : ''}`, { 'aria-pressed': String(on), ...extra });
     const items = (): string[] => (d.kind === 'spell' ? cleanWords(wordBox.value).words : d.items);
+    // Standards filter: a code start like "4.NF" or "6.EE" shows matching skills from every grade.
+    const stdInput = h('input', { type: 'text', class: 'label-input tg-std-input', maxlength: 16, placeholder: 'Code, like 4.NF', 'aria-label': 'Filter by standard code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', value: stdFilter }) as HTMLInputElement;
+    stdInput.addEventListener('input', () => {
+      stdFilter = stdInput.value;
+      const at = stdInput.selectionStart;
+      draw();
+      stdInput.focus();
+      if (at !== null) stdInput.setSelectionRange(at, at);
+    });
+    const pickable = () => {
+      const f = stdFilter.trim().toUpperCase();
+      if (!showStd || family || !f) return skillsIn(grade);
+      return SKILLS.filter((s) => CCSS[s.id]?.[0].toUpperCase().startsWith(f));
+    };
 
     const draw = (): void => {
       const days = nextSchoolDays(new Date());
@@ -320,14 +372,23 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
                     })
                   : [h('small', { class: 'fine' }, 'No skills yet. Pick some below.')]),
               ),
-              h('div', { class: 'seg small tms-grades', role: 'group', 'aria-label': 'Grade' }, ...GRADES.map((x) => chip(x.short, x.id === grade, () => ((grade = x.id), draw()), { 'aria-label': x.label }))),
+              h('div', { class: 'seg small tms-grades', role: 'group', 'aria-label': 'Grade' }, ...GRADES.map((x) => chip(x.short, x.id === grade && !(showStd && stdFilter), () => ((grade = x.id), (stdFilter = ''), draw()), { 'aria-label': x.label }))),
+              family
+                ? ''
+                : h(
+                    'div',
+                    { class: 'tg-std-bar' },
+                    chip('📐 Standards', showStd, () => ((showStd = !showStd), draw()), { 'aria-label': 'Show Common Core standards' }),
+                    showStd ? stdInput : '',
+                  ),
               h(
                 'div',
                 { class: 'tms-picker' },
-                ...skillsIn(grade).map((s) => {
+                ...pickable().map((s) => {
                   const on = d.items.includes(s.id);
+                  const std = showStd && !family ? CCSS[s.id] : undefined;
                   return button(
-                    h('span', {}, h('strong', {}, s.title), h('small', {}, s.sample)),
+                    h('span', {}, h('strong', {}, s.title), h('small', {}, s.sample), std ? h('small', { class: 'tms-std' }, `${std[0]} · ${std[1]}`) : ''),
                     () => {
                       if (on) d.items = d.items.filter((x) => x !== s.id);
                       else if (d.items.length < MAX_ASSIGNED_SKILLS) d.items = [...d.items, s.id];
@@ -446,6 +507,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
     status,
     editor,
     list,
+    stdBox,
     groupsBox,
   );
   refresh();

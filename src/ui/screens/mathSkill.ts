@@ -13,6 +13,8 @@ import { button, h, keepFocus, replay, svg } from '../dom';
 import { drillResult, drillState, growthMeter } from '../drillParts';
 import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { sfx } from '../sound';
+import { canSpeak, hush, speak } from '../speech';
+import { speakMath, speakSteps } from '../../game/mathSpeech';
 import { flushSkillScores } from '../classMath';
 import { feedFor, gradeUp } from '../mathFeed';
 import { refreshEmbers, topBar } from './hub';
@@ -90,7 +92,27 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
   const hintLine = h('p', { class: 'mp-hint-line', 'aria-live': 'polite', hidden: true });
   const hintBtn = button('💡 Hint', () => showHint(), 'btn ghost small mp-hint');
   const exampleBtn = button('📖 Example', () => showExample(), 'btn ghost small mp-example-btn', { 'aria-label': 'See an example' });
-  const tools = h('div', { class: 'mp-tools' }, streakPill, exampleBtn, hintBtn);
+  // 🔊 Hear it: reads what is on screen (the question, the example's steps so far, or the steps after
+  // a miss). Only ever on a tap; hidden where the sound is off or the words would read badly.
+  let exampleShown: { p: Problem; steps: () => number } | null = null;
+  const canHear = canSpeak() && p.settings.sound !== false;
+  const hearText = (): string | null => {
+    if (!howTo.hidden) return speakSteps(problem, true);
+    if (exampleShown) {
+      const q = speakMath(exampleShown.p);
+      const st = speakSteps({ ...exampleShown.p, steps: exampleShown.p.steps.slice(0, exampleShown.steps()) }, false);
+      return q && st !== null ? `${q} ${st}` : q;
+    }
+    return speakMath(problem);
+  };
+  const hearBtn = button('🔊', () => {
+    const t = hearText();
+    if (t) speak(t);
+  }, 'btn ghost small mp-hear', { 'aria-label': 'Hear it', title: 'Hear it' });
+  const drawHear = (): void => {
+    hearBtn.hidden = !canHear || !hearText();
+  };
+  const tools = h('div', { class: 'mp-tools' }, streakPill, hearBtn, exampleBtn, hintBtn);
   const drawStreak = (): void => {
     streakPill.hidden = streak < 3;
     streakPill.textContent = `🔥 ${streak} in a row`;
@@ -176,6 +198,8 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
       nextBtn.focus();
     };
     exampleStep = step;
+    exampleShown = { p: ex, steps: () => stepsShown(ex.steps.length, taps) };
+    hush();
     draw();
     cardHost.classList.remove('right');
     cardHost.replaceChildren(h('span', { class: 'mp-again-tag mp-ex-tag' }, '📖 Example'), problemCard(ex));
@@ -183,6 +207,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     padHost.style.minHeight = padHost.offsetHeight ? `${padHost.offsetHeight}px` : '';
     padHost.replaceChildren(panel);
     cardHost.scrollTop = 0;
+    drawHear();
     nextBtn.focus();
   };
   const yourTurn = (): void => {
@@ -195,6 +220,8 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
 
   const next = (): void => {
     exampleStep = null;
+    exampleShown = null;
+    hush();
     exampleBtn.hidden = false;
     howTo.hidden = true;
     busy = false;
@@ -228,6 +255,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     cardHost.scrollTop = 0;
+    drawHear();
     keepFocus(cardHost);
   };
   const roundOver = (): boolean => !!feed.limit && answered >= feed.limit;
@@ -302,6 +330,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     padHost.style.minHeight = `${padHost.offsetHeight}px`;
     padHost.replaceChildren(howTo);
     howTo.hidden = false;
+    drawHear();
     (howTo.querySelector('.mp-gotit') as HTMLButtonElement | null)?.focus();
   };
 

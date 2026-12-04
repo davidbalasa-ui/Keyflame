@@ -272,6 +272,14 @@ try {
     await teacher.waitForSelector('.tg-editor:not([hidden])');
   };
   await newGoal();
+  // Standards (teacher only): codes show in the picker, and a code start finds skills in any grade.
+  await teacher.locator('.tg-editor .seg-btn', { hasText: 'Standards' }).click();
+  await teacher.fill('.tg-std-input', '4.NF');
+  const nf = await teacher.locator('.tg-editor .tms-picker .tms-std').allTextContents();
+  check(nf.length >= 5 && nf.every((t) => t.startsWith('4.NF')), `the standards filter finds grade 4 fraction skills (${nf.length})`);
+  if (SHOTS) await teacher.locator('.tg-editor').screenshot({ path: `${SHOTS}/8k-teacher-standards.png` });
+  await teacher.fill('.tg-std-input', '');
+  await teacher.locator('.tg-editor .seg-btn', { hasText: 'Standards' }).click();
   await teacher.locator('.tg-editor .tms-grades').getByRole('button', { name: 'Grade 3' }).click();
   await teacher.click('.tg-editor .tms-picker .tms-skill >> nth=0');
   const assigned = await teacher.locator('.tg-editor .tms-picker .tms-skill >> nth=0 >> strong').textContent();
@@ -378,6 +386,7 @@ try {
     if (!spot) await teacher.waitForTimeout(1000);
   }
   check(spot === 1, 'the teacher sees Ben’s sticky spot on the class goal skill');
+  check(/3\.OA\.C\.7 .* of \d+ reached/.test((await teacher.locator('.tg-std-report').textContent()) ?? ''), 'the standards report lists the goal’s standard with how many reached it');
   const spotEl = teacher.locator('.ts-spot', { hasText: assigned.trim() }).first();
   await spotEl.locator('summary').first().click();
   check(/Ben said 1/.test(await spotEl.textContent()) && /Answer \d/.test(await spotEl.textContent()), 'the sticky spot shows the question, Ben’s answer and the right one');
