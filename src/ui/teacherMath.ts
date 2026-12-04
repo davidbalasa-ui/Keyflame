@@ -497,6 +497,51 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
     editor.scrollIntoView({ block: 'nearest' });
   };
 
+  // Paper copies: a class page (every active goal with each kid's status) and one page per kid.
+  const print = (): void => {
+    const active = goals.filter((g) => !g.archived_at && knownKind(g.kind));
+    const roster = kids().sort((a, b) => a.badge - b.badge);
+    const word = (s: GoalStatus): string => (s === 'reached' ? 'Reached ✓' : s === 'working' ? 'Working' : 'Not started');
+    const classPage = h(
+      'div',
+      { class: 'tp-page' },
+      h('p', { class: 'tp-note no-print' }, 'From a Keyflame icon on an iPad home screen, open keyflame.org in Safari to print.'),
+      h('h1', {}, family ? 'Family goals' : 'Class goals'),
+      h('p', {}, new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })),
+      ...active.map((g) => {
+        const forKids = goalKids(g, roster, groups);
+        return h(
+          'section',
+          { class: 'tp-goal' },
+          h('h2', {}, `${goalTitle(g)} · ${g.kind === 'spell' ? `${g.target}% of words` : `get to ${g.target}`}`),
+          h('table', { class: 'tp-table' }, h('tbody', {}, ...forKids.map((k) => h('tr', {}, h('th', {}, `#${k.badge} ${k.name}`), h('td', {}, word(statusFor(g, k))))))),
+        );
+      }),
+    );
+    const kidPage = (k: Kid): HTMLElement =>
+      h(
+        'div',
+        { class: 'tp-page tp-kid' },
+        h('h1', {}, k.name || `#${k.badge}`),
+        ...active
+          .filter((g) => goalKids(g, [k], groups).length)
+          .map((g) =>
+            h(
+              'section',
+              { class: 'tp-goal' },
+              h('h2', {}, `${goalTitle(g)} · ${word(statusFor(g, k))}`),
+              g.kind === 'spell'
+                ? h('p', {}, `${wordRows.filter((r) => r.rider_id === k.id && g.items.includes(r.word) && r.box >= KNOWN_WORD_BOX).length} of ${g.items.length} words known`)
+                : h('table', { class: 'tp-table' }, h('tbody', {}, ...g.items.map((id) => {
+                    const r = scores.find((x) => x.rider_id === k.id && x.skill === id);
+                    return h('tr', {}, h('th', {}, skillById(id)?.title ?? id), h('td', {}, r ? `best ${r.best}` : 'not started'));
+                  }))),
+            ),
+          ),
+      );
+    void import('./screens/teacherDashboard').then((m) => m.printView(h('div', { class: 'tp-pages' }, classPage, ...roster.map(kidPage))));
+  };
+
   const refresh = (): void => {
     Promise.all([teacherGoals(t), family ? Promise.resolve([] as GroupRow[]) : teacherGroups(t).catch(() => [] as GroupRow[])])
       .then(async ([gs, grs]) => {
@@ -519,7 +564,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
   const el = h(
     'section',
     { class: 'board-panel tms-panel' },
-    h('div', { class: 'board-head' }, h('h2', {}, '🎯 Math and Spelling goals'), family ? '' : button('📽 Class review', () => void import('./classReview').then((m) => m.openClassReview()), 'btn ghost small tg-review'), newBtn),
+    h('div', { class: 'board-head' }, h('h2', {}, '🎯 Math and Spelling goals'), button('🖨 Print', print, 'btn ghost small tg-print'), family ? '' : button('📽 Class review', () => void import('./classReview').then((m) => m.openClassReview()), 'btn ghost small tg-review'), newBtn),
     status,
     editor,
     list,

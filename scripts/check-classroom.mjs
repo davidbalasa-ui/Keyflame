@@ -408,6 +408,12 @@ try {
   check(/6 groups of 7/.test(await teacher.locator('.cr-own-card').textContent()), 'the teacher’s own question shows on the board');
   await teacher.click('.cr-close');
   check((await teacher.locator('.cr-overlay').count()) === 0, 'Close leaves Class review');
+  // Printouts: a class page and a page per student.
+  await teacher.click('.tg-print');
+  await teacher.waitForSelector('.print-sheet .tp-page', { timeout: 5000 });
+  check((await teacher.locator('.print-sheet .tp-kid').count()) >= 2, 'Print makes a class page and one page per student');
+  if (SHOTS) await teacher.locator('.print-sheet').screenshot({ path: `${SHOTS}/8o-teacher-print.png` });
+  await teacher.locator('.print-bar').getByRole('button', { name: 'Close' }).click();
   // The kid's class tab shows one shared number for the week, never per kid.
   await mathTab.goto(`http://localhost:${PORT}/math/`);
   await mathTab.waitForSelector('.class-week:not([hidden])', { timeout: 6000 }).catch(() => {});

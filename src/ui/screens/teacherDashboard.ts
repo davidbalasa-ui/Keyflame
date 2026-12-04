@@ -366,7 +366,7 @@ export function download(name: string, text: string, type = 'text/csv'): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function printView(...content: HTMLElement[]): void {
+export function printView(...content: HTMLElement[]): void {
   const close = (): void => {
     sheet.remove();
     document.body.classList.remove('printing');
