@@ -3,8 +3,9 @@
 // id and the numbers go, under the rider's badge; never the rider's name.
 
 import { cleanSkills, safeWords } from '../game/assignments';
-import { classAssignments, classGoalsFor, postSkillScore, postSkillScores, postWordResults, type KidGoal, type ScorePost } from '../net/classApi';
+import { classAssignments, classGoalsFor, postSkillFlags, postSkillScore, postSkillScores, postWordResults, type KidGoal, type ScorePost } from '../net/classApi';
 import { cleanGoals, goalSkills } from '../game/goals';
+import { HAND_MINUTES, stickyRows } from '../game/stickySpots';
 import type { Profile } from '../save/store';
 import { allRiders, persist } from './app';
 import { riderSeat } from './classTrack';
@@ -155,5 +156,50 @@ export async function flushWordResults(): Promise<void> {
     }
   } finally {
     flushingWords = false;
+  }
+}
+
+let flushingFlags = false;
+
+/**
+ * Sends sticky spots that changed and a fresh "needs a hand" moment (seeds and numbers only, no
+ * names). A help flag older than 15 minutes is dropped: the teacher only sees it while it matters.
+ */
+export async function flushSkillFlags(): Promise<void> {
+  if (flushingFlags) return;
+  flushingFlags = true;
+  try {
+    for (const p of allRiders()) {
+      const seat = riderSeat(p);
+      const st = p.math;
+      if (!seat || !st) continue;
+      for (let guard = 0; guard < 10; guard++) {
+        const now = Date.now();
+        if (st.help?.unsent && now - st.help.at > HAND_MINUTES * 60e3) delete st.help.unsent;
+        const spots = st.sticky ? stickyRows(st.sticky, now) : [];
+        const help = st.help?.unsent ? { skill: st.help.skill, why: st.help.why } : null;
+        if (!spots.length && !help) break;
+        let status: string;
+        try {
+          status = await postSkillFlags(seat, spots, help);
+        } catch {
+          return;
+        }
+        if (status === 'slow') {
+          await wait(2200);
+          continue;
+        }
+        if (status !== 'ok') break;
+        for (const s of spots) {
+          const rec = st.sticky?.[`${s.skill}|${s.kind}`];
+          if (rec) delete rec.unsent;
+        }
+        if (help && st.help) delete st.help.unsent;
+        persist();
+        await wait(2100);
+      }
+    }
+  } finally {
+    flushingFlags = false;
   }
 }

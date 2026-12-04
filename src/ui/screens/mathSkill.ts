@@ -240,7 +240,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     praise.textContent = text;
     replay(praise, 'show');
   };
-  const onAnswer = (ok: boolean): void => {
+  const onAnswer = (ok: boolean, given = ''): void => {
     if (busy) return;
     busy = true;
     area.lock(true);
@@ -250,7 +250,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     const wasMiss = run.lastMiss;
     tallyAnswer(tally, ok, afterSteps, run);
     afterSteps = false;
-    const res = feed.answer(ok, hinted);
+    const res = feed.answer(ok, hinted, { problem, given });
     hintBtn.hidden = true;
     streak = ok ? streak + 1 : 0;
     missRow = ok ? 0 : missRow + 1;

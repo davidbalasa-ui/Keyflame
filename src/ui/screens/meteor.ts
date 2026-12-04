@@ -146,14 +146,14 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     window.setTimeout(() => (beam.hidden = true), 420);
   };
 
-  const onAnswer = (ok: boolean): void => {
+  const onAnswer = (ok: boolean, given = ''): void => {
     if (over || paused) return;
     paused = true;
     area.lock(true);
     answered++;
     tallyAnswer(tally, ok, afterSteps, run);
     afterSteps = false;
-    const res = feed.answer(ok);
+    const res = feed.answer(ok, false, { problem, given });
     if (res.newGrade) {
       sfx.fanfare();
       gradeUp(sky, res.newGrade);

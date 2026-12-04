@@ -359,3 +359,40 @@ export interface WordResultRow {
 export function teacherWordResults(t: TeacherClass): Promise<WordResultRow[]> {
   return rpc<WordResultRow[]>('teacher_word_results', { p_code: t.code, p_key: t.key });
 }
+
+/** One sticky spot (a kind of question a kid keeps missing) for the wing. Numbers and seeds only. */
+export interface SpotPost {
+  skill: string;
+  kind: string;
+  misses: number;
+  cleared: boolean;
+  samples: Array<{ seed: number; lv: number; story: boolean; gv: number; given: string }>;
+}
+
+export function postSkillFlags(seat: ClassSeat, spots: SpotPost[], help: { skill: string; why: string } | null): Promise<RiderStatus> {
+  return rpc<RiderStatus>('post_skill_flags', { p_code: seat.code, p_badge: seat.badge, p_rider_key: seat.key, p_spots: spots, p_help: help });
+}
+
+export interface StickyRow {
+  rider_id: string;
+  skill: string;
+  kind: string;
+  misses: number;
+  samples: SpotPost['samples'];
+  updated_at: string;
+}
+
+export function teacherSticky(t: TeacherClass): Promise<StickyRow[]> {
+  return rpc<StickyRow[]>('teacher_sticky', { p_code: t.code, p_key: t.key });
+}
+
+export interface HelpRow {
+  rider_id: string;
+  skill: string;
+  why: string;
+  at: string;
+}
+
+export function teacherHelp(t: TeacherClass): Promise<HelpRow[]> {
+  return rpc<HelpRow[]>('teacher_help', { p_code: t.code, p_key: t.key });
+}

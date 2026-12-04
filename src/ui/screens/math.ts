@@ -11,7 +11,7 @@ import { button, h, replay } from '../dom';
 import { ROUND_SIZE, drillResult, drillState, growthMeter, levelGrid, numberPad, roundDots } from '../drillParts';
 import { sfx } from '../sound';
 import { GRADES, gradeLabel, skillById, skillsIn } from '../../game/mathSkills/catalog';
-import { flushSkillScores, refreshAssignments } from '../classMath';
+import { flushSkillFlags, flushSkillScores, refreshAssignments } from '../classMath';
 import type { GradeId, MathSkill } from '../../game/mathSkills/types';
 import { MASTERED, type SkillRecord } from '../../game/smartScore';
 import { sheet } from '../picker';
@@ -205,6 +205,7 @@ export const mathHome = (root: HTMLElement): (() => void) => {
     show(st.assigned ? 'class' : tab === 'class' ? 'facts' : tab);
   });
   void flushSkillScores();
+  void flushSkillFlags();
   return () => {
     live = false;
     document.body.classList.remove('theme-math');

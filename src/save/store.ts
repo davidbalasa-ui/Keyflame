@@ -2,6 +2,7 @@
 // IndexedDB is the main store; localStorage is a fallback for browsers that block it.
 
 import type { DayEntry } from '../game/dayLog';
+import type { HandWhy, StickyMap } from '../game/stickySpots';
 import type { KeyStats } from '../engine/typing';
 import type { ActivityPost } from '../net/classApi';
 import type { TribeId } from '../game/dragons';
@@ -198,6 +199,9 @@ export interface DrillProgress {
   runeBank?: string[];
   /** Math: SmartScore and counts by skill id (game/smartScore.ts). */
   skills?: Record<string, { s: number; best: number; n: number; right: number; last: string; mastered?: string; fresh?: { n: number; day: string }; unsent?: boolean; secs?: number }>;
+  /** Math: sticky spots by skill|kind (game/stickySpots.ts), and the last "needs a hand" moment, for the wing. */
+  sticky?: StickyMap;
+  help?: { at: number; why: HandWhy; skill: string; unsent?: boolean };
   /** Math: the grade tab picked last time. */
   grade?: string;
   /** Math: Meteor Defense best wave score, and whether calm mode (meteors wait) is on. */

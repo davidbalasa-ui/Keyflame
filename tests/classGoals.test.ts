@@ -165,8 +165,39 @@ describe('goals in the database', () => {
   });
 
   it('keeps every new table closed to direct reads', async () => {
-    for (const t of ['class_goals', 'class_groups', 'class_week_counts']) {
+    for (const t of ['class_goals', 'class_groups', 'class_week_counts', 'class_sticky', 'class_help']) {
       await expect(db.transaction(async (tx) => { await tx.exec('set local role anon'); await tx.query(`select * from ${t}`); })).rejects.toThrow();
     }
+  });
+
+  it('keeps sticky spots as seeds and numbers only, and help flags for 15 minutes', async () => {
+    const unslowFlags = () => db.exec(`update class_sticky set updated_at = updated_at - interval '5 seconds'; update class_help set at = at - interval '5 seconds'`);
+    const flags = (spots: unknown, help: unknown, badge = 1, k = K1) =>
+      one<string>('post_skill_flags', { p_code: code, p_badge: badge, p_rider_key: k, p_spots: JSON.stringify(spots), p_help: JSON.stringify(help) });
+    const sample = { seed: 123, lv: 1, story: true, gv: 1, given: '42' };
+    expect(await flags([{ skill: 'g3-mult-tens', kind: 'L1', misses: 3, cleared: false, samples: [sample, { ...sample, given: 'Ava<b>', seed: -1, lv: 9, extra: 'x' }, { ...sample, given: '#2' }, sample] }], { skill: 'g3-mult-tens', why: 'misses' })).toBe('ok');
+    expect(await flags([], null)).toBe('slow');
+    await unslowFlags();
+    expect(await flags([{ skill: 'Bad Id', kind: 'L1', misses: 3, cleared: false, samples: [] }, { skill: 'g3-div', kind: 'L0', misses: 'x', cleared: false }], { skill: 'g3-div', why: 'cry' })).toBe('ok');
+    expect(await flags([], null, 1, K2)).toBe('removed');
+    expect(await one('post_skill_flags', { p_code: 'ZZZZZZ', p_badge: 1, p_rider_key: K1, p_spots: '[]', p_help: null })).toBe('none');
+    const rows = await call<{ skill: string; kind: string; misses: number; samples: Array<Record<string, unknown>> }>('teacher_sticky', { p_code: code, p_key: key });
+    expect(rows.map((r) => [r.skill, r.kind, r.misses])).toEqual([['g3-mult-tens', 'L1', 3]]);
+    // Bad samples drop out, at most 3 stay, and nothing but the five fields is kept.
+    expect(rows[0].samples.length).toBeLessThanOrEqual(3);
+    for (const s of rows[0].samples) {
+      expect(Object.keys(s).sort()).toEqual(['given', 'gv', 'lv', 'seed', 'story']);
+      expect(String(s.given)).toMatch(/^([0-9./ -]{0,16}|#[0-9])$/);
+    }
+    const help = await call<{ skill: string; why: string }>('teacher_help', { p_code: code, p_key: key });
+    expect(help.map((r) => [r.skill, r.why])).toEqual([['g3-mult-tens', 'misses']]);
+    await db.exec(`update class_help set at = at - interval '20 minutes'`);
+    expect(await call('teacher_help', { p_code: code, p_key: key })).toEqual([]);
+    // Cleared spots leave the teacher's list.
+    await unslowFlags();
+    expect(await flags([{ skill: 'g3-mult-tens', kind: 'L1', misses: 3, cleared: true, samples: [] }], null)).toBe('ok');
+    expect(await call('teacher_sticky', { p_code: code, p_key: key })).toEqual([]);
+    await expect(call('teacher_sticky', { p_code: code, p_key: 'nope' })).rejects.toThrow();
+    await expect(call('teacher_help', { p_code: code, p_key: 'nope' })).rejects.toThrow();
   });
 });

@@ -344,7 +344,7 @@ try {
   await mathTab.waitForSelector('.skill-play');
   // A skill's first visit (grades 2 to 5) opens with a worked example: step through it.
   for (let i = 0; i < 8 && (await mathTab.locator('.mp-ex-next').count()); i++) await mathTab.click('.mp-ex-next');
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     const choices = await mathTab.locator('.mp-choice').count();
     if (choices) await mathTab.click('.mp-choice >> nth=0');
     else {
@@ -368,6 +368,24 @@ try {
   }
   check(scored === 1, 'the teacher’s goal board shows Ben’s SmartScore on the class goal');
   if (SHOTS) await teacher.locator('.tms-panel').screenshot({ path: `${SHOTS}/8e-teacher-goals.png` });
+  // Ben missed that kind of question 3 times: the teacher sees a sticky spot with the very question
+  // rebuilt from its seed, and that Ben could use a hand right now.
+  let spot = 0;
+  for (let i = 0; i < 12 && !spot; i++) {
+    await teacher.getByRole('tab', { name: 'Live' }).click();
+    await teacher.getByRole('tab', { name: 'Progress' }).click();
+    spot = await teacher.locator('.ts-spot', { hasText: assigned.trim() }).count();
+    if (!spot) await teacher.waitForTimeout(1000);
+  }
+  check(spot === 1, 'the teacher sees Ben’s sticky spot on the class goal skill');
+  const spotEl = teacher.locator('.ts-spot', { hasText: assigned.trim() }).first();
+  await spotEl.locator('summary').first().click();
+  check(/Ben said 1/.test(await spotEl.textContent()) && /Answer \d/.test(await spotEl.textContent()), 'the sticky spot shows the question, Ben’s answer and the right one');
+  check(/Ben/.test((await teacher.locator('.ts-help').textContent()) ?? ''), 'the teacher sees Ben could use a hand');
+  if (SHOTS) {
+    await teacher.locator('.ts-help').screenshot({ path: `${SHOTS}/8i-teacher-hand.png` });
+    await teacher.locator('.ts-panel').screenshot({ path: `${SHOTS}/8j-teacher-sticky.png` });
+  }
   // Spelling: Ben plays the class list (spelling every word wrong); the teacher sees his misses.
   await mathTab.goto(`http://localhost:${PORT}/spelling/`);
   await mathTab.waitForSelector('.rt-class-btn', { timeout: 6000 });

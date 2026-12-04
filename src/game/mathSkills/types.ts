@@ -49,6 +49,8 @@ export interface Problem {
   model?: Visual;
   /** The worked steps shown after a wrong answer: short lines, the last one is the answer. */
   steps: string[];
+  /** The kind of question within the skill (for sticky spots), when a skill mixes clearly different ones. */
+  kind?: string;
 }
 
 export type Strand =

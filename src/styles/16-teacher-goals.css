@@ -44,3 +44,20 @@
 .tg-missed h4 { margin: 10px 0 4px; font-size: 0.95rem; }
 .tg-missed ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 2px; }
 .tg-missed small, .tg-who-tricky { color: var(--muted); }
+
+/* Sticky spots and "Could use a hand" (src/ui/teacherSticky.ts). Quiet: no red, no counts of shame. */
+.ts-help { border: 2px solid rgba(116, 192, 252, 0.45); }
+.ts-help h3 { margin: 0 0 4px; font-size: 1rem; }
+.ts-help ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.ts-list { display: flex; flex-direction: column; gap: 8px; }
+.ts-spot { padding: 8px 10px; border-radius: 12px; background: var(--bg-2); border: 2px solid var(--line); }
+.ts-spot summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.ts-names { margin: 4px 0; color: var(--muted); overflow-wrap: anywhere; }
+.ts-q { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.ts-q p { margin: 0; }
+.ts-big { font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ts-pic svg { max-width: min(100%, 320px); height: auto; }
+.ts-said { color: #ffe066; }
+.ts-right { color: #8ce99a; font-weight: 700; }
+.ts-steps { margin: 4px 0 0; padding-left: 20px; }
+.ts-q details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
