@@ -37,6 +37,7 @@ jobs:
       - run: npm run check:typing
       - run: npm run check:sounds
       - run: npm run check:classroom
+      - run: npm run check:learning
   # The same checks in Safari's engine, since the classrooms use iPads.
   webkit:
     runs-on: ubuntu-latest
@@ -66,6 +67,8 @@ jobs:
         run: npm run check:a11y
       - if: ${{ !cancelled() }}
         run: npm run check:classroom
+      - if: ${{ !cancelled() }}
+        run: npm run check:learning
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:

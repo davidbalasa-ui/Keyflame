@@ -22,7 +22,7 @@ describe('praise names what the kid did', () => {
     expect(t).toEqual({ answered: 7, right: 5, bestRun: 2, comebacks: 2, usedSteps: 1 });
   });
   it('picks the steps line first, then comebacks, then the climb, then a run', () => {
-    expect(praiseLine(play([false, 'steps', true]))).toMatch(/used the steps/);
+    expect(praiseLine(play([false, 'steps', true]))).toMatch(/After the steps/);
     expect(praiseLine(play([false, true, false, true]))).toMatch(/bounced back after a miss 2 times/);
     expect(praiseLine(play([true, true]), { from: 20, to: 40 })).toMatch(/climbed 20 points/);
     expect(praiseLine(play([true, true, true, true, true]))).toMatch(/^5 right in a row/);

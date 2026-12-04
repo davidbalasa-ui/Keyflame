@@ -91,7 +91,7 @@ export const STORIES5: Record<string, Story> = {
     const d = int(r, 2, 9);
     const w = int(r, 2, 9);
     if (r() < 0.5) return { text: `${c.Name} cuts ${w} ${c.w.pie}s into slices of 1/${d} each.\nHow many slices?`, big: `${w} ÷ 1/${d}`, visual: { kind: 'fracBar', parts: d, shaded: d }, answer: { kind: 'num', value: w * d }, steps: [`Each pie gives ${d} slices.`, `${w} × ${d} = ${w * d}`] };
-    return { text: `${c.Name} shares 1/${d} of a ${c.w.pie} equally with ${w} baby dragons.\nWhat part of the pie does each get? Type it like 1/12.`, big: `1/${d} ÷ ${w}`, answer: { kind: 'frac', n: 1, d: d * w, keys: ['/'] }, steps: [`Split 1/${d} into ${w} equal parts.`, `1/${d} ÷ ${w} = 1/${d * w}`] };
+    return { text: `${c.Name} shares 1/${d} of a ${c.w.pie} equally among ${w} baby dragons.\nWhat part of the pie does each get? Type it like 1/12.`, big: `1/${d} ÷ ${w}`, answer: { kind: 'frac', n: 1, d: d * w, keys: ['/'] }, steps: [`Split 1/${d} into ${w} equal parts.`, `1/${d} ÷ ${w} = 1/${d * w}`] };
   },
   'g5-volume': (r, _lv, c) => {
     const [l, w, h] = [int(r, 2, 12), int(r, 2, 10), int(r, 2, 10)];

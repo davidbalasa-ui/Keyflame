@@ -19,13 +19,14 @@ export const STORIES6: Record<string, Story> = {
   'g6-rate': (r, lv, c) => {
     const per = int(r, 3, lv ? 80 : 20);
     const t = int(r, 2, 9);
-    return num(per, [`Same speed every hour: divide to find 1 hour.`, `${per * t} ÷ ${t} = ${per} km`], `${c.Name} flies ${per * t} km to ${c.w.home} in ${t} hours at a steady speed.\nHow many km each hour?`);
+    return num(per, [`Same speed every hour: divide to find 1 hour.`, `${per * t} km ÷ ${t} hours = ${per} km each hour`], `${c.Name} flies ${per * t} km to ${c.w.home} in ${t} hours at a steady speed.\nHow many km each hour?`);
   },
   'g6-percent': (r, lv, c) => {
     const p = pick(r, lv ? [5, 15, 20, 30, 40, 60, 75, 80, 12.5] : [10, 25, 50, 75]);
-    const base = pick(r, [20, 40, 60, 80, 120, 200, 240, 400]);
+    // 12.5% of 20 or 60 would be half a gem: only bases that give whole gems.
+    const base = pick(r, p === 12.5 ? [40, 80, 120, 200, 240, 400] : [20, 40, 60, 80, 120, 200, 240, 400]);
     const v = (p / 100) * base;
-    if (lv === 2 && Number.isInteger(v) && v > 0) return num(base, [`${p}% of the whole is ${v}.`, `Whole = ${v} ÷ ${p / 100} = ${base}`], `${show(v)} of ${c.name}'s ${c.w.gems} are blue. That is ${p}% of the hoard.\nHow many ${c.w.gems} in the whole hoard?`);
+    if (lv === 2 && Number.isInteger(v) && v > 0) return num(base, [`${p}% of the whole is ${v}.`, `${p}% = ${p / 100}.`, `Whole = ${v} ÷ ${p / 100} = ${base}`], `${show(v)} of ${c.name}'s ${c.w.gems} ${v === 1 ? 'is' : 'are'} blue. That is ${p}% of the hoard.\nHow many ${c.w.gems} in the whole hoard?`);
     return { text: `${p}% of ${c.name}'s ${base} ${c.w.gems} are blue.\nHow many are blue?`, big: `${p}% of ${base}`, answer: { kind: 'num', value: tidy(v), keys: ['.'] }, steps: [`${p}% means ${p} out of every 100.`, `${base} × ${p} ÷ 100 = ${show(tidy(v))}`], ...(p % 10 === 0 ? { visual: { kind: 'fracBar' as const, parts: 10, shaded: p / 10 } } : {}) };
   },
   'g6-frac-div': (r, _lv, c) => {
@@ -49,7 +50,7 @@ export const STORIES6: Record<string, Story> = {
   },
   'g6-abs': (r, _lv, c) => {
     const n = int(r, -50, 50);
-    return num(Math.abs(n), ['Distance from the water is always positive, above or below.', `|${show(n)}| = ${Math.abs(n)}`], `${c.Name} is at ${show(n)} m (below the lake is negative).\nHow many meters from the water's surface?`, { big: `|${show(n)}|` });
+    return num(Math.abs(n), [n === 0 ? 'At the surface the distance is 0.' : 'Distance from the water is never negative, above or below.', `|${show(n)}| = ${Math.abs(n)}`], `${c.Name} is at ${show(n)} m (below the lake is negative).\nHow many meters from the water's surface?`, { big: `|${show(n)}|` });
   },
   'g6-numline': (r, _lv, c) => {
     const mark = int(r, -10, 10);
@@ -64,7 +65,7 @@ export const STORIES6: Record<string, Story> = {
         ? `${c.Name}'s nest floor is a square, ${b} tiles on each side.\nHow many tiles?`
         : e === 3
           ? `${c.Name}'s treasure cube is ${b} ${c.w.gems} long, wide and tall.\nHow many ${c.w.gems}?`
-          : `${c.Name} shares news in ${c.w.home}: each ${c.w.friends.replace(/s$/, '')} tells ${b} more. Round 1 reaches ${b}, round 2 reaches ${b * b}.\nHow many hear it in round ${e}?`;
+          : `${c.Name} shares news in ${c.w.home}: each of the ${c.w.friends} tells ${b} more. Round 1 reaches ${b}, round 2 reaches ${b * b}.\nHow many hear it in round ${e}?`;
     return num(b ** e, [`${b} multiplied by itself ${e} times.`, `${Array(e).fill(b).join(' × ')} = ${b ** e}`], text, { big: `${b}${sup[e]}` });
   },
   'g6-eval': framed(skill('g6-eval'), (c, p) => (p.big?.includes('y') ? `${c.Name} earns x ${c.w.gems} per flight and spends y.` : `${c.Name} earns ${c.w.gems} on each of x flights, plus a bonus.`)),
@@ -75,7 +76,7 @@ export const STORIES6: Record<string, Story> = {
     const i = int(r, 0, 3);
     const forms: Array<[string, string, string, number]> = [
       [`x + ${a} = ${x + a}`, `Take ${a} from both sides: x = ${x + a} − ${a}.`, `${c.Name} had x ${c.w.gems}, then found ${a} more. Now there are ${x + a}.\nHow many at first?`, x],
-      [`x − ${a} = ${x}`, `Add ${a} to both sides: x = ${x} + ${a}.`, `${c.Name} had x ${c.w.embers} and gave away ${a}. ${x} are left.\nHow many at first?`, x + a],
+      [`x − ${a} = ${x}`, `Add ${a} to both sides: x = ${x} + ${a}.`, `${c.Name} had x ${c.w.embers} and gave away ${a}. ${x} ${x === 1 ? 'is' : 'are'} left.\nHow many at first?`, x + a],
       [`${a}x = ${a * x}`, `Divide both sides by ${a}: x = ${a * x} ÷ ${a}.`, `${c.Name} has ${a} pouches with x ${c.w.gems} in each, ${a * x} in all.\nHow many in each pouch?`, x],
       [`x ÷ ${a} = ${x}`, `Multiply both sides by ${a}: x = ${x} × ${a}.`, `${c.Name} shared x ${c.w.embers} into ${a} nests. Each got ${x}.\nHow many were shared?`, x * a],
     ];

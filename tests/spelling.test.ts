@@ -7,7 +7,7 @@ const all = SPELL_UNITS.flatMap((u) => u.words);
 
 // Words that sound like another word. The game says a word with no sentence, so none of these
 // (or their partners) may be in the tower.
-const SOUND_ALIKES = `sun son there their rain reign road rode would wood eight ate red read mail male plane plain night knight
+const SOUND_ALIKES = `ceiling sealing sun son there their rain reign road rode would wood eight ate red read mail male plane plain night knight
 right write rite sea see be bee new knew one won two too to for four fore hear here flower flour tail tale deer dear meet meat
 week weak whole hole blue blew pair pear bare bear by buy bye no know not knot nit knit rap wrap ring wring cell sell cent scent sent
 peace piece patience patients presence presents principal principle stationary stationery weather whether allowed aloud

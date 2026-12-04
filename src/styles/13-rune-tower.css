@@ -143,6 +143,8 @@ body.reduced-motion .pd.blast .pd-breath { animation: none; opacity: 1; }
 .spell-hear.pulse { animation: hearPulse 1.2s ease-in-out 3; }
 @keyframes hearPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(153, 233, 242, 0); } 50% { box-shadow: 0 0 0 8px rgba(153, 233, 242, 0.45); } }
 body.reduced-motion .spell-hear.pulse { animation: none; outline: 3px solid #99e9f2; }
-.rt-hold .letter-pad, .rt-hold .tile-pad { opacity: 0.35; pointer-events: none; }
+/* While Got it or Next waits, the pad steps out of the way (space kept so nothing jumps). */
+.rt-hold .letter-pad, .rt-hold .tile-pad { visibility: hidden; pointer-events: none; }
+.rt-back { margin: 4px 0 0; font-size: 0.95rem; opacity: 0.85; text-align: center; }
 .rt-tiles .tp-back { width: clamp(52px, 13vw, 76px); }
 .pd-egg, .gm-egg { filter: grayscale(0.6); opacity: 0.8; }

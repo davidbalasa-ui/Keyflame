@@ -8,7 +8,7 @@ import type { Problem } from '../../game/mathSkills/types';
 import { CHALLENGE, MASTERED, newRecord, type SkillRecord } from '../../game/smartScore';
 import { drillPoints, recordDrill } from '../../game/progress';
 import { go, persist, profile } from '../app';
-import { button, h, replay, svg } from '../dom';
+import { button, h, keepFocus, replay, svg } from '../dom';
 import { drillResult, drillState, growthMeter } from '../drillParts';
 import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { sfx } from '../sound';
@@ -115,6 +115,8 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     return reward;
   };
   const finish = (mastered: boolean): void => {
+    // Done tapped during the right-answer pause: the pending step must not run behind the finish card.
+    clearTimeout(timer);
     const reward = settle(mastered || masteredAny);
     if (!reward) return back();
     const climb = startScore === undefined ? undefined : { from: startScore, to: feed.score?.() ?? startScore };
@@ -157,6 +159,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     cardHost.scrollTop = 0;
+    keepFocus(cardHost);
   };
   const roundOver = (): boolean => !!feed.limit && answered >= feed.limit;
   const tryLikeIt = (): void => {

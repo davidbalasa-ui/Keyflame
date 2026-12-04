@@ -86,7 +86,8 @@ export const GEOMETRY: MathSkill[] = [
       const rad = int(r, 2, 12);
       const area = r() < 0.5;
       const whole = area ? 3.14 * rad * rad : 2 * 3.14 * rad;
-      const v = Math.round(((whole * deg) / 360) * 100) / 100;
+      // Work in whole hundredths: 2.355 as a float is 2.35499..., which would round down.
+      const v = Math.round(((area ? 314 * rad * rad : 628 * rad) * deg) / 360) / 100;
       return { text: `Use 3.14 for π. A circle has radius ${rad}. What is the ${area ? 'area of a sector' : 'length of an arc'} of ${deg}°? Round to the nearest hundredth.`, answer: { kind: 'num', value: v, keys: ['.'] }, steps: [`${deg}° is ${deg}/360 of the circle.`, `${area ? 'Area' : 'Circumference'}: ${show(tidy(whole))}. × ${deg}/360 = ${show(v)}`] };
     },
   },

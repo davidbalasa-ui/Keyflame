@@ -76,7 +76,7 @@ export const GRADE7: MathSkill[] = [
       if (a + c === 0) c = c > 0 ? c + 1 : c - 1;
       const x = a + c;
       const k = b - d;
-      const right = `${x === 1 ? '' : x === -1 ? '−' : show(x)}x ${k < 0 ? '−' : '+'} ${Math.abs(k)}`;
+      const right = `${x === 1 ? '' : x === -1 ? '−' : show(x)}x${k === 0 ? '' : ` ${k < 0 ? '−' : '+'} ${Math.abs(k)}`}`;
       const big = `${a}x + ${b} ${c < 0 ? '−' : '+'} ${Math.abs(c)}x − ${d}`;
       return { text: 'Simplify.', big, answer: choice(r, right, [`${show(a + Math.abs(c))}x + ${b + d}`, `${show(x)}x + ${b + d}`, `${show(a * c)}x ${k < 0 ? '−' : '+'} ${Math.abs(k)}`]), steps: [`x terms: ${a} ${c < 0 ? '−' : '+'} ${Math.abs(c)} = ${x}. Numbers: ${b} − ${d} = ${k}.`, right] };
     },

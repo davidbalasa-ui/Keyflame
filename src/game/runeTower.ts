@@ -7,7 +7,7 @@
 // - Any miss sends the word back to box 0 and onto My tricky words, where it stays until known.
 // Unscramble and Fix the mistake are practice: they pay points but never move a word up.
 
-import { SPELL_UNITS, type SpellUnit } from '../content/spellingWords';
+import { NOT_MISSPELLINGS, SPELL_UNITS, type SpellUnit } from '../content/spellingWords';
 import { hasBlockedRoot } from '../content/safety';
 import type { ReadingLevel } from '../content/facts';
 import { today, type DrillProgress, type OwnedDragon } from '../save/store';
@@ -101,7 +101,7 @@ const SLIPS: Array<[RegExp, string]> = [
   [/([^aeiou])(ing|ed)$/, '$1e$2'], // kept the e
 ];
 
-const fine = (word: string, s: string): boolean => s !== word && s.length >= 2 && /^[a-z]+$/.test(s) && !ALL_WORDS.has(s) && !hasBlockedRoot(s);
+const fine = (word: string, s: string): boolean => s !== word && s.length >= 2 && /^[a-z]+$/.test(s) && !ALL_WORDS.has(s) && !NOT_MISSPELLINGS.has(s) && !hasBlockedRoot(s);
 
 /** A believable wrong spelling for Fix the mistake, or null when none is safe. */
 export function misspell(word: string, rand: () => number = Math.random): string | null {
@@ -122,7 +122,8 @@ export function scramble(word: string, rand: () => number = Math.random): string
   for (let n = 0; n < 30; n++) {
     const tiles = shuffle(word.split(''), rand);
     const s = tiles.join('');
-    if (s !== word && !hasBlockedRoot(s)) return tiles;
+    // Not another real tower word either: "form" is not a jumbled "from".
+    if (s !== word && !ALL_WORDS.has(s) && !NOT_MISSPELLINGS.has(s) && !hasBlockedRoot(s)) return tiles;
   }
   return null;
 }
@@ -142,14 +143,15 @@ export function planRound(st: DrillProgress, pool: string[], size: number, o: { 
   });
   const tryKind = (kind: 'fix' | 'scramble', ok: (q: TowerQuestion) => boolean): void => {
     if (qs.some((q) => q.kind === kind)) return;
-    const pick = shuffle(qs.filter((q) => q.kind !== 'fix' && q.kind !== 'scramble' && ok(q)), rand)[0];
-    if (!pick) return;
-    if (kind === 'fix') {
-      const wrong = misspell(pick.word, rand);
-      if (wrong) Object.assign(pick, { kind, wrong });
-    } else {
-      const tiles = scramble(pick.word, rand);
-      if (tiles) Object.assign(pick, { kind, tiles });
+    // Try each fitting word in turn: a short word like "the" has no believable misspelling.
+    for (const pick of shuffle(qs.filter((q) => q.kind !== 'fix' && q.kind !== 'scramble' && ok(q)), rand)) {
+      if (kind === 'fix') {
+        const wrong = misspell(pick.word, rand);
+        if (wrong) return void Object.assign(pick, { kind, wrong });
+      } else {
+        const tiles = scramble(pick.word, rand);
+        if (tiles) return void Object.assign(pick, { kind, tiles });
+      }
     }
   };
   // Fix only words the rider has spelled right before: seeing a wrong spelling of a brand new
