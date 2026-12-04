@@ -158,7 +158,8 @@ async function playSpelling(page, label, name) {
     const slots = await page.locator('.spell-slots .slot').count();
     if (await visible(page, '.tile-pad')) {
       // Unscramble: tap tiles in the right order when the word is known, else the first one.
-      const tiles = page.locator('.tile-pad button:not([disabled])');
+      // Letter tiles only: the ⌫ Delete key sits in the same row and would undo the last tap.
+      const tiles = page.locator('.tile-pad .rt-tile:not(.tp-back):not([disabled]):visible');
       const c = await tiles.count();
       if (!c) {
         await page.waitForTimeout(300);
