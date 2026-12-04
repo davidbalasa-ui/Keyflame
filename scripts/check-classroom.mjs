@@ -391,6 +391,27 @@ try {
   await spotEl.locator('summary').first().click();
   check(/Ben said 1/.test(await spotEl.textContent()) && /Answer \d/.test(await spotEl.textContent()), 'the sticky spot shows the question, Ben’s answer and the right one');
   check(/Ben/.test((await teacher.locator('.ts-help').textContent()) ?? ''), 'the teacher sees Ben could use a hand');
+  // Class review from the sticky spot: the same skill on the board, answer and steps on a tap.
+  await spotEl.locator('.ts-review').click();
+  await teacher.waitForSelector('.cr-overlay .cr-card');
+  check(/Question 1/.test(await teacher.locator('.cr-count').textContent()), 'Review with the class opens a question on the board');
+  await teacher.click('.cr-show');
+  check((await teacher.locator('.cr-answer .cr-ans').count()) === 1, 'Show answer reveals the answer and steps');
+  if (SHOTS) await teacher.screenshot({ path: `${SHOTS}/8n-class-review.png` });
+  await teacher.click('.cr-next');
+  check(/Question 2/.test(await teacher.locator('.cr-count').textContent()), 'Next question builds a new one');
+  check(!/Ben|Ava/.test((await teacher.locator('.cr-overlay').textContent()) ?? ''), 'the board shows no names');
+  await teacher.locator('.cr-head').getByRole('button', { name: 'Change' }).click();
+  await teacher.fill('.cr-own-q', 'What is 6 groups of 7?');
+  await teacher.fill('.cr-own-a', '42');
+  await teacher.click('.cr-own-go');
+  check(/6 groups of 7/.test(await teacher.locator('.cr-own-card').textContent()), 'the teacher’s own question shows on the board');
+  await teacher.click('.cr-close');
+  check((await teacher.locator('.cr-overlay').count()) === 0, 'Close leaves Class review');
+  // The kid's class tab shows one shared number for the week, never per kid.
+  await mathTab.goto(`http://localhost:${PORT}/math/`);
+  await mathTab.waitForSelector('.class-week:not([hidden])', { timeout: 6000 }).catch(() => {});
+  check(/Our class solved \d+ this week/.test((await mathTab.locator('.class-week').textContent().catch(() => '')) ?? ''), 'Ben sees how many his class solved this week');
   if (SHOTS) {
     await teacher.locator('.ts-help').screenshot({ path: `${SHOTS}/8i-teacher-hand.png` });
     await teacher.locator('.ts-panel').screenshot({ path: `${SHOTS}/8j-teacher-sticky.png` });

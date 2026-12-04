@@ -10,7 +10,13 @@ import { handText, rankSpots, type HandWhy } from '../game/stickySpots';
 import type { Kid } from '../game/goals';
 import { teacherHelp, teacherSticky, type HelpRow, type StickyRow, type TeacherClass } from '../net/classApi';
 import { visualSvg } from './mathVisual';
-import { h } from './dom';
+import { button, h } from './dom';
+import { openClassReview } from './classReview';
+
+const levelOf = (row: StickyRow): 0 | 1 | 2 => {
+  const lv = row.samples[row.samples.length - 1]?.lv;
+  return lv === 1 || lv === 2 ? lv : 0;
+};
 
 const MAX_GROUPS = 8;
 
@@ -91,6 +97,8 @@ export function stickyPanel(t: TeacherClass, kids: () => Kid[], family: boolean)
           h('summary', {}, h('b', {}, skillById(g.skill)?.title ?? g.skill), ` · ${names.length === 1 ? names[0] : `${names.length} ${family ? 'kids' : 'students'}`}`),
           names.length > 1 ? h('p', { class: 'ts-names' }, names.join(', ')) : '',
           question(newest),
+          // Reteach: put this kind of question on the board for everyone (classes only).
+          family ? '' : button('📽 Review with the class', () => openClassReview({ skill: g.skill, level: levelOf(newest) }), 'btn ghost small ts-review'),
         );
       }),
     );

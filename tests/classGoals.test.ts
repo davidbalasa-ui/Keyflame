@@ -216,4 +216,11 @@ describe('goals in the database', () => {
     expect(rows[0].next.every((x) => /^[a-z0-9-]+$/.test(x))).toBe(true);
     await expect(call('teacher_checkins', { p_code: code, p_key: 'nope' })).rejects.toThrow();
   });
+
+  it('tells riders only the class total for this week', async () => {
+    const total = await one<number | null>('class_week_total', { p_code: code, p_badge: 1, p_rider_key: K1 });
+    expect(typeof total).toBe('number');
+    expect(total).toBeGreaterThan(0);
+    expect(await one('class_week_total', { p_code: code, p_badge: 1, p_rider_key: K2 })).toBeNull();
+  });
 });

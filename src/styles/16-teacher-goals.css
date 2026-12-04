@@ -77,3 +77,34 @@
 .tc-grew { color: #8ce99a; }
 .tc-next { text-align: left !important; white-space: normal !important; min-width: 14em; }
 .tc-skills { color: var(--muted); font-size: 0.85rem; }
+
+/* Class review (src/ui/classReview.ts): full screen for the projector, big type, nothing per kid. */
+body.cr-open { overflow: hidden; }
+.cr-overlay {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 0%, #1c4a4f, #0f1a2a 70%); color: #fff;
+}
+.cr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cr-title { flex: 1 1 200px; font-size: 1.1rem; }
+.cr-title small { color: #a5d8d0; font-weight: 600; }
+.cr-body { width: min(100%, 1000px); margin: 0 auto; flex: 1; display: flex; flex-direction: column; }
+.cr-picker h3 { margin: 12px 0 6px; }
+.cr-own-q { width: 100%; font: inherit; font-size: 1rem; border-radius: 12px; padding: 8px 10px; }
+.cr-own-a { margin: 6px 0; width: min(100%, 20em); }
+.cr-own-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cr-question { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.cr-count { margin: 0; color: var(--muted); font-weight: 700; }
+.cr-question .mp-card { width: 100%; font-size: clamp(1.2rem, 3vw, 2rem); }
+.cr-question .mp-big { font-size: clamp(2rem, 7vw, 4.5rem); }
+.cr-question .mp-visual { max-height: 40vh; }
+.cr-choices { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; width: 100%; font-size: clamp(1.1rem, 2.6vw, 1.8rem); }
+.cr-choices li { padding: 10px 14px; border-radius: 14px; border: 2px solid var(--line); background: rgba(0, 0, 0, 0.2); }
+.cr-choices li.right { border-color: #8ce99a; color: #8ce99a; }
+.cr-answer { font-size: clamp(1.1rem, 2.6vw, 1.7rem); }
+.cr-ans { margin: 0 0 6px; }
+.cr-ans b { color: #8ce99a; }
+.cr-steps { text-align: left; margin: 0 auto; max-width: 40em; }
+.cr-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.cr-btns .btn { min-height: 52px; font-size: 1.1rem; }
+.ts-review { margin-top: 8px; }

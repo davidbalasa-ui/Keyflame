@@ -317,3 +317,4 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
 @keyframes next-glow { 50% { box-shadow: 0 0 0 6px rgba(140, 233, 154, 0.18), 0 3px 0 #0b2328; } }
 .mp-back-to { background: linear-gradient(180deg, #2f9e44, #2b8a3e); border-color: #8ce99a; }
 .mp-warm { border-color: #8ce99a; }
+.class-week { margin: -2px 0 8px; text-align: center; font-weight: 700; color: #ffe066; }

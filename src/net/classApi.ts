@@ -414,3 +414,8 @@ export interface CheckinRow {
 export function teacherCheckins(t: TeacherClass): Promise<CheckinRow[]> {
   return rpc<CheckinRow[]>('teacher_checkins', { p_code: t.code, p_key: t.key });
 }
+
+/** The wing's questions solved this week (one number for everyone), or null if this rider isn't in it. */
+export function classWeekTotal(seat: ClassSeat): Promise<number | null> {
+  return rpc<number | null>('class_week_total', { p_code: seat.code, p_badge: seat.badge, p_rider_key: seat.key });
+}
