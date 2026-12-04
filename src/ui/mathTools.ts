@@ -6,10 +6,14 @@ import { button, h } from './dom';
 
 type Tab = 'line' | 'blocks';
 
-/** The number line: a start, jumps of ±1 / ±10, and arcs for the last few jumps. */
-function numberLine(): HTMLElement {
-  let max = 20;
-  let at = 0;
+/** The line's length for a number: 20, 100 or 1000. */
+const rangeFor = (n: number): number => (n <= 20 ? 20 : n <= 100 ? 100 : 1000);
+const RANGES = [20, 100, 1000];
+
+/** The number line: starts at the question's first number, jumps of ±1 / ±10 / ±100, arcs for the last jumps. */
+function numberLine(first: number): HTMLElement {
+  let max = rangeFor(first);
+  let at = first;
   const jumps: Array<[number, number]> = [];
   const pic = h('div', { class: 'mt-line-pic' });
   const said = h('p', { class: 'mt-said', 'aria-live': 'polite' });
@@ -18,19 +22,25 @@ function numberLine(): HTMLElement {
     const pad = 14;
     const x = (n: number): number => pad + ((w - 2 * pad) * n) / max;
     const ticks: string[] = [];
-    const step = max <= 20 ? 1 : 10;
+    const step = max / 20;
+    const label = max === 20 ? 5 : max === 100 ? 10 : 100;
     for (let n = 0; n <= max; n += step) {
-      const big = n % (max <= 20 ? 5 : 50) === 0;
+      const big = n % label === 0;
       ticks.push(`<line x1="${x(n)}" y1="${big ? 52 : 56}" x2="${x(n)}" y2="66" stroke="#a5d8d0" stroke-width="${big ? 2 : 1}"/>`);
-      if (big) ticks.push(`<text x="${x(n)}" y="80" text-anchor="middle" font-size="11" fill="#e6fcf5">${n}</text>`);
+      if (big && (max !== 1000 || n % 200 === 0)) ticks.push(`<text x="${x(n)}" y="80" text-anchor="middle" font-size="11" fill="#e6fcf5">${n}</text>`);
     }
     const arcs = jumps.slice(-4).map(([a, b]) => {
       const mx = (x(a) + x(b)) / 2;
       const hgt = Math.min(40, 10 + Math.abs(x(b) - x(a)) / 3);
-      return `<path d="M${x(a)} 60 Q${mx} ${60 - hgt} ${x(b)} 60" fill="none" stroke="#ffd43b" stroke-width="2"/><text x="${mx}" y="${56 - hgt}" text-anchor="middle" font-size="11" fill="#ffd43b">${b > a ? '+' : '−'}${Math.abs(b - a)}</text>`;
+      // Labels only on arcs wide enough to hold one, so small hops never pile up; the line below says where you went.
+      const roomy = Math.abs(x(b) - x(a)) >= 24;
+      const tag = `<text x="${mx}" y="${56 - hgt}" text-anchor="middle" font-size="11" fill="#ffd43b">${b > a ? '+' : '−'}${Math.abs(b - a)}</text>`;
+      return `<path d="M${x(a)} 60 Q${mx} ${60 - hgt} ${x(b)} 60" fill="none" stroke="#ffd43b" stroke-width="2"/>${roomy ? tag : ''}`;
     });
     pic.innerHTML = `<svg viewBox="0 0 ${w} 90" role="img" aria-label="Number line from 0 to ${max}, marker at ${at}"><line x1="${pad}" y1="60" x2="${w - pad}" y2="60" stroke="#e6fcf5" stroke-width="2"/>${ticks.join('')}${arcs.join('')}<circle cx="${x(at)}" cy="60" r="7" fill="#ff922b" stroke="#fff" stroke-width="2"/></svg>`;
-    said.textContent = `At ${at}`;
+    said.textContent = jumps.length ? `${jumps[0][0]} → ${at}` : `At ${at}`;
+    for (const [b, m] of rangeBtns) b.classList.toggle('on', m === max);
+    hundred.forEach((b) => (b.hidden = max < 1000));
   };
   const jump = (d: number): void => {
     const to = Math.max(0, Math.min(max, at + d));
@@ -39,46 +49,49 @@ function numberLine(): HTMLElement {
     at = to;
     draw();
   };
-  const startAt = h('input', { type: 'text', inputmode: 'numeric', class: 'label-input mt-start', maxlength: 3, 'aria-label': 'Start at', placeholder: '0', autocomplete: 'off' }) as HTMLInputElement;
+  const startAt = h('input', { type: 'text', inputmode: 'numeric', class: 'label-input mt-start', maxlength: 4, 'aria-label': 'Start at', value: String(first), autocomplete: 'off' }) as HTMLInputElement;
   startAt.addEventListener('change', () => {
-    const n = Math.max(0, Math.min(max, Number(startAt.value.replace(/\D/g, '')) || 0));
+    const n = Math.max(0, Math.min(1000, Number(startAt.value.replace(/\D/g, '')) || 0));
+    max = Math.max(max, rangeFor(n));
     at = n;
+    startAt.value = String(n);
     jumps.length = 0;
     draw();
   });
-  const range = (m: number, label: string): HTMLElement =>
-    button(label, () => {
+  const rangeBtns: Array<[HTMLElement, number]> = RANGES.map((m) => [
+    button(`0–${m}`, () => {
       max = m;
       at = Math.min(at, max);
       jumps.length = 0;
-      range20.classList.toggle('on', m === 20);
-      range100.classList.toggle('on', m === 100);
       draw();
-    }, `seg-btn${m === max ? ' on' : ''}`, { 'aria-label': `Line to ${m}` });
-  const range20 = range(20, '0–20');
-  const range100 = range(100, '0–100');
+    }, 'seg-btn', { 'aria-label': `Line to ${m}` }),
+    m,
+  ]);
+  const hundred = [button('−100', () => jump(-100), 'btn ghost small', { 'aria-label': 'Jump back 100' }), button('+100', () => jump(100), 'btn ghost small', { 'aria-label': 'Jump on 100' })];
   draw();
   return h(
     'div',
     { class: 'mt-line' },
-    h('div', { class: 'mt-row' }, h('div', { class: 'seg small' }, range20, range100), h('label', { class: 'mt-label' }, 'Start ', startAt)),
+    h('div', { class: 'mt-row' }, h('div', { class: 'seg small' }, ...rangeBtns.map(([b]) => b)), h('label', { class: 'mt-label' }, 'Start ', startAt)),
     pic,
     said,
     h(
       'div',
       { class: 'mt-row mt-jumps' },
+      hundred[0],
       button('−10', () => jump(-10), 'btn ghost small', { 'aria-label': 'Jump back 10' }),
       button('−1', () => jump(-1), 'btn ghost small', { 'aria-label': 'Jump back 1' }),
       button('+1', () => jump(1), 'btn ghost small', { 'aria-label': 'Jump on 1' }),
       button('+10', () => jump(10), 'btn ghost small', { 'aria-label': 'Jump on 10' }),
-      button('Clear', () => ((at = 0), (jumps.length = 0), (startAt.value = ''), draw()), 'btn ghost small'),
+      hundred[1],
+      button('↺', () => ((at = Number(startAt.value) || 0), (jumps.length = 0), draw()), 'btn ghost small', { 'aria-label': 'Back to the start' }),
     ),
   );
 }
 
 /** Base-ten blocks: add hundreds, tens and ones; break a ten into ones or trade ten ones for a ten. */
-function blocks(): HTMLElement {
-  const n = { h: 0, t: 0, o: 0 };
+function blocks(first: number): HTMLElement {
+  const n = { h: Math.floor(first / 100) % 10, t: Math.floor(first / 10) % 10, o: first % 10 };
   const pic = h('div', { class: 'mt-blocks-pic', 'aria-hidden': 'true' });
   const said = h('p', { class: 'mt-said', 'aria-live': 'polite' });
   const draw = (): void => {
@@ -99,17 +112,24 @@ function blocks(): HTMLElement {
   const tradeBtn = button('10 ones → a ten', () => (n.o >= 10 && n.t < 9 && ((n.o -= 10), (n.t += 1)), draw()), 'btn ghost small') as HTMLButtonElement;
   const row = (k: 'h' | 't' | 'o', label: string): HTMLElement =>
     h('div', { class: 'mt-row' }, h('span', { class: 'mt-kind' }, label), button('−', () => add(k, -1), 'btn ghost small', { 'aria-label': `Take away a ${label.toLowerCase().replace(/s$/, '')}` }), button('+', () => add(k, 1), 'btn ghost small', { 'aria-label': `Add a ${label.toLowerCase().replace(/s$/, '')}` }));
-  const el = h('div', { class: 'mt-blocks' }, pic, said, row('h', 'Hundreds'), row('t', 'Tens'), row('o', 'Ones'), h('div', { class: 'mt-row' }, breakBtn, tradeBtn, button('Clear', () => ((n.h = n.t = n.o = 0), draw()), 'btn ghost small')));
+  const el = h('div', { class: 'mt-blocks' }, pic, said, row('h', 'Hundreds'), row('t', 'Tens'), row('o', 'Ones'), h('div', { class: 'mt-row' }, breakBtn, tradeBtn, button('↺', () => ((n.h = Math.floor(first / 100) % 10), (n.t = Math.floor(first / 10) % 10), (n.o = first % 10), draw()), 'btn ghost small', { 'aria-label': 'Back to the start' })));
   draw();
   return el;
 }
 
 /** The tools panel: a tab for each tool. Opening it never changes the question or the score. */
-export function mathToolsPanel(): HTMLElement {
+/** The first whole number in a question ("13 + 4" → 13), so the tools start there. 0 if none fits. */
+export function firstNumber(text: string): number {
+  const m = text.replace(/,(?=\d{3})/g, '').match(/(?<![\d.\/])\d+(?![\d.\/])/);
+  const n = m ? Number(m[0]) : 0;
+  return n <= 999 ? n : 0;
+}
+
+export function mathToolsPanel(first = 0, answer?: HTMLElement): HTMLElement {
   let tab: Tab = 'line';
   const host = h('div', { class: 'mt-host' });
-  const line = numberLine();
-  const blk = blocks();
+  const line = numberLine(first);
+  const blk = blocks(first);
   const tabBtn = (id: Tab, label: string): HTMLElement => button(label, () => ((tab = id), draw()), 'seg-btn', { 'aria-pressed': 'false' });
   const tLine = tabBtn('line', '📏 Number line');
   const tBlocks = tabBtn('blocks', '🧱 Blocks');
@@ -121,5 +141,5 @@ export function mathToolsPanel(): HTMLElement {
     host.replaceChildren(tab === 'line' ? line : blk);
   };
   draw();
-  return h('div', { class: 'mt-panel', role: 'region', 'aria-label': 'Hands-on tools' }, h('div', { class: 'seg small mt-tabs' }, tLine, tBlocks), host, h('p', { class: 'fine mt-note' }, 'Just for thinking. Nothing here is marked.'));
+  return h('div', { class: 'mt-panel', role: 'region', 'aria-label': 'Hands-on tools' }, h('div', { class: 'mt-top' }, h('div', { class: 'seg small mt-tabs' }, tLine, tBlocks), answer ?? ''), host);
 }

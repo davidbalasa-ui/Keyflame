@@ -58,6 +58,13 @@ export function stickyPanel(t: TeacherClass, kids: () => Kid[], family: boolean)
     );
   };
 
+  // What the teacher opened stays open when the list refreshes every 30 seconds.
+  const opened = new Set<string>();
+  const keepOpen = (d: HTMLElement, key: string): HTMLElement => {
+    d.addEventListener('toggle', () => ((d as HTMLDetailsElement).open ? opened.add(key) : opened.delete(key)));
+    return d;
+  };
+
   const question = (row: StickyRow): HTMLElement => {
     const s = [...row.samples].reverse().find((x) => rebuild(row.skill, x));
     const built = s ? rebuild(row.skill, s) : null;
@@ -74,7 +81,7 @@ export function stickyPanel(t: TeacherClass, kids: () => Kid[], family: boolean)
       p.big ? h('p', { class: 'ts-big' }, p.big) : '',
       p.visual ? pic : '',
       h('p', {}, said ? h('span', { class: 'ts-said' }, `${nameOf(row.rider_id) || 'They'} said ${said}`) : '', said ? ' · ' : '', h('span', { class: 'ts-right' }, `Answer ${answerText(p.answer)}`)),
-      h('details', {}, h('summary', {}, 'Show the steps ›'), h('ol', { class: 'ts-steps' }, ...p.steps.map((x) => h('li', {}, x)))),
+      keepOpen(h('details', { open: opened.has(`steps:${row.skill}`) }, h('summary', {}, 'Show the steps'), h('ol', { class: 'ts-steps' }, ...p.steps.map((x) => h('li', {}, x)))), `steps:${row.skill}`),
     );
   };
 
@@ -85,15 +92,15 @@ export function stickyPanel(t: TeacherClass, kids: () => Kid[], family: boolean)
       ...groups.slice(0, MAX_GROUPS).map((g) => {
         const names = g.rows.map((r) => nameOf(r.rider_id));
         const newest = [...g.rows].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
-        return h(
+        return keepOpen(h(
           'details',
-          { class: 'ts-spot' },
+          { class: 'ts-spot', open: opened.has(g.skill) },
           h('summary', {}, h('b', {}, skillById(g.skill)?.title ?? g.skill), ` · ${names.length === 1 ? names[0] : `${names.length} ${family ? 'kids' : 'students'}`}`),
           names.length > 1 ? h('p', { class: 'ts-names' }, names.join(', ')) : '',
           question(newest),
           // Reteach: put this kind of question on the board for everyone (classes only).
           family ? '' : button('📽 Review with the class', () => void import('./classReview').then((m) => m.openClassReview({ skill: g.skill, level: levelOf(newest) })), 'btn ghost small ts-review'),
-        );
+        ), g.skill);
       }),
     );
   };
@@ -107,7 +114,7 @@ export function stickyPanel(t: TeacherClass, kids: () => Kid[], family: boolean)
     'section',
     { class: 'board-panel ts-panel' },
     h('div', { class: 'board-head' }, h('h2', {}, '🧩 Sticky spots')),
-    h('p', { class: 'fine' }, 'Kinds of questions someone keeps missing. Tap one to see the question.'),
+    h('p', { class: 'fine' }, 'Questions someone keeps missing, with what they said. Review one with the class, or help them on their own.'),
     status,
     list,
   );

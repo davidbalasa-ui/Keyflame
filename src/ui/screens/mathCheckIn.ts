@@ -144,6 +144,7 @@ export const checkInRound = (root: HTMLElement): (() => void) => {
     main.className = 'drill-home math-home warm-done check-in-done';
     main.replaceChildren(
       h('h1', { class: 'drill-title' }, 'Start here'),
+      h('p', { class: 'ci-cheer' }, `🎉 Check-in done: ${ci.pls.reduce((a, pl) => a + pl.n, 0)} questions. Pick one to start.`),
       h(
         'div',
         { class: 'ci-next' },

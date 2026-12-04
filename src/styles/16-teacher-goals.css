@@ -124,3 +124,14 @@ body.cr-open { overflow: hidden; }
 .tp-kid { break-before: page; page-break-before: always; padding-top: 12px; }
 .tp-note { color: #555; }
 @media print { .no-print { display: none !important; } }
+
+/* Every fold-out in the teacher panels shows a chevron that turns when open (flex summaries lose the browser's own). */
+.tg-goal > summary, .tg-groups-box > summary, .ts-spot > summary, .ts-q details > summary, .tg-std-report > summary { list-style: none; position: relative; padding-right: 26px; }
+.tg-goal > summary::-webkit-details-marker, .tg-groups-box > summary::-webkit-details-marker, .ts-spot > summary::-webkit-details-marker, .ts-q details > summary::-webkit-details-marker, .tg-std-report > summary::-webkit-details-marker { display: none; }
+.tg-goal > summary::after, .tg-groups-box > summary::after, .ts-spot > summary::after, .ts-q details > summary::after, .tg-std-report > summary::after {
+  content: '›'; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 1.4rem; line-height: 1; color: var(--muted); transition: transform 0.15s;
+}
+.tg-goal[open] > summary::after, .tg-groups-box[open] > summary::after, .ts-spot[open] > summary::after, .ts-q details[open] > summary::after, .tg-std-report[open] > summary::after { transform: translateY(-50%) rotate(90deg); }
+.ts-q details > summary { color: #a5d8ff; font-weight: 600; justify-content: flex-start; padding-right: 0; gap: 6px; }
+.ts-q details > summary::after { position: static; transform: none; }
+.ts-q details[open] > summary::after { transform: rotate(90deg); }

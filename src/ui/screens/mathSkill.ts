@@ -18,7 +18,7 @@ import { sfx } from '../sound';
 import { canSpeak, hush, speak } from '../speech';
 import { speakMath, speakSteps } from '../../game/mathSpeech';
 import { flushSkillScores } from '../classMath';
-import { mathToolsPanel } from '../mathTools';
+import { firstNumber, mathToolsPanel } from '../mathTools';
 import { feedFor, gradeUp } from '../mathFeed';
 import { refreshEmbers, topBar } from './hub';
 
@@ -142,6 +142,7 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     toolsBtn.setAttribute('aria-pressed', 'false');
+    padHost.parentElement?.classList.remove('tools-open');
   };
   const toolsBtn = button('🧮', () => {
     if (busy || !howTo.hidden || exampleStep) return;
@@ -149,8 +150,8 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     if (toolsOpen) return closeTools();
     toolsOpen = true;
     toolsBtn.setAttribute('aria-pressed', 'true');
-    padHost.style.minHeight = padHost.offsetHeight ? `${padHost.offsetHeight}px` : '';
-    padHost.replaceChildren(h('div', { class: 'mt-wrap' }, mathToolsPanel(), button('✏️ Answer', closeTools, 'btn mt-back')));
+    padHost.parentElement?.classList.add('tools-open');
+    padHost.replaceChildren(h('div', { class: 'mt-wrap' }, mathToolsPanel(firstNumber(problem.big ?? problem.text), button('✏️ Answer', closeTools, 'btn small mt-back'))));
   }, 'btn ghost small mp-tools-btn', { 'aria-label': 'Hands-on tools', 'aria-pressed': 'false', title: 'Hands-on tools' });
   const tools = h('div', { class: 'mp-tools' }, streakPill, hearBtn, toolsBtn, exampleBtn, hintBtn, backTo ?? '');
   const drawStreak = (): void => {
@@ -216,6 +217,8 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     praise.classList.remove('show');
     hintBtn.hidden = true;
     exampleBtn.hidden = true;
+    closeTools();
+    toolsBtn.hidden = true;
     let taps = 0;
     const list = h('ol', { class: 'mp-ex-steps' });
     const ans = h('div', { class: 'mp-howto-ans', hidden: true }, 'Answer: ', h('b', {}, answerText(ex.answer)));
@@ -295,6 +298,7 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     toolsOpen = false;
+    padHost.parentElement?.classList.remove('tools-open');
     toolsBtn.setAttribute('aria-pressed', 'false');
     toolsBtn.hidden = !toolsFor();
     cardHost.scrollTop = 0;

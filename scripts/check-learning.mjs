@@ -308,19 +308,34 @@ for (const size of SIZES) {
     await page.locator('.skill-tile', { hasText: 'Add a 1-digit number' }).first().click();
     await page.click('.pick-practice');
     await page.waitForSelector('.math-play');
+    // During the example the 🧮 button is not offered (it would do nothing there).
+    if (await visible(page, '.mp-ex-next')) {
+      if (await visible(page, '.mp-tools-btn')) failures.push(`${label}: 🧮 shows during the example, where it does nothing`);
+    }
     for (let i = 0; i < 12 && (await visible(page, '.mp-ex-next')); i++) await page.click('.mp-ex-next');
     await page.click('.mp-tools-btn');
     if (!(await visible(page, '.mt-panel')) || !(await visible(page, '.mp-card'))) failures.push(`${label}: tools did not open beside the question`);
+    // The question and its answer box stay fully in view with the tools open.
+    const box = await page.evaluate(() => {
+      const r = document.querySelector('.mp-typed')?.getBoundingClientRect();
+      const host = document.querySelector('.mp-host')?.getBoundingClientRect();
+      return r && host ? { ok: r.top >= host.top - 1 && r.bottom <= host.bottom + 1 && r.bottom <= innerHeight, r: Math.round(r.bottom), h: Math.round(host.bottom) } : null;
+    });
+    if (box && !box.ok) failures.push(`${label}: with the tools open the answer box is cut off (${box.r} vs card ${box.h})`);
+    // The tools start at the question's first number ("47 + 6" → 47).
+    const big = ((await page.locator('.mp-big').first().textContent().catch(() => '')) || (await page.locator('.mp-text').first().textContent().catch(() => '')) || '').replace(/,/g, '');
+    const first = Number((big.match(/\d+/) ?? ['0'])[0]);
     await page.getByRole('button', { name: 'Jump on 10' }).click();
     await page.getByRole('button', { name: 'Jump on 10' }).click();
     const at = (await page.locator('.mt-said').first().textContent()) ?? '';
-    if (at !== 'At 20') failures.push(`${label}: number line says "${at}" after two +10 jumps`);
+    if (at !== `${first} → ${Math.min(100, first + 20)}`) failures.push(`${label}: number line says "${at}" after two +10 jumps from ${first}`);
     await page.getByRole('button', { name: '🧱 Blocks' }).click();
-    await page.getByRole('button', { name: 'Add a ten' }).click();
+    const t0 = Math.floor(first / 10) % 10;
+    const o0 = first % 10;
     await page.getByRole('button', { name: 'Add a ten' }).click();
     await page.getByRole('button', { name: 'Break a ten' }).click();
     const blk = (await page.locator('.mt-blocks .mt-said').textContent()) ?? '';
-    if (!/1 ten, 10 ones = 20/.test(blk)) failures.push(`${label}: blocks say "${blk}" after breaking a ten`);
+    if (!blk.includes(`${t0} ten${t0 === 1 ? '' : 's'}, ${o0 + 10} ones = ${first + 10}`)) failures.push(`${label}: blocks say "${blk}" after adding and breaking a ten from ${first}`);
     for (const i of await layout(page)) failures.push(`${label} tools: ${i}`);
     await page.click('.mt-back');
     if (await visible(page, '.mt-panel')) failures.push(`${label}: Answer did not bring the pad back`);

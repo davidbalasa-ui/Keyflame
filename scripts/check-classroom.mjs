@@ -390,6 +390,11 @@ try {
   const spotEl = teacher.locator('.ts-spot', { hasText: assigned.trim() }).first();
   await spotEl.locator('summary').first().click();
   check(/Ben said 1/.test(await spotEl.textContent()) && /Answer \d/.test(await spotEl.textContent()), 'the sticky spot shows the question, Ben’s answer and the right one');
+  await spotEl.getByText('Show the steps').click();
+  check(await spotEl.locator('.ts-steps li').first().isVisible(), 'Show the steps opens the worked steps');
+  await teacher.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await teacher.waitForTimeout(1500);
+  check(await teacher.locator('.ts-spot', { hasText: assigned.trim() }).first().locator('.ts-steps li').first().isVisible().catch(() => false), 'an open sticky spot and its steps stay open when the board refreshes');
   check(/Ben/.test((await teacher.locator('.ts-help').textContent()) ?? ''), 'the teacher sees Ben could use a hand');
   // Class review from the sticky spot: the same skill on the board, answer and steps on a tap.
   await spotEl.locator('.ts-review').click();

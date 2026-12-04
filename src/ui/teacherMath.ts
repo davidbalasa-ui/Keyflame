@@ -40,6 +40,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
   let scores: GoalScoreRow[] = [];
   let wordRows: WordResultRow[] = [];
   const open = new Set<string>();
+  let groupsOpen = false;
   const status = h('p', { class: 'fine', role: 'status' });
   const list = h('div', { class: 'tg-list' });
   const editor = h('div', { class: 'tg-editor', hidden: true });
@@ -94,7 +95,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
             ),
           )
         : h('p', { class: 'fine' }, 'No one is in this goal yet.'),
-      h('p', { class: 'tg-legend fine' }, `✓ reached ${g.target} · number = SmartScore now · · = not started`),
+      h('p', { class: 'tg-legend fine' }, `✓ reached ${g.target} · a number is the SmartScore now · a dot means not started yet`),
     );
   };
 
@@ -216,7 +217,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
           {},
           h('span', { class: 'tg-goal-title' }, h('strong', {}, goalTitle(g)), h('small', {}, `${who(g)} · ${g.kind === 'spell' ? `${g.target}% of words` : `get to ${g.target}`}`)),
           day ? h('span', { class: `tg-day${day.startsWith('was') ? ' past' : ''}` }, day) : null,
-          c ? h('span', { class: 'tg-counts', 'aria-label': `${c.reached} reached, ${c.working} working, ${c.new} not started` }, h('b', { class: 'reached' }, `✓ ${c.reached}`), h('b', { class: 'working' }, `✏️ ${c.working}`), h('b', { class: 'new' }, `· ${c.new}`)) : null,
+          c ? h('span', { class: 'tg-counts', 'aria-label': `${c.reached} reached, ${c.working} working, ${c.new} not started` }, h('b', { class: 'reached' }, `✓ ${c.reached} reached`), h('b', { class: 'working' }, `✏️ ${c.working} working`), h('b', { class: 'new' }, `${c.new} not started`)) : null,
         ),
         board(g),
         g.archived_at
@@ -303,7 +304,9 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
       }
     };
     draw();
-    groupsBox.replaceChildren(h('details', { class: 'tg-groups-box' }, h('summary', {}, h('strong', {}, '👥 Groups'), h('small', {}, ' Put students in colour groups to give a group its own goal')), body));
+    const box = h('details', { class: 'tg-groups-box', open: groupsOpen }, h('summary', {}, h('strong', {}, '👥 Groups'), h('small', {}, ' Put students in colour groups to give a group its own goal')), body) as HTMLDetailsElement;
+    box.addEventListener('toggle', () => (groupsOpen = box.open));
+    groupsBox.replaceChildren(box);
   };
 
   // ---- The goal editor ----
@@ -554,7 +557,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
         const first = gs.find((g) => !g.archived_at);
         if (first && !open.size) open.add(first.id);
         drawList();
-        drawGroups();
+        if (!groupsBox.contains(document.activeElement)) drawGroups();
       })
       .catch(() => {
         status.textContent = 'Can’t reach Keyflame right now. Check the Wi-Fi.';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SKILLS } from '../src/game/mathSkills/catalog';
-import { LADDER } from '../src/game/mathClimb';
+import { gradeAt, LADDER } from '../src/game/mathClimb';
 import { AREAS, areaGrade, areaOf, areaSkills, checkInAnswer, checkInDone, checkInDue, checkInPick, checkInResult, gradesGrown, nextSkills, PER_AREA, startCheckIn } from '../src/game/checkIn';
 import { mulberry32 } from '../src/game/mathSeed';
 
@@ -9,8 +9,17 @@ describe('check-in', () => {
     expect(SKILLS.filter((s) => !areaOf(s)).map((s) => s.id)).toEqual([]);
   });
 
-  it('asks from a grade with at least 2 skills in the area, for every area and step', () => {
-    for (const a of AREAS) for (let x = 0; x < LADDER.length * 3; x++) expect(areaSkills(a.id, areaGrade(a.id, x)).length, `${a.id} ${x}`).toBeGreaterThanOrEqual(2);
+  it('asks from a grade with a skill in the area, never above the kid\'s step while a lower grade has one', () => {
+    for (const a of AREAS)
+      for (let x = 0; x < LADDER.length * 3; x++) {
+        const g = areaGrade(a.id, x);
+        expect(areaSkills(a.id, g).length, `${a.id} ${x}`).toBeGreaterThanOrEqual(1);
+        const below = LADDER.slice(0, LADDER.indexOf(gradeAt(x)) + 1).some((l) => areaSkills(a.id, l).length);
+        if (below) expect(LADDER.indexOf(g), `${a.id} ${x}`).toBeLessThanOrEqual(LADDER.indexOf(gradeAt(x)));
+      }
+    // A grade 3 kid in "Algebra and data" gets bar graphs, not 3x + 5.
+    expect(areaGrade('alg', LADDER.indexOf('3') * 3)).toBe('3');
+    expect(areaGrade('alg', LADDER.indexOf('4') * 3)).toBe('3');
   });
 
   it('runs 10 questions per area, each from its area, and climbs for a kid who gets them right', () => {

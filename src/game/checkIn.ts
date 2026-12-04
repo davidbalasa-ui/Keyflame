@@ -25,12 +25,11 @@ export const CHECK_AGAIN_DAYS = 30;
 export const areaOf = (s: MathSkill): AreaId | null => AREAS.find((a) => a.strands.includes(s.strand))?.id ?? null;
 export const areaSkills = (area: AreaId, grade: GradeId): MathSkill[] => SKILLS.filter((s) => s.grade === grade && areaOf(s) === area);
 
-/** The grade a step asks from in this area: its own, or the nearest one with at least 2 skills there (lower first). */
+/** The grade a step asks from in this area: its own, or the nearest lower one with a skill there (higher only if none), so a young kid is never asked grade 6 algebra. */
 export function areaGrade(area: AreaId, x: number): GradeId {
   const i = LADDER.indexOf(gradeAt(x));
-  for (let d = 0; d < LADDER.length; d++) {
-    for (const j of [i - d, i + d]) if (j >= 0 && j < LADDER.length && areaSkills(area, LADDER[j]).length >= 2) return LADDER[j];
-  }
+  for (let j = i; j >= 0; j--) if (areaSkills(area, LADDER[j]).length) return LADDER[j];
+  for (let j = i + 1; j < LADDER.length; j++) if (areaSkills(area, LADDER[j]).length) return LADDER[j];
   return gradeAt(x);
 }
 

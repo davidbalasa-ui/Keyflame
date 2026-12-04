@@ -153,7 +153,8 @@ function pathRow(paths: MathPath[], skills: Record<string, SkillRecord>): HTMLEl
       ...paths.map((path) => {
         const nextId = pathNext(path.skills, skills);
         const next = nextId ? skillById(nextId) : null;
-        const dots = path.skills.map((id) => ((skills[id]?.mastered || (skills[id]?.best ?? 0) >= MASTERED) ? '⭐' : id === nextId ? '●' : '○')).join(' ');
+        // ⭐ mastered, ◐ started, ○ not yet: a filled mark only ever means work done.
+        const dots = path.skills.map((id) => ((skills[id]?.mastered || (skills[id]?.best ?? 0) >= MASTERED) ? '⭐' : (skills[id]?.n ?? 0) > 0 ? '◐' : '○')).join(' ');
         const b: HTMLElement = button(
           h('span', { class: 'path-in' }, h('strong', {}, path.title), h('span', { class: 'path-dots', 'aria-hidden': 'true' }, dots), h('small', {}, next ? `Next: ${next.title}` : 'All mastered ⭐')),
           () => {
