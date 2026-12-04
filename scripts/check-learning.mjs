@@ -300,6 +300,32 @@ for (const size of SIZES) {
 
   // Paths and warm-ups (once): a grade tab lists Paths; three misses with a low score offer a
   // warm-up on the skill underneath, and five right there bring back "Back to …".
+  // Hands-on tools (every size): number line and blocks take the pad's place, then the pad comes back.
+  {
+    await page.goto(`${URL}math/`);
+    await page.waitForSelector('.grade-tabs');
+    await page.getByRole('tab', { name: 'Grade 2' }).click();
+    await page.locator('.skill-tile', { hasText: 'Add a 1-digit number' }).first().click();
+    await page.click('.pick-practice');
+    await page.waitForSelector('.math-play');
+    for (let i = 0; i < 12 && (await visible(page, '.mp-ex-next')); i++) await page.click('.mp-ex-next');
+    await page.click('.mp-tools-btn');
+    if (!(await visible(page, '.mt-panel')) || !(await visible(page, '.mp-card'))) failures.push(`${label}: tools did not open beside the question`);
+    await page.getByRole('button', { name: 'Jump on 10' }).click();
+    await page.getByRole('button', { name: 'Jump on 10' }).click();
+    const at = (await page.locator('.mt-said').first().textContent()) ?? '';
+    if (at !== 'At 20') failures.push(`${label}: number line says "${at}" after two +10 jumps`);
+    await page.getByRole('button', { name: '🧱 Blocks' }).click();
+    await page.getByRole('button', { name: 'Add a ten' }).click();
+    await page.getByRole('button', { name: 'Add a ten' }).click();
+    await page.getByRole('button', { name: 'Break a ten' }).click();
+    const blk = (await page.locator('.mt-blocks .mt-said').textContent()) ?? '';
+    if (!/1 ten, 10 ones = 20/.test(blk)) failures.push(`${label}: blocks say "${blk}" after breaking a ten`);
+    for (const i of await layout(page)) failures.push(`${label} tools: ${i}`);
+    await page.click('.mt-back');
+    if (await visible(page, '.mt-panel')) failures.push(`${label}: Answer did not bring the pad back`);
+  }
+
   if (size === SIZES[0]) {
     await page.goto(`${URL}math/`);
     await page.waitForSelector('.grade-tabs');

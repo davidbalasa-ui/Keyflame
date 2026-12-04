@@ -18,6 +18,7 @@ import { sfx } from '../sound';
 import { canSpeak, hush, speak } from '../speech';
 import { speakMath, speakSteps } from '../../game/mathSpeech';
 import { flushSkillScores } from '../classMath';
+import { mathToolsPanel } from '../mathTools';
 import { feedFor, gradeUp } from '../mathFeed';
 import { refreshEmbers, topBar } from './hub';
 
@@ -128,7 +129,30 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
       }, 'btn small mp-back-to')
     : null;
   if (backTo) backTo.hidden = true;
-  const tools = h('div', { class: 'mp-tools' }, streakPill, hearBtn, exampleBtn, hintBtn, backTo ?? '');
+  // 🧮 Hands-on tools (grades 2 to 5): a number line and blocks in the pad's place, question still
+  // in view. Scratch only; "✏️ Answer" brings the pad back as it was.
+  let toolsOpen = false;
+  const toolsFor = (): boolean => {
+    const g = skillById(feed.skillId() ?? '')?.grade;
+    return g === '2' || g === '3' || g === '4' || g === '5';
+  };
+  const closeTools = (): void => {
+    if (!toolsOpen) return;
+    toolsOpen = false;
+    padHost.style.minHeight = '';
+    padHost.replaceChildren(area.pad);
+    toolsBtn.setAttribute('aria-pressed', 'false');
+  };
+  const toolsBtn = button('🧮', () => {
+    if (busy || !howTo.hidden || exampleStep) return;
+    sfx.click();
+    if (toolsOpen) return closeTools();
+    toolsOpen = true;
+    toolsBtn.setAttribute('aria-pressed', 'true');
+    padHost.style.minHeight = padHost.offsetHeight ? `${padHost.offsetHeight}px` : '';
+    padHost.replaceChildren(h('div', { class: 'mt-wrap' }, mathToolsPanel(), button('✏️ Answer', closeTools, 'btn mt-back')));
+  }, 'btn ghost small mp-tools-btn', { 'aria-label': 'Hands-on tools', 'aria-pressed': 'false', title: 'Hands-on tools' });
+  const tools = h('div', { class: 'mp-tools' }, streakPill, hearBtn, toolsBtn, exampleBtn, hintBtn, backTo ?? '');
   const drawStreak = (): void => {
     streakPill.hidden = streak < 3;
     streakPill.textContent = `🔥 ${streak} in a row`;
@@ -270,6 +294,9 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     cardHost.replaceChildren(tag ?? '', problemCard(problem), hintLine, area.display ?? '');
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
+    toolsOpen = false;
+    toolsBtn.setAttribute('aria-pressed', 'false');
+    toolsBtn.hidden = !toolsFor();
     cardHost.scrollTop = 0;
     drawHear();
     keepFocus(cardHost);
@@ -367,6 +394,8 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (document.querySelector('.modal-backdrop')) return;
+    // The tools are scratch space: keys there (like the number line's Start box) never answer.
+    if (toolsOpen) return;
     if (exampleStep) {
       if (e.key === 'Enter') {
         e.preventDefault();
