@@ -38,6 +38,13 @@ const check = (ok, what) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
   if (!ok) failures++;
 };
+/** Live then Progress reloads the teacher board. From the top of the page first: on a long board WebKit
+ * can scroll a tab under the sticky top bar, which then takes the tap. */
+const reloadBoard = async (pg) => {
+  await pg.evaluate(() => window.scrollTo(0, 0));
+  await pg.getByRole('tab', { name: 'Live' }).click();
+  await pg.getByRole('tab', { name: 'Progress' }).click();
+};
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
 
 const browser = await playwright[ENGINE].launch();
@@ -250,8 +257,7 @@ try {
     const n = await teacher.locator('.rider-table li:not(.rt-waiting):not(.rt-head) .rt-speed strong').allTextContents();
     if (n.length === 2 && n.every((t) => /^\d+$/.test(t))) break;
     await teacher.waitForTimeout(500);
-    await teacher.getByRole('tab', { name: 'Live' }).click();
-    await teacher.getByRole('tab', { name: 'Progress' }).click();
+    await reloadBoard(teacher);
   }
   const speeds = await teacher.locator('.rider-table li:not(.rt-waiting):not(.rt-head) .rt-speed strong').allTextContents();
   check(speeds.length === 2 && speeds.every((t) => /^\d+$/.test(t)), `Progress shows each rider's speed (${speeds.join(', ')})`);
@@ -366,8 +372,7 @@ try {
   await mathTab.waitForSelector('.drill-result');
   let scored = 0;
   for (let i = 0; i < 12 && !scored; i++) {
-    await teacher.getByRole('tab', { name: 'Live' }).click();
-    await teacher.getByRole('tab', { name: 'Progress' }).click();
+    await reloadBoard(teacher);
     const goal = teacher.locator('.tg-goal', { hasText: assigned.trim() }).first();
     await goal.waitFor({ timeout: 5000 });
     if (!(await goal.evaluate((d) => d.open))) await goal.locator('summary').click();
@@ -380,8 +385,7 @@ try {
   // rebuilt from its seed, and that Ben could use a hand right now.
   let spot = 0;
   for (let i = 0; i < 12 && !spot; i++) {
-    await teacher.getByRole('tab', { name: 'Live' }).click();
-    await teacher.getByRole('tab', { name: 'Progress' }).click();
+    await reloadBoard(teacher);
     spot = await teacher.locator('.ts-spot', { hasText: assigned.trim() }).count();
     if (!spot) await teacher.waitForTimeout(1000);
   }
@@ -441,8 +445,7 @@ try {
   if (SHOTS) await shot(mathTab, '8l-phone-checkin-done');
   let ciRow = 0;
   for (let i = 0; i < 12 && !ciRow; i++) {
-    await teacher.getByRole('tab', { name: 'Live' }).click();
-    await teacher.getByRole('tab', { name: 'Progress' }).click();
+    await reloadBoard(teacher);
     ciRow = await teacher.locator('.tc-table tbody tr', { hasText: 'Ben' }).count();
     if (!ciRow) await teacher.waitForTimeout(1000);
   }
@@ -472,8 +475,7 @@ try {
   check((await mathTab.locator('.drill-result').count()) === 1, 'Ben finished a round of the class spelling words');
   let missesShown = '';
   for (let i = 0; i < 12 && !/[1-9]/.test(missesShown); i++) {
-    await teacher.getByRole('tab', { name: 'Live' }).click();
-    await teacher.getByRole('tab', { name: 'Progress' }).click();
+    await reloadBoard(teacher);
     const sg = teacher.locator('.tg-goal', { hasText: 'cloud' }).first();
     await sg.waitFor({ timeout: 5000 });
     if (!(await sg.evaluate((d) => d.open))) await sg.locator('summary').click();
@@ -585,8 +587,7 @@ try {
   await scan.click('.class-chip');
   await scan.waitForTimeout(600);
   await shot(scan, '9c-ipad-qr-joined');
-  await teacher.getByRole('tab', { name: 'Live' }).click();
-  await teacher.getByRole('tab', { name: 'Progress' }).click();
+  await reloadBoard(teacher);
   await rowCount(teacher, 3, 3);
   check(true, 'the teacher sees the scanned badge join');
 
@@ -680,6 +681,8 @@ try {
 } catch (e) {
   const where = String(e.stack ?? '').split('\n').find((l) => l.includes('check-classroom')) ?? '';
   check(false, `${String(e.message ?? e).split('\n')[0]} ${where.trim()}`);
+  // Playwright's call log says why a tap never landed (hidden, moving, or covered by another element).
+  console.log(String(e.message ?? e).split('\n').slice(1, 14).join('\n'));
   // Where every device was when it stopped.
   for (const [i, pg] of pages.entries()) await shot(pg, `fail-${i}`).catch(() => undefined);
 }
