@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boardCounts, goalSkills, goalStatus, kidDayLabel, kidOrder, knownKind, nextSchoolDays, scoreBand, teacherDayLabel, timeLabel } from '../src/game/goals';
 import { cleanGoals } from '../src/game/goals';
-import { goalKids, goalTitle } from '../src/game/goals';
+import { goalKids, goalTitle, noteGoalWord, GOAL_WORDS_MAX } from '../src/game/goals';
 import { noteDay } from '../src/game/dayLog';
 import { addSkillSecs, newRecord } from '../src/game/smartScore';
 import { createProfile } from '../src/save/store';
@@ -84,6 +84,20 @@ describe('goals', () => {
     expect(goalKids({ badges: null, group_id: 'G' }, kids, groups).map((k) => k.name)).toEqual(['Ben', 'Cara']);
     expect(goalKids({ badges: null, group_id: 'gone' }, kids, groups)).toEqual([]);
     expect(goalTitle({ kind: 'spell', items: ['cloud', 'shout'] })).toBe('🔤 cloud + 1 more');
+  });
+});
+
+describe('spelling goal words', () => {
+  it('keeps misses only for words in the kid’s spelling goals', () => {
+    const st: Parameters<typeof noteGoalWord>[0] = { assigned: { goals: [{ kind: 'spell', items: ['cloud', 'shout'] }, { kind: 'math', items: ['g3-mult'] }] } };
+    noteGoalWord(st, 'cloud', true);
+    noteGoalWord(st, 'cloud', false);
+    noteGoalWord(st, 'storm', true);
+    noteGoalWord(st, 'g3-mult', true);
+    expect(st.goalWords).toEqual({ cloud: { m: 1, unsent: true } });
+    const many = { assigned: { goals: [{ kind: 'spell', items: Array.from({ length: GOAL_WORDS_MAX + 5 }, (_, i) => `w${String.fromCharCode(97 + (i % 26))}${i}`) }] } };
+    for (const w of many.assigned.goals[0].items) noteGoalWord(many, w, true);
+    expect(Object.keys((many as { goalWords?: object }).goalWords ?? {}).length).toBe(GOAL_WORDS_MAX);
   });
 });
 

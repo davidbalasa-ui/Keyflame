@@ -6,12 +6,12 @@
 
 import { MAX_ASSIGNED_SKILLS, cleanSkills, cleanWords } from '../game/assignments';
 import {
-  DEFAULT_TARGET, goalKids, goalTitle, MATH_TARGETS, MAX_GOALS, SPELL_TARGETS, boardCounts, goalStatus, knownKind, nextSchoolDays, scoreBand, teacherDayLabel, timeLabel, type GoalStatus,
+  DEFAULT_TARGET, KNOWN_WORD_BOX, goalKids, goalTitle, MATH_TARGETS, MAX_GOALS, SPELL_TARGETS, boardCounts, goalStatus, knownKind, nextSchoolDays, scoreBand, teacherDayLabel, timeLabel, type GoalStatus,
 } from '../game/goals';
 import { GRADES, skillById, skillsIn } from '../game/mathSkills/catalog';
 import type { GradeId } from '../game/mathSkills/types';
 import {
-  archiveGoal, saveGoal, saveGroup, teacherGoals, teacherGroups, teacherScoresFor, type GoalDraft, type GoalRow, type GoalScoreRow, type GroupColour, type GroupRow, type TeacherClass,
+  archiveGoal, saveGoal, saveGroup, teacherGoals, teacherGroups, teacherScoresFor, teacherWordResults, type WordResultRow, type GoalDraft, type GoalRow, type GoalScoreRow, type GroupColour, type GroupRow, type TeacherClass,
 } from '../net/classApi';
 import { button, h } from './dom';
 
@@ -32,6 +32,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
   let goals: GoalRow[] = [];
   let groups: GroupRow[] = [];
   let scores: GoalScoreRow[] = [];
+  let wordRows: WordResultRow[] = [];
   const open = new Set<string>();
   const status = h('p', { class: 'fine', role: 'status' });
   const list = h('div', { class: 'tg-list' });
@@ -55,9 +56,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
   // ---- The goal list and each goal's board ----
   const board = (g: GoalRow): HTMLElement => {
     const forKids = goalKids(g, kids(), groups).sort((a, b) => a.badge - b.badge);
-    if (g.kind === 'spell') {
-      return h('div', { class: 'tg-board' }, h('p', { class: 'tg-words' }, g.items.join(', ')), h('p', { class: 'fine' }, 'Spelling results show here after the next update.'));
-    }
+    if (g.kind === 'spell') return spellBoard(g, forKids);
     const skills = g.items.map((id) => skillById(id)).filter((s): s is NonNullable<typeof s> => !!s);
     const row = (k: Kid): HTMLElement => {
       const mine = scores.filter((r) => r.rider_id === k.id);
@@ -93,7 +92,72 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
     );
   };
 
+  /** Spelling: each kid's words known / learning / not tried, and the words the group misses most. */
+  const spellBoard = (g: GoalRow, forKids: Kid[]): HTMLElement => {
+    const ids = new Set(forKids.map((k) => k.id));
+    const rows = wordRows.filter((r) => ids.has(r.rider_id) && g.items.includes(r.word));
+    const missed = g.items
+      .map((w) => ({ w, n: rows.filter((r) => r.word === w).reduce((a, r) => a + r.misses, 0), who: rows.filter((r) => r.word === w && r.box < KNOWN_WORD_BOX && r.misses > 0) }))
+      .filter((x) => x.n > 0)
+      .sort((a, b) => b.n - a.n)
+      .slice(0, 5);
+    const nameOf = (id: string): string => forKids.find((k) => k.id === id)?.name ?? '';
+    return h(
+      'div',
+      { class: 'tg-board' },
+      h('p', { class: 'tg-words' }, g.items.join(', ')),
+      forKids.length
+        ? h(
+            'div',
+            { class: 'tg-table-wrap' },
+            h(
+              'table',
+              { class: 'tg-table' },
+              h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, family ? 'Kid' : 'Student'), h('th', { scope: 'col' }, 'Known'), h('th', { scope: 'col' }, 'Learning'), h('th', { scope: 'col' }, 'Not tried'), h('th', { scope: 'col' }, 'Misses'))),
+              h(
+                'tbody',
+                {},
+                ...forKids.map((k) => {
+                  const mine = rows.filter((r) => r.rider_id === k.id);
+                  const known = mine.filter((r) => r.box >= KNOWN_WORD_BOX).length;
+                  const reached = known * 100 >= g.target * g.items.length;
+                  return h(
+                    'tr',
+                    {},
+                    h('th', { scope: 'row' }, h('span', { class: 'badge-num' }, String(k.badge)), ' ', k.name),
+                    h('td', { class: `tg-cell ${reached ? 'done' : known ? 'mid' : 'none'}` }, reached ? `✓ ${known}` : String(known)),
+                    h('td', {}, String(mine.length - known)),
+                    h('td', { class: 'tg-time' }, String(g.items.length - mine.length)),
+                    h('td', { class: 'tg-time' }, String(mine.reduce((a, r) => a + r.misses, 0))),
+                  );
+                }),
+              ),
+            ),
+          )
+        : h('p', { class: 'fine' }, 'No one is in this goal yet.'),
+      missed.length
+        ? h(
+            'div',
+            { class: 'tg-missed' },
+            h('h4', {}, 'Missed most'),
+            h(
+              'ul',
+              {},
+              ...missed.map((m) =>
+                h('li', {}, h('strong', {}, m.w), h('small', {}, ` ${m.n} miss${m.n === 1 ? '' : 'es'}`), m.who.length ? h('span', { class: 'tg-who-tricky' }, ` · still tricky for ${m.who.map((r) => nameOf(r.rider_id)).join(', ')}`) : null),
+              ),
+            ),
+          )
+        : null,
+      h('p', { class: 'tg-legend fine' }, 'Known = spelled right on two different days.'),
+    );
+  };
+
   const statusFor = (g: GoalRow, k: Kid): GoalStatus => {
+    if (g.kind === 'spell') {
+      const mine = wordRows.filter((r) => r.rider_id === k.id);
+      return goalStatus(g, { best: () => undefined, known: (w) => { const r = mine.find((x) => x.word === w); return r ? r.box >= KNOWN_WORD_BOX : undefined; } });
+    }
     const mine = scores.filter((r) => r.rider_id === k.id);
     return goalStatus(g, { best: (id) => mine.find((r) => r.skill === id)?.best });
   };
@@ -104,7 +168,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
     newBtn.disabled = active.length >= MAX_GOALS;
     const card = (g: GoalRow): HTMLElement => {
       const forKids = goalKids(g, kids(), groups);
-      const c = g.kind === 'spell' ? null : boardCounts(forKids.map((k) => statusFor(g, k)));
+      const c = boardCounts(forKids.map((k) => statusFor(g, k)));
       const day = teacherDayLabel(g.due, new Date());
       const det = h(
         'details',
@@ -363,6 +427,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
         groups = grs;
         const skills = [...new Set(gs.filter((g) => g.kind !== 'spell').flatMap((g) => g.items))].slice(0, 400);
         scores = skills.length ? await teacherScoresFor(t, skills).catch(() => scores) : [];
+        wordRows = gs.some((g) => g.kind === 'spell') ? await teacherWordResults(t).catch(() => wordRows) : [];
         // The first active goal starts open, so progress shows without a tap.
         const first = gs.find((g) => !g.archived_at);
         if (first && !open.size) open.add(first.id);

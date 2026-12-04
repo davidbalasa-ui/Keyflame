@@ -41,3 +41,6 @@
 .tg-groups-box summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .tg-groups-box summary small { color: var(--muted); }
 .tg-dot { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; vertical-align: -0.05em; }
+.tg-missed h4 { margin: 10px 0 4px; font-size: 0.95rem; }
+.tg-missed ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 2px; }
+.tg-missed small, .tg-who-tricky { color: var(--muted); }

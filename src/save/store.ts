@@ -188,6 +188,8 @@ export interface DrillProgress {
   bank?: number;
   /** The level picked last time. */
   level?: string;
+  /** Spelling: misses on the words of the wing's spelling goals, and whether the wing has heard (game/goals.ts). */
+  goalWords?: Record<string, { m: number; unsent?: boolean }>;
   /** Spelling: words missed or added by the rider, newest first (My tricky words). */
   tricky?: string[];
   /** Spelling: units mastered, each a rune. */

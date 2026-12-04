@@ -15,7 +15,8 @@ import { go, persist, profile } from '../app';
 import { button, h, keepFocus, replay, svg } from '../dom';
 import { BOX_DAYS } from '../../game/drill';
 import { ROUND_SIZE, drillState, letterPad, roundDots } from '../drillParts';
-import { refreshAssignments } from '../classMath';
+import { flushWordResults, refreshAssignments } from '../classMath';
+import { noteGoalWord } from '../../game/goals';
 import { finishBar } from '../finishBar';
 import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { sfx } from '../sound';
@@ -158,6 +159,7 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
   drawClass();
   let live = true;
   void refreshAssignments(p, () => live && drawClass());
+  void flushWordResults();
   const trickyBtn = button(h('span', {}, '📜 My tricky words', h('small', { class: 'rt-count' }, String(st.tricky?.length ?? 0))), () => (sfx.click(), go(trickyScreen)), 'btn ghost rt-tricky-btn');
 
   root.append(
@@ -463,7 +465,10 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     // A peek is help, not a miss: the word just doesn't move up this time.
     const boxBefore = st.log[word()]?.b ?? 0;
     const dueBefore = st.log[word()]?.d;
-    if (counts || tries > 1 || !helped) noteSpell(st, word(), q().kind, counts);
+    if (counts || tries > 1 || !helped) {
+      noteSpell(st, word(), q().kind, counts);
+      noteGoalWord(st, word(), false);
+    }
     const after = st.log[word()];
     const kept = counts && !!after && after.b > 0 && (after.b > boxBefore || after.d !== dueBefore);
     if (kept && after) {
@@ -503,6 +508,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     if (tries === 1) {
       tallyAnswer(tally, false, false, run);
       noteSpell(st, w, q().kind, false);
+      noteGoalWord(st, w, true);
       note.textContent = '';
       gotIt.hidden = false;
       hold(true);
@@ -545,6 +551,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     const reward = recordDrill(p, { mode: 'spelling', firstTry, retry, durationMs: Date.now() - started });
     const runes = noteRunes(st, activeDragon(p));
     persist();
+    void flushWordResults();
     refreshEmbers();
     return { reward, runes };
   };

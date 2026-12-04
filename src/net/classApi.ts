@@ -336,3 +336,26 @@ export interface GoalScoreRow extends SkillScoreRow {
 export function teacherScoresFor(t: TeacherClass, skills: string[]): Promise<GoalScoreRow[]> {
   return rpc<GoalScoreRow[]>('teacher_scores_for', { p_code: t.code, p_key: t.key, p_skills: skills });
 }
+
+export interface WordPost {
+  w: string;
+  box: number;
+  miss: number;
+}
+
+/** Up to 30 spelling-goal words at once. The wing keeps only words in this kid's spelling goals. */
+export function postWordResults(seat: ClassSeat, rows: WordPost[]): Promise<RiderStatus> {
+  return rpc<RiderStatus>('post_word_results', { p_code: seat.code, p_badge: seat.badge, p_rider_key: seat.key, p_rows: rows });
+}
+
+export interface WordResultRow {
+  rider_id: string;
+  word: string;
+  box: number;
+  misses: number;
+  updated_at: string;
+}
+
+export function teacherWordResults(t: TeacherClass): Promise<WordResultRow[]> {
+  return rpc<WordResultRow[]>('teacher_word_results', { p_code: t.code, p_key: t.key });
+}

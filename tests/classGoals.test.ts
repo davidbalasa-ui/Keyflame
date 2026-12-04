@@ -145,6 +145,25 @@ describe('goals in the database', () => {
     await expect(call('teacher_scores_for', { p_code: code, p_key: 'nope', p_skills: ['g3-div-100'] })).rejects.toThrow();
   });
 
+  it('keeps spelling results only for words in the kid’s own spelling goals', async () => {
+    const goals = await call<{ id: string; archived_at: string | null }>('teacher_goals', { p_code: code, p_key: key });
+    // Room under the 30-goal cap.
+    for (const g of goals.filter((x) => !x.archived_at).slice(0, 3)) await one('teacher_archive_goal', { p_code: code, p_key: key, p_id: g.id });
+    expect(await goal({ p_kind: 'spell', p_items: ['brave', 'storm'], p_badges: [1], p_target: 100 })).toBeTruthy();
+    const post = (rows: unknown, badge = 1, k = K1) => one<string>('post_word_results', { p_code: code, p_badge: badge, p_rider_key: k, p_rows: JSON.stringify(rows) });
+    expect(await post([{ w: 'storm', box: 2, miss: 1 }, { w: 'hacker', box: 5, miss: 0 }, { w: 'brave', box: 'x', miss: 0 }])).toBe('ok');
+    expect(await post([{ w: 'brave', box: 1, miss: 0 }])).toBe('slow');
+    await db.exec(`update class_word_results set updated_at = updated_at - interval '1 minute'`);
+    // Badge 2 doesn't have this goal: its words are dropped.
+    expect(await post([{ w: 'brave', box: 1, miss: 3 }], 2, K2)).toBe('ok');
+    expect(await post([{ w: 'storm', box: 99, miss: 1e9 }])).toBe('ok');
+    expect(await post([{ w: 'storm', box: 1, miss: 1 }], 1, K2)).toBe('removed');
+    const rows = await call<{ word: string; box: number; misses: number }>('teacher_word_results', { p_code: code, p_key: key });
+    expect(rows.map((r) => [r.word, r.box, r.misses])).toEqual([['storm', 9, 51]]);
+    await expect(call('teacher_word_results', { p_code: code, p_key: 'nope' })).rejects.toThrow();
+    await expect(db.transaction(async (tx) => { await tx.exec('set local role anon'); await tx.query('select * from class_word_results'); })).rejects.toThrow();
+  });
+
   it('keeps every new table closed to direct reads', async () => {
     for (const t of ['class_goals', 'class_groups', 'class_week_counts']) {
       await expect(db.transaction(async (tx) => { await tx.exec('set local role anon'); await tx.query(`select * from ${t}`); })).rejects.toThrow();

@@ -3,7 +3,7 @@
 // id and the numbers go, under the rider's badge; never the rider's name.
 
 import { cleanSkills, safeWords } from '../game/assignments';
-import { classAssignments, classGoalsFor, postSkillScore, postSkillScores, type KidGoal, type ScorePost } from '../net/classApi';
+import { classAssignments, classGoalsFor, postSkillScore, postSkillScores, postWordResults, type KidGoal, type ScorePost } from '../net/classApi';
 import { cleanGoals, goalSkills } from '../game/goals';
 import type { Profile } from '../save/store';
 import { allRiders, persist } from './app';
@@ -121,4 +121,39 @@ async function flushOneByOne(seat: NonNullable<ReturnType<typeof riderSeat>>, ba
     await wait(2100);
   }
   return true;
+}
+
+let flushingWords = false;
+
+/** Sends spelling-goal words whose results changed, 30 at a time. Unsent ones wait for next time. */
+export async function flushWordResults(): Promise<void> {
+  if (flushingWords) return;
+  flushingWords = true;
+  try {
+    for (const p of allRiders()) {
+      const seat = riderSeat(p);
+      const st = p.spelling;
+      const words = st?.goalWords;
+      if (!seat || !st || !words) continue;
+      for (let guard = 0; guard < 10; guard++) {
+        const batch = Object.entries(words).filter(([, r]) => r.unsent).slice(0, 30);
+        if (!batch.length) break;
+        let status: string;
+        try {
+          status = await postWordResults(seat, batch.map(([w, r]) => ({ w, box: st.log[w]?.b ?? 0, miss: r.m })));
+        } catch {
+          return;
+        }
+        if (status === 'slow') {
+          await wait(2200);
+          continue;
+        }
+        for (const [, r] of batch) delete r.unsent;
+        persist();
+        await wait(2100);
+      }
+    }
+  } finally {
+    flushingWords = false;
+  }
 }

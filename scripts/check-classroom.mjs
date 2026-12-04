@@ -368,6 +368,36 @@ try {
   }
   check(scored === 1, 'the teacher’s goal board shows Ben’s SmartScore on the class goal');
   if (SHOTS) await teacher.locator('.tms-panel').screenshot({ path: `${SHOTS}/8e-teacher-goals.png` });
+  // Spelling: Ben plays the class list (spelling every word wrong); the teacher sees his misses.
+  await mathTab.goto(`http://localhost:${PORT}/spelling/`);
+  await mathTab.waitForSelector('.rt-class-btn', { timeout: 6000 });
+  await mathTab.click('.rt-class-btn');
+  for (let step = 0; step < 160 && !(await mathTab.locator('.drill-result').count()); step++) {
+    if (await mathTab.locator('.rt-start:visible').count()) await mathTab.click('.rt-start', { timeout: 2000 }).catch(() => {});
+    else if (await mathTab.locator('.spell-peek:visible', { hasText: 'Ready' }).count()) await mathTab.locator('.spell-peek', { hasText: 'Ready' }).click({ timeout: 2000 }).catch(() => {});
+    else if (await mathTab.locator('.drill-next:not([hidden]):visible').count()) await mathTab.locator('.drill-next:not([hidden]):visible').first().click({ timeout: 2000 }).catch(() => {});
+    else if (await mathTab.locator('.tile-pad:visible button:not([disabled])').count()) await mathTab.locator('.tile-pad:visible button:not([disabled])').first().click({ timeout: 2000 }).catch(() => {});
+    else if (await mathTab.locator('.tp-enter:visible').count()) {
+      // Wrong on purpose, tapped on the letter pad like a kid.
+      for (const k of ['z', 'q']) await mathTab.locator('.tp-key:visible', { hasText: new RegExp(`^${k}$`) }).first().click({ timeout: 2000 }).catch(() => {});
+      await mathTab.locator('.tp-enter:visible').first().click({ timeout: 2000 }).catch(() => {});
+    }
+    await mathTab.waitForTimeout(350);
+  }
+  check((await mathTab.locator('.drill-result').count()) === 1, 'Ben finished a round of the class spelling words');
+  let missesShown = '';
+  for (let i = 0; i < 12 && !/[1-9]/.test(missesShown); i++) {
+    await teacher.getByRole('tab', { name: 'Live' }).click();
+    await teacher.getByRole('tab', { name: 'Progress' }).click();
+    const sg = teacher.locator('.tg-goal', { hasText: 'cloud' }).first();
+    await sg.waitFor({ timeout: 5000 });
+    if (!(await sg.evaluate((d) => d.open))) await sg.locator('summary').click();
+    missesShown = ((await sg.locator('.tg-table tbody tr', { hasText: 'Ben' }).locator('td').last().textContent().catch(() => '')) ?? '');
+    if (!/[1-9]/.test(missesShown)) await teacher.waitForTimeout(1000);
+  }
+  check(/[1-9]/.test(missesShown), `the teacher sees Ben's spelling misses on the class words (${missesShown})`);
+  check((await teacher.locator('.tg-goal', { hasText: 'cloud' }).first().locator('.tg-missed li').count()) > 0, 'the spelling board lists the words missed most');
+  if (SHOTS) await teacher.locator('.tg-goal', { hasText: 'cloud' }).first().screenshot({ path: `${SHOTS}/8h-teacher-spelling.png` });
   await teacher.getByRole('tab', { name: 'Live' }).click();
   // Back to the wing lobby, still in the class.
   await phone.goto(`http://localhost:${PORT}/`);

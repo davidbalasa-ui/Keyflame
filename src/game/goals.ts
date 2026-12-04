@@ -204,3 +204,27 @@ export interface KidGoalIn {
   due: string | null;
   at: string;
 }
+
+/** Words of the kid's spelling goals the device keeps results for (more are left out). */
+export const GOAL_WORDS_MAX = 120;
+
+/**
+ * Notes a spelling answer for the wing: only words in the kid's own spelling goals count. The box
+ * comes from the drill log when it is sent; here the miss count grows and the word is marked to send.
+ */
+export function noteGoalWord(
+  st: { assigned?: { goals?: Array<{ kind: string; items: string[] }> }; goalWords?: Record<string, { m: number; unsent?: boolean }> },
+  word: string,
+  missed: boolean,
+): void {
+  const goals = st.assigned?.goals;
+  if (!goals?.some((g) => g.kind === 'spell' && g.items.includes(word))) return;
+  const all = (st.goalWords ??= {});
+  if (!all[word] && Object.keys(all).length >= GOAL_WORDS_MAX) return;
+  const rec = (all[word] ??= { m: 0 });
+  if (missed) rec.m++;
+  rec.unsent = true;
+}
+
+/** A spelling word's box counts as known from 2 (right on two different days, runeTower.ts). */
+export const KNOWN_WORD_BOX = 2;
