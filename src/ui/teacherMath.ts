@@ -16,7 +16,6 @@ import {
   archiveGoal, saveGoal, saveGroup, teacherGoals, teacherGroups, teacherScoresFor, teacherWordResults, type WordResultRow, type GoalDraft, type GoalRow, type GoalScoreRow, type GroupColour, type GroupRow, type TeacherClass,
 } from '../net/classApi';
 import { button, h } from './dom';
-import { openClassReview } from './classReview';
 
 export type { Kid } from '../game/goals';
 import type { Kid } from '../game/goals';
@@ -520,7 +519,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
   const el = h(
     'section',
     { class: 'board-panel tms-panel' },
-    h('div', { class: 'board-head' }, h('h2', {}, '🎯 Math and Spelling goals'), family ? '' : button('📽 Class review', () => openClassReview(), 'btn ghost small tg-review'), newBtn),
+    h('div', { class: 'board-head' }, h('h2', {}, '🎯 Math and Spelling goals'), family ? '' : button('📽 Class review', () => void import('./classReview').then((m) => m.openClassReview()), 'btn ghost small tg-review'), newBtn),
     status,
     editor,
     list,

@@ -6,12 +6,11 @@
 import { skillById } from '../game/mathSkills/catalog';
 import { answerText } from '../game/mathSkills/num';
 import { GEN_VERSION, buildProblem } from '../game/mathSeed';
-import { handText, rankSpots, type HandWhy } from '../game/stickySpots';
+import { givenText, handText, rankSpots, type HandWhy } from '../game/stickySpots';
 import type { Kid } from '../game/goals';
 import { teacherHelp, teacherSticky, type HelpRow, type StickyRow, type TeacherClass } from '../net/classApi';
 import { visualSvg } from './mathVisual';
 import { button, h } from './dom';
-import { openClassReview } from './classReview';
 
 const levelOf = (row: StickyRow): 0 | 1 | 2 => {
   const lv = row.samples[row.samples.length - 1]?.lv;
@@ -27,12 +26,7 @@ function rebuild(skill: string, s: StickyRow['samples'][number]): ReturnType<typ
   return buildProblem(skill, lv, s.seed >>> 0, s.story, null);
 }
 
-/** What the kid answered, in words a teacher reads: a choice's own text, or the typed answer. */
-export function givenText(given: string, options?: readonly string[]): string {
-  const m = /^#(\d)$/.exec(given);
-  if (m) return options?.[Number(m[1])] ?? '';
-  return given;
-}
+export { givenText };
 
 const ago = (iso: string, now: number): string => {
   const min = Math.max(0, Math.round((now - Date.parse(iso)) / 60e3));
@@ -98,7 +92,7 @@ export function stickyPanel(t: TeacherClass, kids: () => Kid[], family: boolean)
           names.length > 1 ? h('p', { class: 'ts-names' }, names.join(', ')) : '',
           question(newest),
           // Reteach: put this kind of question on the board for everyone (classes only).
-          family ? '' : button('📽 Review with the class', () => openClassReview({ skill: g.skill, level: levelOf(newest) }), 'btn ghost small ts-review'),
+          family ? '' : button('📽 Review with the class', () => void import('./classReview').then((m) => m.openClassReview({ skill: g.skill, level: levelOf(newest) })), 'btn ghost small ts-review'),
         );
       }),
     );

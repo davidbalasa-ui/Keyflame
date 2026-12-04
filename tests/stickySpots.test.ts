@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SKILLS } from '../src/game/mathSkills/catalog';
 import { GEN_VERSION, buildProblem, mulberry32 } from '../src/game/mathSeed';
-import { cleanGiven, isSticky, needsHand, noteSticky, prune, rankSpots, stickyRows, type StickyMap } from '../src/game/stickySpots';
-import { givenText } from '../src/ui/teacherSticky';
+import { cleanGiven, givenText, isSticky, needsHand, noteSticky, prune, rankSpots, stickyRows, type StickyMap } from '../src/game/stickySpots';
 
 const DAY = 864e5;
 const sample = (seed: number) => ({ seed, lv: 1 as const, story: false, gv: GEN_VERSION, given: '7' });

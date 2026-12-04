@@ -127,3 +127,10 @@ export function rankSpots<T extends { rider_id: string; skill: string; kind: str
   }
   return [...by.values()].sort((a, b) => b.rows.length - a.rows.length || a.skill.localeCompare(b.skill));
 }
+
+/** What the kid answered, in words a teacher reads: a choice's own text, or the typed answer. */
+export function givenText(given: string, options?: readonly string[]): string {
+  const m = /^#(\d)$/.exec(given);
+  if (m) return options?.[Number(m[1])] ?? '';
+  return given;
+}
