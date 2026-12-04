@@ -145,14 +145,14 @@ async function playSpelling(page, label, name) {
     for (const i of issues) failures.push(`${label} ${name}: ${i}`);
     if (issues.length) return false;
     if (await visible(page, '.rt-start')) {
-      await page.click('.rt-start');
+      await page.click('.rt-start', { timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(300);
       continue;
     }
     const reveal = page.locator('.spell-reveal.on');
     if (await reveal.isVisible().catch(() => false)) known = ((await reveal.textContent()) ?? '').trim();
     if (await visible(page, '.drill-next:not([hidden])')) {
-      await page.locator('.drill-next:not([hidden])').first().click();
+      await page.locator('.drill-next:not([hidden])').first().click({ timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(300);
       continue;
     }
@@ -171,13 +171,14 @@ async function playSpelling(page, label, name) {
         const want = known[typed.length];
         for (let i = 0; i < c && want; i++) {
           if (((await tiles.nth(i).textContent()) ?? '').trim() === want) {
-            await tiles.nth(i).click();
+            await tiles.nth(i).click({ timeout: 3000 }).catch(() => {});
             clicked = true;
             break;
           }
         }
       }
-      if (!clicked) await tiles.first().click();
+      // The round can end between the check above and this tap (the finish card then covers the pad).
+      if (!clicked) await tiles.first().click({ timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(150);
       continue;
     }
@@ -189,7 +190,7 @@ async function playSpelling(page, label, name) {
     // Look, hide, spell: read the word, then tap Ready so it hides and typing counts.
     const ready = page.locator('.spell-peek', { hasText: 'Ready' });
     if (await ready.isVisible().catch(() => false)) {
-      await ready.click();
+      await ready.click({ timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(200);
     }
     const word = known && known.length === slots ? known : 'q'.repeat(slots);
