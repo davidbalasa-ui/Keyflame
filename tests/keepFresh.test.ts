@@ -46,6 +46,6 @@ describe('praise wording', () => {
   it('spelling names studying the word', () => {
     const t = { ...newTally(), answered: 3, right: 2, usedSteps: 1 };
     expect(praiseLine(t, undefined, 'word')).toBe('You studied the word and then spelled it.');
-    expect(praiseLine(t)).toBe('You used the steps and got the next one right.');
+    expect(praiseLine(t)).toBe('After the steps, you got the next one right.');
   });
 });

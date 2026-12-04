@@ -122,7 +122,8 @@ export function scramble(word: string, rand: () => number = Math.random): string
   for (let n = 0; n < 30; n++) {
     const tiles = shuffle(word.split(''), rand);
     const s = tiles.join('');
-    if (s !== word && !hasBlockedRoot(s)) return tiles;
+    // Not another real tower word either: "form" is not a jumbled "from".
+    if (s !== word && !ALL_WORDS.has(s) && !NOT_MISSPELLINGS.has(s) && !hasBlockedRoot(s)) return tiles;
   }
   return null;
 }

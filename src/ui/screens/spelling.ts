@@ -455,7 +455,8 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   const right = (first: boolean): void => {
     waiting = true;
     // A right spelling after the word was shown counts as using the help.
-    tallyAnswer(tally, true, !first, run);
+    // A Peek before typing is help too.
+    tallyAnswer(tally, true, !first || helped, run);
     const counts = first && !helped;
     if (counts) firstTry++;
     else retry++;
