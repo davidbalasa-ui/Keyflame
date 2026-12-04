@@ -30,7 +30,8 @@ export const STORIES7: Record<string, Story> = {
   'g7-const': framed(g7('g7-const'), (c) => `${c.Name} flies at a steady speed: x is hours, y is km flown.`),
   'g7-pct-change': (r, _lv, c) => {
     const base = pick(r, [20, 40, 50, 60, 80, 120, 150, 200, 400]);
-    const p = pick(r, [10, 20, 25, 50, 75]);
+    // Only whole gems and logs: 25% of 50 would leave 37.5.
+    const p = pick(r, [10, 20, 25, 50, 75].filter((x) => (base * x) % 100 === 0));
     const up = r() < 0.5;
     const v = up ? base * (1 + p / 100) : base * (1 - p / 100);
     return { text: up ? `${c.Name}'s hoard of ${base} ${c.w.gems} grows by ${p}%.\nHow many now?` : `${c.Name} has ${base} ${c.w.logs} and burns ${p}% for winter warmth.\nHow many are left?`, answer: { kind: 'num', value: tidy(v), keys: ['.'] }, steps: [`${p}% of ${base} = ${show(tidy((base * p) / 100))}.`, `${base} ${up ? '+' : '−'} ${show(tidy((base * p) / 100))} = ${show(tidy(v))}`] };

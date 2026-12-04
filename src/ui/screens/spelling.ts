@@ -12,7 +12,7 @@ import { letterMarks, spelledRight } from '../../game/spelling';
 import { nextPower, powerLevel, powersBetween } from '../../game/spellPowers';
 import type { DrillProgress, Profile } from '../../save/store';
 import { go, persist, profile } from '../app';
-import { button, h, replay, svg } from '../dom';
+import { button, h, keepFocus, replay, svg } from '../dom';
 import { BOX_DAYS } from '../../game/drill';
 import { ROUND_SIZE, drillState, letterPad, roundDots } from '../drillParts';
 import { refreshAssignments } from '../classMath';
@@ -195,7 +195,7 @@ export const trickyScreen = (root: HTMLElement): (() => void) => {
   const st = drillState(p, 'spelling');
   const list = h('div', { class: 'rt-chips' });
   const msg = h('small', { class: 'rt-msg', 'aria-live': 'polite' });
-  const input = h('input', { type: 'text', class: 'rt-add-input', maxlength: '20', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Add a word', placeholder: 'Type a word to add' }) as HTMLInputElement;
+  const input = h('input', { type: 'text', class: 'rt-add-input', maxlength: '20', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Add a word', placeholder: 'Type a word to add' }) as HTMLInputElement;
   const practice = button('▶ Practice', () => (sfx.click(), go(towerRound({ list: 'tricky' }))), 'btn drill-go');
   const draw = (): void => {
     const words = st.tricky ?? [];
@@ -435,6 +435,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
       drawTiles();
       say();
     }
+    keepFocus(card);
   };
   const advance = (): void => {
     i++;
@@ -488,6 +489,8 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   };
   const check = (): void => {
     if (waiting || !typed || isScramble()) return;
+    // A Peek still counting down would hide the marked word (or the next word's Look) early.
+    clearTimeout(timer);
     const w = word();
     tries++;
     if (spelledRight(w, typed)) return right(tries === 1);
@@ -535,12 +538,18 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     sfx.key();
     drawSlots();
   };
-  const finish = (): void => {
-    if (canSpeak()) speechSynthesis.cancel();
+  let recorded = false;
+  const save = (): { reward: ReturnType<typeof recordDrill>; runes: string[] } => {
+    recorded = true;
     const reward = recordDrill(p, { mode: 'spelling', firstTry, retry, durationMs: Date.now() - started });
     const runes = noteRunes(st, activeDragon(p));
     persist();
     refreshEmbers();
+    return { reward, runes };
+  };
+  const finish = (): void => {
+    if (canSpeak()) speechSynthesis.cancel();
+    const { reward, runes } = save();
     result(root, p, { firstTry, total: qs.length, bestStreak, reward, runes, levelBefore, praise: praiseLine(tally, undefined, 'word'), again: () => go(towerRound(src)), remembered, backIn, nextUnit: 'unit' in src ? nextUnitAfter(st, src.unit) : null });
   };
   const onKeyDown = (e: KeyboardEvent): void => {
@@ -576,6 +585,9 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   document.body.classList.add('drill-fit', ...THEME);
   return () => {
     clearTimeout(timer);
+    // Back during the cheer after the last word: the round is done, so keep it.
+    if (!recorded && i === qs.length - 1 && card.classList.contains('right')) save();
+    else if (!recorded && i >= 0) persist();
     document.body.classList.remove('drill-fit', ...THEME);
     window.removeEventListener('keydown', onKeyDown);
     if (canSpeak()) speechSynthesis.cancel();

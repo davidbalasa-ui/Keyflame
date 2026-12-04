@@ -64,8 +64,10 @@ export const GRADE3: MathSkill[] = [
       const a = int(r, 300, 999);
       const b = int(r, 100, a - 1);
       if (r() < 0.5) return num(a - b, [`Borrow across zeros if you need to.`, `${a} − ${b} = ${a - b}`], 'Take away.', `${a} − ${b}`);
-      const c = int(r, 100, 999 - b);
-      return num(b + c, [`Add ones, tens, hundreds, carrying when needed.`, `${b} + ${c} = ${b + c}`], 'Add.', `${b} + ${c}`);
+      // b can be up to 998 for take-away; keep the sum within 1000 here.
+      const b2 = Math.min(b, 899);
+      const c = int(r, 100, 999 - b2);
+      return num(b2 + c, [`Add ones, tens, hundreds, carrying when needed.`, `${b2} + ${c} = ${b2 + c}`], 'Add.', `${b2} + ${c}`);
     },
   },
   {
@@ -101,7 +103,7 @@ export const GRADE3: MathSkill[] = [
       const va = a[0] / a[1];
       const vb = b[0] / b[1];
       const sign = va > vb ? '>' : va < vb ? '<' : '=';
-      return { text: 'Which sign goes in the box?', big: `${fracText(...a)}  ☐  ${fracText(...b)}`, answer: choice(r, sign, ['<', '>', '=']), steps: [same ? 'Same bottom number: more parts is bigger.' : 'Same top number: smaller parts (bigger bottom number) means less.', `${fracText(...a)} ${sign} ${fracText(...b)}`] };
+      return { text: 'Which sign goes in the box?', big: `${fracText(...a)}  ☐  ${fracText(...b)}`, answer: choice(r, sign, ['<', '>', '=']), steps: [sign === '=' ? 'Same top and same bottom: the same amount.' : same ? 'Same bottom number: more parts is bigger.' : 'Same top number: smaller parts (bigger bottom number) means less.', `${fracText(...a)} ${sign} ${fracText(...b)}`] };
     },
   },
   {

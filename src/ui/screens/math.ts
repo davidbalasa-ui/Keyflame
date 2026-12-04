@@ -207,6 +207,7 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
     dots.mark(i, 'now');
     show();
   };
+  let advanceTimer = 0;
   const advance = (): void => {
     i++;
     if (i >= ids.length) return finish();
@@ -226,7 +227,7 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
       meter.update(drillPoints(firstTry, retry));
       card.classList.add('right');
       sfx.coin();
-      setTimeout(advance, 650);
+      advanceTimer = window.setTimeout(advance, 650);
       return;
     }
     sfx.miss();
@@ -283,6 +284,8 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
   document.body.classList.add('drill-fit', 'theme-math');
   begin();
   return () => {
+    // Left during the right-answer pause: don't pop a finish card onto another screen.
+    clearTimeout(advanceTimer);
     document.body.classList.remove('drill-fit', 'theme-math');
     window.removeEventListener('keydown', onKeyDown);
   };

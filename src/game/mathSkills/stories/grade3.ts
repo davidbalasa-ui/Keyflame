@@ -34,7 +34,7 @@ export const STORIES3: Record<string, Story> = {
     if (r() < 0.5) return num(a * b, [`Equal groups: multiply.`, `${a} × ${b} = ${a * b}`], `${c.Name} visits ${a} nests with ${b} eggs in each.\nHow many eggs in all?`);
     const extra = lv === 2 ? int(r, 1, 9) : 0;
     if (extra) return num(a * b + extra, [`${a} × ${b} = ${a * b}.`, `Then add ${extra}: ${a * b + extra}`], `${c.Name} carries ${b} ${c.w.logs} on each of ${a} trips, then finds ${extra} more.\nHow many ${c.w.logs} in all?`);
-    return num(b, [`Share equally: divide.`, `${a * b} ÷ ${a} = ${b}`], `${c.Name} shares ${a * b} ${c.w.gems} equally with ${a} baby dragons.\nHow many does each get?`);
+    return num(b, [`Share equally: divide.`, `${a * b} ÷ ${a} = ${b}`], `${c.Name} shares ${a * b} ${c.w.gems} equally among ${a} baby dragons.\nHow many does each get?`);
   },
   'g3-round': (r, lv, c) => {
     const n = int(r, lv ? 101 : 11, lv ? 999 : 99);
@@ -46,8 +46,10 @@ export const STORIES3: Record<string, Story> = {
     const a = int(r, 300, 999);
     const b = int(r, 100, a - 1);
     if (r() < 0.5) return num(a - b, [...columnSteps(a, b, '−'), `${a} − ${b} = ${a - b}`], `${c.Name} has ${a} ${c.w.embers} and trades ${b} for a saddle.\nHow many are left?`, { visual: { kind: 'hoard', a, b, op: '−' } });
-    const d = int(r, 100, 999 - b);
-    return num(b + d, [...columnSteps(b, d, '+'), `${b} + ${d} = ${b + d}`], `${c.Name} has ${b} ${c.w.gems} and finds a cave with ${d} more.\nHow many now?`, { visual: { kind: 'hoard', a: b, b: d, op: '+' } });
+    // Keep the sum within 999: b can be up to 998 above, so the added cave stays in range.
+    const b2 = Math.min(b, 899);
+    const d = int(r, 100, 999 - b2);
+    return num(b2 + d, [...columnSteps(b2, d, '+'), `${b2} + ${d} = ${b2 + d}`], `${c.Name} has ${b2} ${c.w.gems} and finds a cave with ${d} more.\nHow many now?`, { visual: { kind: 'hoard', a: b2, b: d, op: '+' } });
   },
   'g3-frac-name': (r, _lv, c) => {
     const d = pick(r, [2, 3, 4, 6, 8]);
@@ -124,6 +126,6 @@ export const STORIES3: Record<string, Story> = {
     const a = int(r, 3, 9);
     const b = int(r, 2, 9);
     const d = int(r, 1, a * b - 1);
-    return num(a * b - d, [`First: ${a} × ${b} = ${a * b}.`, `Then: ${a * b} − ${d} = ${a * b - d}`], `${c.Name} stacks ${a} piles of ${b} ${c.w.logs}. ${d} roll away down the hill.\nHow many are left?`);
+    return num(a * b - d, [`First: ${a} × ${b} = ${a * b}.`, `Then: ${a * b} − ${d} = ${a * b - d}`], `${c.Name} stacks ${a} piles of ${b} ${c.w.logs}. ${d} ${d === 1 ? 'rolls' : 'roll'} away down the hill.\nHow many are left?`);
   },
 };
