@@ -6,6 +6,7 @@ import { STORY_SHARE, storyFor } from '../game/mathSkills/stories/index';
 import { activeDragon } from '../game/progress';
 import { SKILLS, gradeLabel, skillById } from '../game/mathSkills/catalog';
 import type { GradeId, MathSkill, Problem } from '../game/mathSkills/types';
+import { exampleFirst } from '../game/mathExample';
 import { FRESH_ROUND, FRESH_SKILLS, dueSkills, noteFresh } from '../game/keepFresh';
 import { levelFor, newRecord, noteSkillAnswer, type SkillRecord } from '../game/smartScore';
 import { today } from '../save/store';
@@ -28,6 +29,10 @@ export interface MathFeed {
   next(o?: { stories?: boolean }): { problem: Problem; level: 0 | 1 | 2; tag: HTMLElement | null };
   /** A fresh problem from the same skill as now, after a wrong answer's steps. */
   again(o?: { stories?: boolean }): { problem: Problem; level: 0 | 1 | 2 };
+  /** A plain starter problem from the skill now on screen, for See an example (null before the first one). */
+  example(): Problem | null;
+  /** True when this round should open with a worked example (a skill's first visit, grades 2 to 5). */
+  readonly firstLook?: boolean;
   /** The skill's SmartScore now (one picked skill only), for the finish card's climb. */
   score?(): number;
   /** Keep it fresh: the round ends after this many questions. */
@@ -65,6 +70,8 @@ export function skillFeed(skillId: string): MathFeed {
     grade: () => skill.grade,
     next: (o) => ({ ...make(o), tag: null }),
     again: make,
+    example: () => skill.gen(Math.random, 0),
+    firstLook: exampleFirst(skill.grade, rec.n),
     score: () => rec.s,
     answer(right, hinted = false) {
       const res = noteSkillAnswer(rec, right, today(), hinted);
@@ -111,6 +118,7 @@ export function justFeed(): MathFeed | null {
       return { problem: gen(skill, level, o?.stories), level, tag };
     },
     again: (o) => ({ problem: gen(skill, level, o?.stories), level }),
+    example: () => (skill ? skill.gen(Math.random, 0) : null),
     answer(right, hinted = false) {
       const res = noteSkillAnswer(recFor(skill.id), right, today(), hinted);
       const { newGrade } = justAnswer(c, right);
@@ -159,6 +167,7 @@ export function freshFeed(): MathFeed | null {
       return { problem: gen(skill, 2, o?.stories), level: 2, tag };
     },
     again: (o) => ({ problem: gen(skill, 2, o?.stories), level: 2 }),
+    example: () => (at >= 0 ? skill.gen(Math.random, 0) : null),
     answer(right) {
       const t = tally.get(skill.id)!;
       t.asked++;

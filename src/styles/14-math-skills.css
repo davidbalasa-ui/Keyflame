@@ -273,3 +273,15 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
 .meteor-play .mp-host { justify-content: center; }
 .meteor-play .mp-host > :first-child, .meteor-play .mp-host > :last-child { margin-top: 0; margin-bottom: 0; }
 .mp-again-tag { align-self: center; padding: 2px 10px; border-radius: 999px; background: rgba(116, 192, 252, 0.18); color: #a5d8ff; font-size: 0.85rem; font-weight: 700; }
+
+/* See an example: the worked steps come one tap at a time, then "Your turn". */
+.mp-example { border-color: #ffd43b; }
+.mp-example .mp-howto-title { color: #ffd43b; }
+.mp-ex-steps li { animation: mp-ex-in 0.25s ease-out both; }
+@keyframes mp-ex-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mp-ex-steps li { animation: none; } }
+.mp-ex-tag { background: #4a3b0b; color: #ffe066; }
+.mp-howto-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: auto; }
+.mp-howto-btns .mp-gotit { margin-top: 0; }
+.mp-example-btn { white-space: nowrap; }
+.mp-ex-steps { flex: none; }

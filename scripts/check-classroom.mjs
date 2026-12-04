@@ -313,6 +313,8 @@ try {
   await mathTab.click('.class-skills .skill-tile');
   await mathTab.click('.pick-practice');
   await mathTab.waitForSelector('.skill-play');
+  // A skill's first visit (grades 2 to 5) opens with a worked example: step through it.
+  for (let i = 0; i < 8 && (await mathTab.locator('.mp-ex-next').count()); i++) await mathTab.click('.mp-ex-next');
   for (let i = 0; i < 3; i++) {
     const choices = await mathTab.locator('.mp-choice').count();
     if (choices) await mathTab.click('.mp-choice >> nth=0');

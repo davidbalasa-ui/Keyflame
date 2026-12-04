@@ -48,6 +48,7 @@ const browser = await playwright[ENGINE].launch();
 const failures = [];
 let rounds = 0;
 let skillsOpened = 0;
+let examples = 0;
 
 const visible = (page, sel) => page.locator(sel).first().isVisible().catch(() => false);
 
@@ -267,6 +268,14 @@ for (const size of SIZES) {
       await page.click('.pick-practice', { timeout: 3000 }).catch(() => failures.push(`${label} ${skillName}: no Practice button`));
       await page.waitForSelector('.math-play', { timeout: 3000 }).catch(() => failures.push(`${label} ${skillName}: practice did not open`));
       skillsOpened++;
+      // A grade 2 to 5 skill opens with a worked example on its first visit: steps one tap at a time, then Your turn.
+      if (/^Grade [2-5]$/.test(tabName) && (await visible(page, '.mp-example'))) {
+        examples++;
+        const steps = await page.locator('.mp-ex-steps li').count();
+        if (steps !== 1) failures.push(`${label} ${skillName}: the example opened with ${steps} steps showing, not 1`);
+        for (let i = 0; i < 12 && (await visible(page, '.mp-ex-next')); i++) await page.click('.mp-ex-next');
+        if (!(await visible(page, '.mp-hint-line'))) failures.push(`${label} ${skillName}: Your turn did not give the first step`);
+      }
       await playMath(page, label, skillName, 4, false);
     }
     // One Meteor Defense round per grade, played to its finish.
@@ -311,8 +320,9 @@ for (const size of SIZES) {
 await browser.close();
 stop();
 
+if (!examples) failures.push('no grade 2 to 5 skill opened with a worked example on its first visit');
 if (failures.length) {
   console.error(`${ENGINE}: Math and Spelling problems:\n  ` + [...new Set(failures)].join('\n  '));
   process.exit(1);
 }
-console.log(`${ENGINE}: played ${rounds} whole Math and Spelling rounds and opened ${skillsOpened} math skills at ${SIZES.length} sizes with no errors, stuck rounds, sideways scroll or hidden answer pads.`);
+console.log(`${ENGINE}: played ${rounds} whole Math and Spelling rounds and opened ${skillsOpened} math skills (${examples} with a worked example first) at ${SIZES.length} sizes with no errors, stuck rounds, sideways scroll or hidden answer pads.`);

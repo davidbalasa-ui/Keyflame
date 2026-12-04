@@ -2,6 +2,7 @@
 // with wrong ones. A wrong answer shows how to solve it before the next question.
 
 import { answerText } from '../../game/mathSkills/num';
+import { EXAMPLE_AFTER_MISSES, stepsShown } from '../../game/mathExample';
 import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { visualSvg } from '../mathVisual';
 import type { Problem } from '../../game/mathSkills/types';
@@ -59,6 +60,12 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
   let masteredAny = false;
   /** Right answers in a row. Shown from 3 up; a miss just hides it, never "streak lost". */
   let streak = 0;
+  /** Misses in a row, so the steps card can offer another worked example. */
+  let missRow = 0;
+  /** After an example: the next problem starts with its first step given (the faded step). */
+  let fadeNext = false;
+  /** The example on screen, if any: Enter steps through it. */
+  let exampleStep: (() => void) | null = null;
   let hinted = false;
   let problem: Problem;
   let area: AnswerArea;
@@ -82,7 +89,8 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
   const streakPill = h('span', { class: 'mp-streak', role: 'status', hidden: true });
   const hintLine = h('p', { class: 'mp-hint-line', 'aria-live': 'polite', hidden: true });
   const hintBtn = button('💡 Hint', () => showHint(), 'btn ghost small mp-hint');
-  const tools = h('div', { class: 'mp-tools' }, streakPill, hintBtn);
+  const exampleBtn = button('📖 Example', () => showExample(), 'btn ghost small mp-example-btn', { 'aria-label': 'See an example' });
+  const tools = h('div', { class: 'mp-tools' }, streakPill, exampleBtn, hintBtn);
   const drawStreak = (): void => {
     streakPill.hidden = streak < 3;
     streakPill.textContent = `🔥 ${streak} in a row`;
@@ -133,7 +141,61 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     });
   };
 
+  // See an example: a worked problem, its steps one tap at a time, then "Your turn" with the
+  // first step given. Never scored; the problem on screen (if any) is just set aside.
+  const showExample = (): void => {
+    if (busy && howTo.hidden) return;
+    const ex = feed.example();
+    if (!ex) return;
+    sfx.click();
+    clearTimeout(timer);
+    busy = true;
+    howTo.hidden = true;
+    praise.classList.remove('show');
+    hintBtn.hidden = true;
+    exampleBtn.hidden = true;
+    let taps = 0;
+    const list = h('ol', { class: 'mp-ex-steps' });
+    const ans = h('div', { class: 'mp-howto-ans', hidden: true }, 'Answer: ', h('b', {}, answerText(ex.answer)));
+    const model = ex.model ? svg(visualSvg(ex.model), 'mp-visual mp-model') : null;
+    const nextBtn = button('Next step ›', () => step(), 'btn mp-gotit mp-ex-next');
+    const draw = (): void => {
+      const n = stepsShown(ex.steps.length, taps);
+      // Only the new step is added, so the earlier ones stay put (and only the new one fades in).
+      while (list.children.length < n) list.append(h('li', {}, ex.steps[list.children.length]));
+      const all = n >= ex.steps.length;
+      ans.hidden = !all;
+      if (model) model.style.display = all ? '' : 'none';
+      nextBtn.textContent = all ? 'Your turn ›' : 'Next step ›';
+    };
+    const step = (): void => {
+      if (stepsShown(ex.steps.length, taps) >= ex.steps.length) return yourTurn();
+      taps++;
+      sfx.click();
+      draw();
+      nextBtn.focus();
+    };
+    exampleStep = step;
+    draw();
+    cardHost.classList.remove('right');
+    cardHost.replaceChildren(h('span', { class: 'mp-again-tag mp-ex-tag' }, '📖 Example'), problemCard(ex));
+    const panel = h('div', { class: 'mp-howto mp-example', 'aria-live': 'polite' }, h('strong', { class: 'mp-howto-title' }, 'Watch how'), list, model ?? '', ans, nextBtn);
+    padHost.style.minHeight = padHost.offsetHeight ? `${padHost.offsetHeight}px` : '';
+    padHost.replaceChildren(panel);
+    cardHost.scrollTop = 0;
+    nextBtn.focus();
+  };
+  const yourTurn = (): void => {
+    exampleStep = null;
+    if (roundOver()) return finish(false);
+    afterSteps = true;
+    fadeNext = true;
+    next();
+  };
+
   const next = (): void => {
+    exampleStep = null;
+    exampleBtn.hidden = false;
     howTo.hidden = true;
     busy = false;
     praise.classList.remove('show');
@@ -155,6 +217,13 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     hinted = false;
     hintLine.hidden = true;
     hintBtn.hidden = problem.steps.length < 2;
+    if (fadeNext && problem.steps.length >= 2) {
+      // The faded step: the first step is given, the rest is the kid's. Counts in full.
+      hintLine.textContent = `👣 ${problem.steps[0]}`;
+      hintLine.hidden = false;
+      hintBtn.hidden = true;
+    }
+    fadeNext = false;
     cardHost.replaceChildren(tag ?? '', problemCard(problem), hintLine, area.display ?? '');
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
@@ -184,6 +253,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     const res = feed.answer(ok, hinted);
     hintBtn.hidden = true;
     streak = ok ? streak + 1 : 0;
+    missRow = ok ? 0 : missRow + 1;
     drawStreak();
     if (res.masteredNow) masteredAny = true;
     if (res.newGrade) {
@@ -221,7 +291,12 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
       ...(problem.model ? [svg(visualSvg(problem.model), 'mp-visual mp-model')] : []),
       h('ol', {}, ...problem.steps.map((s) => h('li', {}, s))),
       // Worked example, then a fresh one like it, so the steps get used straight away.
-      button(roundOver() ? 'Done ›' : 'Try one like it ›', () => tryLikeIt(), 'btn mp-gotit'),
+      h(
+        'div',
+        { class: 'mp-howto-btns' },
+        ...(missRow >= EXAMPLE_AFTER_MISSES && !roundOver() && feed.example() ? [button('📖 Another example', () => showExample(), 'btn ghost mp-ex-again')] : []),
+        button(roundOver() ? 'Done ›' : 'Try one like it ›', () => tryLikeIt(), 'btn mp-gotit'),
+      ),
     );
     // The steps take the pad's place, so the problem stays in view above them.
     padHost.style.minHeight = `${padHost.offsetHeight}px`;
@@ -232,6 +307,13 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (document.querySelector('.modal-backdrop')) return;
+    if (exampleStep) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        exampleStep();
+      }
+      return;
+    }
     if (!howTo.hidden) {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -261,7 +343,8 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     ),
   );
   document.body.classList.add('drill-fit', 'theme-math');
-  next();
+  if (feed.firstLook) showExample();
+  else next();
   return () => {
     clearTimeout(timer);
     settle();
