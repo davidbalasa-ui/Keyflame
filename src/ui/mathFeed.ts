@@ -8,12 +8,13 @@ import { SKILLS, gradeLabel, skillById } from '../game/mathSkills/catalog';
 import type { GradeId, MathSkill, Problem } from '../game/mathSkills/types';
 import { exampleFirst } from '../game/mathExample';
 import { FRESH_ROUND, FRESH_SKILLS, dueSkills, noteFresh } from '../game/keepFresh';
-import { levelFor, newRecord, noteSkillAnswer, type SkillRecord } from '../game/smartScore';
+import { addSkillSecs, levelFor, newRecord, noteSkillAnswer, type SkillRecord } from '../game/smartScore';
 import { today } from '../save/store';
 import { persist, profile } from './app';
 import { h, replay } from './dom';
 import { drillState } from './drillParts';
 import { scoreBar } from './screens/mathSkill';
+import { assignedTodo } from './classMath';
 
 export interface MathFeed {
   /** True for Just Play: a mastered skill doesn't end the round. */
@@ -31,6 +32,8 @@ export interface MathFeed {
   again(o?: { stories?: boolean }): { problem: Problem; level: 0 | 1 | 2 };
   /** A plain starter problem from the skill now on screen, for See an example (null before the first one). */
   example(): Problem | null;
+  /** The skill of the problem on screen (null before the first one). */
+  skillId(): string | null;
   /** True when this round should open with a worked example (a skill's first visit, grades 2 to 5). */
   readonly firstLook?: boolean;
   /** The skill's SmartScore now (one picked skill only), for the finish card's climb. */
@@ -71,6 +74,7 @@ export function skillFeed(skillId: string): MathFeed {
     next: (o) => ({ ...make(o), tag: null }),
     again: make,
     example: () => skill.gen(Math.random, 0),
+    skillId: () => skill.id,
     firstLook: exampleFirst(skill.grade, rec.n),
     score: () => rec.s,
     answer(right, hinted = false) {
@@ -110,7 +114,7 @@ export function justFeed(): MathFeed | null {
     head: badge.el,
     grade: () => (skill ? skill.grade : gradeAt(c.x)),
     next(o) {
-      const pick = justPick(c, st.skills ?? {}, st.assigned?.items ?? [], Math.random);
+      const pick = justPick(c, st.skills ?? {}, assignedTodo(profile()), Math.random);
       skill = pick.skill;
       level = pick.level;
       persist();
@@ -119,6 +123,7 @@ export function justFeed(): MathFeed | null {
     },
     again: (o) => ({ problem: gen(skill, level, o?.stories), level }),
     example: () => (skill ? skill.gen(Math.random, 0) : null),
+    skillId: () => skill?.id ?? null,
     answer(right, hinted = false) {
       const res = noteSkillAnswer(recFor(skill.id), right, today(), hinted);
       const { newGrade } = justAnswer(c, right);
@@ -168,6 +173,7 @@ export function freshFeed(): MathFeed | null {
     },
     again: (o) => ({ problem: gen(skill, 2, o?.stories), level: 2 }),
     example: () => (at >= 0 ? skill.gen(Math.random, 0) : null),
+    skillId: () => (at >= 0 ? skill.id : null),
     answer(right) {
       const t = tally.get(skill.id)!;
       t.asked++;
@@ -196,7 +202,23 @@ export function freshFeed(): MathFeed | null {
 
 /** Picks the feed for a screen: 'just' is the Just Play mix, 'fresh' is Keep it fresh (each falls back to a skill). */
 export const feedFor = (src: string): MathFeed =>
-  (src === 'just' ? justFeed() : src === 'fresh' ? freshFeed() : null) ?? skillFeed(skillById(src)?.id ?? SKILLS[0].id);
+  timed((src === 'just' ? justFeed() : src === 'fresh' ? freshFeed() : null) ?? skillFeed(skillById(src)?.id ?? SKILLS[0].id));
+
+/** Counts practice time per skill: from a problem showing to its answer, at most 30 s each (smartScore.addSkillSecs). */
+function timed(f: MathFeed): MathFeed {
+  let shown = Date.now();
+  const mark = <T,>(x: T): T => ((shown = Date.now()), x);
+  return {
+    ...f,
+    next: (o) => mark(f.next(o)),
+    again: (o) => mark(f.again(o)),
+    answer(right, hinted) {
+      const id = f.skillId();
+      if (id) addSkillSecs(recFor(id), (Date.now() - shown) / 1000);
+      return f.answer(right, hinted);
+    },
+  };
+}
 
 /** A quick "Grade 5!" over the game when Just Play climbs into a new grade. */
 export function gradeUp(host: HTMLElement, g: GradeId): void {

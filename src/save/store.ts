@@ -1,6 +1,7 @@
 // Device saves. Everything stays in this browser: no accounts, no personal data.
 // IndexedDB is the main store; localStorage is a fallback for browsers that block it.
 
+import type { DayEntry } from '../game/dayLog';
 import type { KeyStats } from '../engine/typing';
 import type { ActivityPost } from '../net/classApi';
 import type { TribeId } from '../game/dragons';
@@ -176,6 +177,8 @@ export interface Profile {
   spelling?: DrillProgress;
   /** A rider of the demo wing: everything unlocked to look around, never counted in usage. */
   demo?: boolean;
+  /** Practice per day on this device, the last 60 days (game/dayLog.ts). */
+  days?: DayEntry[];
 }
 
 export interface DrillProgress {
@@ -192,14 +195,14 @@ export interface DrillProgress {
   /** Spelling: runes carved before the rider had a dragon; the next dragon wears them. */
   runeBank?: string[];
   /** Math: SmartScore and counts by skill id (game/smartScore.ts). */
-  skills?: Record<string, { s: number; best: number; n: number; right: number; last: string; mastered?: string; fresh?: { n: number; day: string }; unsent?: boolean }>;
+  skills?: Record<string, { s: number; best: number; n: number; right: number; last: string; mastered?: string; fresh?: { n: number; day: string }; unsent?: boolean; secs?: number }>;
   /** Math: the grade tab picked last time. */
   grade?: string;
   /** Math: Meteor Defense best wave score, and whether calm mode (meteors wait) is on. */
   meteorBest?: number;
   calm?: boolean;
   /** What the rider's wing assigned (math skill ids, or spelling words), kept for offline play. */
-  assigned?: { code: string; items: string[]; at: string | null };
+  assigned?: { code: string; items: string[]; at: string | null; goals?: Array<{ id: string; kind: string; items: string[]; target: number; due: string | null; at: string }> };
   /** Math Just Play: the grade chip tapped, the warm-up's result and the climb since (game/mathClimb.ts). Stays on the device. */
   climb?: { x: number; top: number; start: string; placed: string; recent?: string[] };
 }

@@ -1,0 +1,43 @@
+/* Teacher goals (src/ui/teacherMath.ts): a calm list of goals, each opening to its board. */
+.tg-new:disabled { opacity: 0.5; }
+.tg-list { display: flex; flex-direction: column; gap: 8px; }
+.tg-empty { margin: 6px 0; }
+.tg-goal { padding: 8px 10px; border-radius: 12px; background: var(--bg-2); border: 2px solid var(--line); }
+.tg-goal.archived { opacity: 0.7; }
+.tg-goal summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 44px; }
+.tg-goal-title { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.tg-goal-title small { color: var(--muted); }
+.tg-day { padding: 2px 10px; border-radius: 999px; background: rgba(116, 192, 252, 0.18); color: #a5d8ff; font-weight: 700; font-size: 0.85rem; white-space: nowrap; }
+.tg-day.past { background: transparent; color: var(--muted); font-weight: 600; }
+.tg-counts { display: flex; gap: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tg-counts .reached { color: #8ce99a; }
+.tg-counts .working { color: #ffe066; }
+.tg-counts .new { color: var(--muted); }
+.tg-board { margin-top: 8px; }
+.tg-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tg-table { border-collapse: collapse; font-size: 0.9rem; min-width: 100%; }
+.tg-table th, .tg-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+.tg-table thead th { font-size: 0.8rem; color: var(--muted); max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.tg-table tbody th { text-align: left; font-weight: 600; max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
+.tg-cell { font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 6px; }
+.tg-cell.none { color: var(--muted); }
+.tg-cell.low { color: #ffa8a8; }
+.tg-cell.mid { color: #ffe066; }
+.tg-cell.done { color: #8ce99a; }
+.tg-time { color: var(--muted); }
+.tg-legend { margin: 6px 0 0; }
+.tg-words { margin: 0 0 6px; overflow-wrap: anywhere; }
+.tg-goal-btns, .tg-ed-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.tg-done-title { color: var(--muted); }
+.tg-editor { margin: 8px 0 12px; padding: 10px 12px; border-radius: 14px; border: 2px solid #74c0fc; background: var(--bg-2); }
+.tg-editor h3 { margin-top: 0; }
+.tg-editor h4 { margin: 12px 0 6px; font-size: 0.95rem; }
+.tg-targets, .tg-days, .tg-who, .tg-colours { flex-wrap: wrap; }
+.tg-kid-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tg-kid { min-height: 44px; background: transparent; border-color: var(--line); }
+.tg-kid.on { background: #1f5359; border-color: #63e6be; }
+.tg-kid.on::before { content: '✓ '; color: #63e6be; }
+.tg-groups-box { margin-top: 12px; padding: 8px 10px; border-radius: 12px; background: var(--bg-2); border: 2px solid var(--line); }
+.tg-groups-box summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.tg-groups-box summary small { color: var(--muted); }
+.tg-dot { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; vertical-align: -0.05em; }

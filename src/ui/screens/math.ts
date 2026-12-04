@@ -20,6 +20,8 @@ import { meteorDefense } from './meteor';
 import { justPlayButton } from './mathJust';
 import { nextSkill } from '../../game/mathClimb';
 import { freshDue } from '../mathFeed';
+import { goalProgress, goalStatus, kidDayLabel, kidOrder } from '../../game/goals';
+import type { DrillProgress } from '../../save/store';
 import { hub, refreshEmbers, topBar } from './hub';
 
 type TabId = 'class' | 'facts' | GradeId;
@@ -76,21 +78,59 @@ function playSheet(skill: MathSkill, rec: SkillRecord | undefined, from: HTMLEle
   meteor.focus({ preventScroll: true });
 }
 
+/** One skill's tile: title, sample and score; with a goal, a small flag at the target. */
+function skillTile(s: MathSkill, skills: Record<string, SkillRecord>, target?: number): HTMLElement {
+  const rec = skills[s.id];
+  const atGoal = target !== undefined && (rec?.best ?? 0) >= target;
+  const b: HTMLElement = button(
+    h(
+      'span',
+      { class: 'skill-in' },
+      h('strong', {}, s.title),
+      h('small', { class: 'skill-sample' }, s.sample),
+      scoreBadge(rec),
+      target !== undefined && target < MASTERED ? h('span', { class: `skill-goal${atGoal ? ' done' : ''}`, 'aria-hidden': 'true' }, atGoal ? '✓' : `🎯 ${target}`) : null,
+    ),
+    () => (sfx.click(), playSheet(s, rec, b)),
+    `skill-tile${rec?.mastered || (rec?.best ?? 0) >= MASTERED ? ' mastered' : ''}${atGoal ? ' at-goal' : ''}`,
+    { 'aria-label': `${s.title}${rec?.n ? `, SmartScore ${rec.s}` : ''}${target !== undefined ? `, goal ${target}${atGoal ? ', reached' : ''}` : ''}` },
+  );
+  return b;
+}
+
+/** The wing's goals for this kid: soonest first, reached ones last, each with its skills. */
+function goalCards(goals: NonNullable<NonNullable<DrillProgress['assigned']>['goals']>, skills: Record<string, SkillRecord>): HTMLElement {
+  const res = { best: (id: string) => skills[id]?.best };
+  return h(
+    'div',
+    { class: 'goal-cards' },
+    ...kidOrder(goals, res).map((g) => {
+      const list = g.items.map((id) => skillById(id)).filter((x): x is MathSkill => !!x);
+      const status = goalStatus(g, res);
+      const { done, total } = goalProgress(g, res);
+      const day = kidDayLabel(g.due, new Date());
+      return h(
+        'section',
+        { class: `goal-card${status === 'reached' ? ' reached' : ''}` },
+        h(
+          'div',
+          { class: 'goal-head' },
+          h('strong', { class: 'goal-target' }, status === 'reached' ? 'Goal reached ✓' : g.target >= MASTERED ? '🎯 Get to ⭐ 100' : `🎯 Get to ${g.target}`),
+          day ? h('span', { class: 'goal-day' }, day) : null,
+          h('small', { class: 'goal-count' }, `${done} of ${total}`),
+        ),
+        h('div', { class: 'skill-grid' }, ...list.map((sk) => skillTile(sk, skills, g.target))),
+      );
+    }),
+  );
+}
+
 /** Every skill in one grade, grouped by strand. */
 function skillList(list: MathSkill[], skills: Record<string, SkillRecord>, byGrade = false): HTMLElement {
   const groups = byGrade ? [...new Set(list.map((s) => gradeLabel(s.grade)))] : [...new Set(list.map((s) => s.strand))];
   const groupOf = (s: MathSkill): string => (byGrade ? gradeLabel(s.grade) : s.strand);
   const done = list.filter((s) => skills[s.id]?.mastered || (skills[s.id]?.best ?? 0) >= MASTERED).length;
-  const tile = (s: MathSkill): HTMLElement => {
-    const rec = skills[s.id];
-    const b: HTMLElement = button(
-      h('span', { class: 'skill-in' }, h('strong', {}, s.title), h('small', { class: 'skill-sample' }, s.sample), scoreBadge(rec)),
-      () => (sfx.click(), playSheet(s, rec, b)),
-      `skill-tile${rec?.mastered || (rec?.best ?? 0) >= MASTERED ? ' mastered' : ''}`,
-      { 'aria-label': `${s.title}${rec?.n ? `, SmartScore ${rec.s}` : ''}` },
-    );
-    return b;
-  };
+  const tile = (s: MathSkill): HTMLElement => skillTile(s, skills);
   const nxt = byGrade ? null : nextSkill(list, skills);
   const goBtn: HTMLElement | null = nxt
     ? button(h('span', { class: 'drill-go-in' }, h('strong', {}, '▶ Go'), h('small', {}, nxt.title)), () => (sfx.click(), playSheet(nxt, skills[nxt.id], goBtn as HTMLElement)), 'btn drill-go skill-go')
@@ -136,7 +176,12 @@ export const mathHome = (root: HTMLElement): (() => void) => {
       tab === 'facts'
         ? factsGrid()
         : tab === 'class'
-          ? h('div', { class: 'class-skills' }, h('h2', { class: 'class-skills-title' }, `📌 ${label('class')}`), skillList(assignedSkills(), st.skills ?? {}, true))
+          ? h(
+              'div',
+              { class: 'class-skills' },
+              h('h2', { class: 'class-skills-title' }, `📌 ${label('class')}`),
+              st.assigned?.goals ? goalCards(st.assigned.goals, st.skills ?? {}) : skillList(assignedSkills(), st.skills ?? {}, true),
+            )
           : skillList(skillsIn(tab), st.skills ?? {}),
     );
   };

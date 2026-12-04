@@ -266,15 +266,41 @@ try {
   await teacher.click('.rider-sheet >> text=Done');
   await teacher.waitForSelector('.rt-name strong:has-text("Ava R")');
   check(true, 'renaming a student shows in the list');
-  // The teacher assigns a math skill and spelling words; the list is checked before it's saved.
-  await teacher.locator('.tms-grades').getByRole('button', { name: 'Grade 3' }).click();
-  await teacher.click('.tms-picker .tms-skill >> nth=0');
-  const assigned = await teacher.locator('.tms-picker .tms-skill >> nth=0 >> strong').textContent();
-  await teacher.fill('.tms-words', 'Cloud, shout mouth 12');
-  check(/2 words?|3 words/.test(await teacher.locator('.tms-panel .fine[role=status] >> nth=1').textContent()), 'the spelling list says how many words it kept');
-  await teacher.click('.tms-save');
+  // Goals: a whole-class math goal with a target and a day, one goal only for Ava, and spelling words.
+  const newGoal = async () => {
+    await teacher.click('.tg-new');
+    await teacher.waitForSelector('.tg-editor:not([hidden])');
+  };
+  await newGoal();
+  await teacher.locator('.tg-editor .tms-grades').getByRole('button', { name: 'Grade 3' }).click();
+  await teacher.click('.tg-editor .tms-picker .tms-skill >> nth=0');
+  const assigned = await teacher.locator('.tg-editor .tms-picker .tms-skill >> nth=0 >> strong').textContent();
+  await teacher.locator('.tg-targets').getByRole('button', { name: '70', exact: true }).click();
+  await teacher.click('.tg-days .seg-btn >> nth=1');
+  await teacher.click('.tg-save');
   await teacher.waitForSelector('.tms-panel >> text=Saved.');
-  check(true, `the teacher assigned "${assigned.trim()}" and three spelling words`);
+  await newGoal();
+  await teacher.locator('.tg-editor .tms-grades').getByRole('button', { name: 'Grade 3' }).click();
+  await teacher.click('.tg-editor .tms-picker .tms-skill >> nth=1');
+  const avaOnly = await teacher.locator('.tg-editor .tms-picker .tms-skill >> nth=1 >> strong').textContent();
+  await teacher.locator('.tg-who').getByRole('button', { name: 'Pick students' }).click();
+  check((await teacher.locator('.tg-save').isDisabled()), 'a goal for picked students needs at least one student');
+  await teacher.locator('.tg-editor .tg-kid', { hasText: 'Ava' }).click();
+  await teacher.click('.tg-save');
+  await teacher.waitForFunction(() => document.querySelectorAll('.tg-goal').length === 2, null, { timeout: 5000 });
+  await newGoal();
+  await teacher.locator('.tg-editor .seg-btn', { hasText: 'Spelling words' }).click();
+  await teacher.fill('.tg-editor .tms-words', 'Cloud, shout mouth 12');
+  check(/3 words/.test(await teacher.locator('.tg-editor .tms-words + small').textContent()), 'the spelling list says how many words it kept');
+  await teacher.click('.tg-save');
+  await teacher.waitForFunction(() => document.querySelectorAll('.tg-goal').length === 3, null, { timeout: 5000 });
+  const whoText = await teacher.locator('.tg-goal summary').allTextContents();
+  check(whoText.some((t) => /Ava/.test(t)) && whoText.filter((t) => /Whole class/.test(t)).length === 2, `the goal list says who each goal is for (${whoText.length} goals)`);
+  await teacher.click('.tg-new');
+  await teacher.locator('.tg-who').getByRole('button', { name: 'Pick students' }).click();
+  if (SHOTS) await teacher.locator('.tg-editor').screenshot({ path: `${SHOTS}/8g-teacher-new-goal.png` });
+  await teacher.locator('.tg-editor .btn', { hasText: 'Cancel' }).click();
+  check(true, `the teacher set goals: "${assigned.trim()}" to 70 for the class, "${avaOnly.trim()}" for Ava, and three spelling words`);
   for (const [w, hgt, name] of [[820, 1180, '8c-teacher-progress-ipad'], [412, 860, '8d-teacher-progress-phone']]) {
     await teacher.setViewportSize({ width: w, height: hgt });
     await teacher.waitForTimeout(200);
@@ -309,7 +335,10 @@ try {
   await mathTab.goto(`http://localhost:${PORT}/math/`);
   await mathTab.waitForSelector('.grade-tab.tab-class.on', { timeout: 6000 });
   const kidSkill = await mathTab.locator('.class-skills .skill-tile strong').allTextContents();
-  check(kidSkill.length === 1 && kidSkill[0] === assigned.trim(), `the kid sees the assigned skill under From your teacher (${kidSkill.join(', ')})`);
+  check(kidSkill.length === 1 && kidSkill[0] === assigned.trim(), `Ben sees only the class goal's skill, not Ava's (${kidSkill.join(', ')})`);
+  check(/Get to 70/.test(await mathTab.locator('.goal-card .goal-target').first().textContent()), 'the kid sees the target');
+  check(/^For /.test((await mathTab.locator('.goal-card .goal-day').first().textContent()) ?? ''), 'the kid sees the day as plain words');
+  await shot(mathTab, '8f-phone-goals');
   await mathTab.click('.class-skills .skill-tile');
   await mathTab.click('.pick-practice');
   await mathTab.waitForSelector('.skill-play');
@@ -331,13 +360,14 @@ try {
   for (let i = 0; i < 12 && !scored; i++) {
     await teacher.getByRole('tab', { name: 'Live' }).click();
     await teacher.getByRole('tab', { name: 'Progress' }).click();
-    await teacher.waitForSelector('.tms-skill-result', { timeout: 5000 });
-    await teacher.click('.tms-skill-result summary');
-    scored = await teacher.locator('.tms-skill-result .tms-kids li').count();
+    const goal = teacher.locator('.tg-goal', { hasText: assigned.trim() }).first();
+    await goal.waitFor({ timeout: 5000 });
+    if (!(await goal.evaluate((d) => d.open))) await goal.locator('summary').click();
+    scored = await goal.locator('.tg-table tbody tr', { hasText: 'Ben' }).locator('.tg-cell.low, .tg-cell.mid, .tg-cell.done').count();
     if (!scored) await teacher.waitForTimeout(1000);
   }
-  check(scored === 1, 'the teacher sees the kid’s SmartScore on the assigned skill');
-  await shot(teacher, '8e-teacher-math');
+  check(scored === 1, 'the teacher’s goal board shows Ben’s SmartScore on the class goal');
+  if (SHOTS) await teacher.locator('.tms-panel').screenshot({ path: `${SHOTS}/8e-teacher-goals.png` });
   await teacher.getByRole('tab', { name: 'Live' }).click();
   // Back to the wing lobby, still in the class.
   await phone.goto(`http://localhost:${PORT}/`);

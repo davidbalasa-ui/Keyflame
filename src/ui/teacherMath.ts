@@ -1,203 +1,387 @@
-// The teacher's (or grown-up's) Math and Spelling panel: pick math skills and type a spelling
-// list for the wing, then see each kid's SmartScore on the assigned skills.
+// The teacher's (or grown-up's) Math and Spelling panel: goals. A goal is some math skills or
+// spelling words, a target (a SmartScore, or the share of words known), maybe a day it's for, and
+// who it's for: everyone, a colour group, or some kids. Each goal has a board: who hasn't started,
+// who is working, who reached it, with every kid's score per skill and time spent.
 // Names stay on this device: the server knows badges and rider ids, and the roster here names them.
 
 import { MAX_ASSIGNED_SKILLS, cleanSkills, cleanWords } from '../game/assignments';
-import { GRADES, gradeLabel, skillById, skillsIn } from '../game/mathSkills/catalog';
+import {
+  DEFAULT_TARGET, goalKids, goalTitle, MATH_TARGETS, MAX_GOALS, SPELL_TARGETS, boardCounts, goalStatus, knownKind, nextSchoolDays, scoreBand, teacherDayLabel, timeLabel, type GoalStatus,
+} from '../game/goals';
+import { GRADES, skillById, skillsIn } from '../game/mathSkills/catalog';
 import type { GradeId } from '../game/mathSkills/types';
-import { MASTERED } from '../game/smartScore';
-import { classAssignments, setAssignments, teacherSkillScores, type SkillScoreRow, type TeacherClass } from '../net/classApi';
+import {
+  archiveGoal, saveGoal, saveGroup, teacherGoals, teacherGroups, teacherScoresFor, type GoalDraft, type GoalRow, type GoalScoreRow, type GroupColour, type GroupRow, type TeacherClass,
+} from '../net/classApi';
 import { button, h } from './dom';
 
-export interface Kid {
-  id: string;
-  badge: number;
-  name: string;
-}
+export type { Kid } from '../game/goals';
+import type { Kid } from '../game/goals';
+
+export const COLOURS: Array<{ id: GroupColour; label: string; dot: string }> = [
+  { id: 'red', label: 'Red', dot: '#ff8787' },
+  { id: 'blue', label: 'Blue', dot: '#74c0fc' },
+  { id: 'green', label: 'Green', dot: '#8ce99a' },
+  { id: 'gold', label: 'Gold', dot: '#ffd43b' },
+  { id: 'purple', label: 'Purple', dot: '#d0bfff' },
+  { id: 'silver', label: 'Silver', dot: '#ced4da' },
+];
+const colourOf = (id: GroupColour): (typeof COLOURS)[number] => COLOURS.find((c) => c.id === id) ?? COLOURS[0];
 
 export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: boolean): { el: HTMLElement; refresh: () => void } {
-  let math: string[] = [];
-  let words: string[] = [];
-  let saved = { math: '', words: '' };
-  let scores: SkillScoreRow[] = [];
-  let grade: GradeId = '3';
+  let goals: GoalRow[] = [];
+  let groups: GroupRow[] = [];
+  let scores: GoalScoreRow[] = [];
+  const open = new Set<string>();
   const status = h('p', { class: 'fine', role: 'status' });
-  const chosen = h('div', { class: 'tms-chosen' });
-  const picker = h('div', { class: 'tms-picker' });
-  const gradeRow = h('div', { class: 'seg small tms-grades', role: 'group', 'aria-label': 'Grade' });
-  const results = h('div', { class: 'tms-results' });
-  const wordBox = h('textarea', {
-    class: 'tms-words',
-    rows: 4,
-    maxlength: 2000,
-    placeholder: 'cloud, shout, mouth, found',
-    'aria-label': 'Spelling words',
-    autocomplete: 'off',
-    autocapitalize: 'none',
-    spellcheck: 'false',
-  }) as HTMLTextAreaElement;
-  const wordNote = h('small', { class: 'fine', role: 'status' });
-  const saveBtn = button('Save', () => void save(), 'btn small tms-save') as HTMLButtonElement;
+  const list = h('div', { class: 'tg-list' });
+  const editor = h('div', { class: 'tg-editor', hidden: true });
+  const groupsBox = h('div', { class: 'tg-groups' });
+  const newBtn = button('＋ New goal', () => edit(null), 'btn small tg-new') as HTMLButtonElement;
+  const someone = family ? 'Your kids see it next time they open Math or Spelling.' : 'Students see it next time they open Math or Spelling.';
 
-  const dirty = (): boolean => math.join() !== saved.math || cleanWords(wordBox.value).words.join() !== saved.words;
-  const drawSave = (): void => {
-    saveBtn.disabled = !dirty();
-  };
-
-  const drawChosen = (): void => {
-    chosen.replaceChildren(
-      ...(math.length
-        ? math.map((id) => {
-            const s = skillById(id);
-            return button(
-              h('span', {}, `${s?.title ?? id} `, h('small', {}, s ? GRADES.find((g) => g.id === s.grade)?.short ?? '' : ''), ' ✕'),
-              () => {
-                math = math.filter((x) => x !== id);
-                drawChosen();
-                drawPicker();
-              },
-              'tms-chip',
-              { 'aria-label': `Take off ${s?.title ?? id}` },
-            );
-          })
-        : [h('small', { class: 'fine' }, 'No skills yet. Pick some below.')]),
-    );
-    drawSave();
-  };
-  const drawPicker = (): void => {
-    gradeRow.replaceChildren(
-      ...GRADES.map((g) => button(g.short, () => ((grade = g.id), drawPicker()), `seg-btn${g.id === grade ? ' on' : ''}`, { 'aria-pressed': String(g.id === grade), 'aria-label': g.label })),
-    );
-    picker.replaceChildren(
-      ...skillsIn(grade).map((s) => {
-        const on = math.includes(s.id);
-        return button(
-          h('span', {}, h('strong', {}, s.title), h('small', {}, s.sample)),
-          () => {
-            if (on) math = math.filter((x) => x !== s.id);
-            else if (math.length < MAX_ASSIGNED_SKILLS) math = [...math, s.id];
-            drawChosen();
-            drawPicker();
-          },
-          `tms-skill${on ? ' on' : ''}`,
-          { 'aria-pressed': String(on) },
-        );
-      }),
-    );
-  };
-  const drawWords = (): void => {
-    const { words: w, left } = cleanWords(wordBox.value);
-    wordNote.textContent = `${w.length} word${w.length === 1 ? '' : 's'}${left.length ? `. Left out (letters only, 2 to 16, kid-safe): ${left.slice(0, 8).join(', ')}${left.length > 8 ? '…' : ''}` : ''}`;
-    drawSave();
-  };
-  wordBox.addEventListener('input', drawWords);
-
-  /** For each assigned skill: how many kids mastered it, and each kid's score. */
-  const drawResults = (): void => {
-    const list = kids();
-    if (!math.length) {
-      results.replaceChildren();
-      return;
+  const who = (g: GoalRow): string => {
+    if (g.badges) {
+      const names = kids().filter((k) => g.badges!.includes(k.badge)).map((k) => k.name || `#${k.badge}`);
+      return names.length <= 3 ? names.join(', ') : `${names.length} ${family ? 'kids' : 'students'}`;
     }
-    const byKid = new Map(list.map((k) => [k.id, k]));
-    // The first skill anyone has practised starts open, so progress shows without a tap.
-    const firstActive = math.find((id) => scores.some((r) => r.skill === id && byKid.has(r.rider_id)));
-    results.replaceChildren(
-      h('h3', {}, 'SmartScores'),
-      ...math.map((id) => {
-        const s = skillById(id);
-        const rows = scores.filter((r) => r.skill === id && byKid.has(r.rider_id)).sort((a, b) => byKid.get(a.rider_id)!.badge - byKid.get(b.rider_id)!.badge);
-        const mastered = rows.filter((r) => r.best >= MASTERED).length;
-        return h(
-          'details',
-          { class: 'tms-skill-result', open: id === firstActive },
-          h(
-            'summary',
-            {},
-            h('strong', {}, s?.title ?? id),
-            h('small', {}, ` ${s ? gradeLabel(s.grade) : ''}`),
-            h('span', { class: 'tms-sum' }, `⭐ ${mastered} · ✏️ ${rows.length} of ${list.length}`),
-          ),
-          rows.length
-            ? h(
-                'ul',
-                { class: 'tms-kids' },
-                ...rows.map((r) => {
-                  const k = byKid.get(r.rider_id)!;
-                  return h(
-                    'li',
-                    {},
-                    h('span', { class: 'badge-num' }, String(k.badge)),
-                    h('span', { class: 'tms-kid' }, k.name),
-                    h('span', { class: `tms-score${r.best >= MASTERED ? ' done' : ''}` }, r.best >= MASTERED ? `⭐ ${r.score}` : String(r.score)),
-                    h('small', {}, `${r.answered} answered`),
-                  );
-                }),
-              )
-            : h('p', { class: 'fine' }, family ? 'No one has practised this yet.' : 'No students have practised this yet.'),
-        );
-      }),
+    if (g.group_id) {
+      const gr = groups.find((x) => x.id === g.group_id);
+      return gr ? `${colourOf(gr.colour).label} group` : 'A group';
+    }
+    return family ? 'Everyone' : 'Whole class';
+  };
+
+  // ---- The goal list and each goal's board ----
+  const board = (g: GoalRow): HTMLElement => {
+    const forKids = goalKids(g, kids(), groups).sort((a, b) => a.badge - b.badge);
+    if (g.kind === 'spell') {
+      return h('div', { class: 'tg-board' }, h('p', { class: 'tg-words' }, g.items.join(', ')), h('p', { class: 'fine' }, 'Spelling results show here after the next update.'));
+    }
+    const skills = g.items.map((id) => skillById(id)).filter((s): s is NonNullable<typeof s> => !!s);
+    const row = (k: Kid): HTMLElement => {
+      const mine = scores.filter((r) => r.rider_id === k.id);
+      const secs = mine.filter((r) => g.items.includes(r.skill)).reduce((a, r) => a + (r.secs ?? 0), 0);
+      return h(
+        'tr',
+        {},
+        h('th', { scope: 'row' }, h('span', { class: 'badge-num' }, String(k.badge)), ' ', k.name),
+        ...skills.map((s) => {
+          const r = mine.find((x) => x.skill === s.id);
+          const band = scoreBand(r?.best, g.target);
+          return h('td', { class: `tg-cell ${band}`, title: r ? `${s.title}: now ${r.score}, best ${r.best}, ${r.answered} answered` : `${s.title}: not started` }, r ? (band === 'done' ? `✓ ${r.best}` : String(r.score)) : '·');
+        }),
+        h('td', { class: 'tg-time' }, timeLabel(secs)),
+      );
+    };
+    return h(
+      'div',
+      { class: 'tg-board' },
+      forKids.length
+        ? h(
+            'div',
+            { class: 'tg-table-wrap' },
+            h(
+              'table',
+              { class: 'tg-table' },
+              h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, family ? 'Kid' : 'Student'), ...skills.map((s) => h('th', { scope: 'col', title: s.title }, s.title)), h('th', { scope: 'col' }, 'Time'))),
+              h('tbody', {}, ...forKids.map(row)),
+            ),
+          )
+        : h('p', { class: 'fine' }, 'No one is in this goal yet.'),
+      h('p', { class: 'tg-legend fine' }, `✓ reached ${g.target} · number = SmartScore now · · = not started`),
     );
   };
 
-  const save = async (): Promise<void> => {
-    const w = cleanWords(wordBox.value).words;
-    saveBtn.disabled = true;
+  const statusFor = (g: GoalRow, k: Kid): GoalStatus => {
+    const mine = scores.filter((r) => r.rider_id === k.id);
+    return goalStatus(g, { best: (id) => mine.find((r) => r.skill === id)?.best });
+  };
+
+  const drawList = (): void => {
+    const active = goals.filter((g) => !g.archived_at && knownKind(g.kind));
+    const done = goals.filter((g) => g.archived_at && knownKind(g.kind)).slice(0, 10);
+    newBtn.disabled = active.length >= MAX_GOALS;
+    const card = (g: GoalRow): HTMLElement => {
+      const forKids = goalKids(g, kids(), groups);
+      const c = g.kind === 'spell' ? null : boardCounts(forKids.map((k) => statusFor(g, k)));
+      const day = teacherDayLabel(g.due, new Date());
+      const det = h(
+        'details',
+        { class: `tg-goal${g.archived_at ? ' archived' : ''}`, open: open.has(g.id) },
+        h(
+          'summary',
+          {},
+          h('span', { class: 'tg-goal-title' }, h('strong', {}, goalTitle(g)), h('small', {}, `${who(g)} · ${g.kind === 'spell' ? `${g.target}% of words` : `get to ${g.target}`}`)),
+          day ? h('span', { class: `tg-day${day.startsWith('was') ? ' past' : ''}` }, day) : null,
+          c ? h('span', { class: 'tg-counts', 'aria-label': `${c.reached} reached, ${c.working} working, ${c.new} not started` }, h('b', { class: 'reached' }, `✓ ${c.reached}`), h('b', { class: 'working' }, `✏️ ${c.working}`), h('b', { class: 'new' }, `· ${c.new}`)) : null,
+        ),
+        board(g),
+        g.archived_at
+          ? null
+          : h(
+              'div',
+              { class: 'tg-goal-btns' },
+              button('Change', () => edit(g), 'btn ghost small'),
+              button('Put away', () => void putAway(g), 'btn ghost small'),
+            ),
+      ) as HTMLDetailsElement;
+      det.addEventListener('toggle', () => (det.open ? open.add(g.id) : open.delete(g.id)));
+      return det;
+    };
+    list.replaceChildren(
+      ...(active.length ? active.map(card) : [h('p', { class: 'fine tg-empty' }, 'No goals yet. Tap ＋ New goal to give skills a target and a day.')]),
+      ...(done.length ? [h('h3', { class: 'tg-done-title' }, 'Put away'), ...done.map(card)] : []),
+    );
+  };
+
+  const putAway = async (g: GoalRow): Promise<void> => {
     status.textContent = 'Saving…';
     try {
-      const ok = await setAssignments(t, math, w);
-      if (!ok) throw new Error('refused');
-      saved = { math: math.join(), words: w.join() };
-      words = w;
-      wordBox.value = words.join(', ');
-      drawWords();
-      status.textContent = family ? 'Saved. Your kids see it next time they open Math or Spelling.' : 'Saved. Students see it next time they open Math or Spelling.';
-      drawResults();
+      if (!(await archiveGoal(t, g.id))) throw new Error('refused');
+      status.textContent = 'Put away.';
+      refresh();
     } catch {
-      status.textContent = 'Can’t reach Keyflame right now. Check the Wi-Fi, then Save again.';
-      drawSave();
+      status.textContent = 'Can’t reach Keyflame right now. Check the Wi-Fi, then try again.';
     }
+  };
+
+  // ---- Groups (classes only): colours, never names on the server ----
+  const drawGroups = (): void => {
+    if (family) {
+      groupsBox.replaceChildren();
+      return;
+    }
+    const roster = kids().sort((a, b) => a.badge - b.badge);
+    let colour: GroupColour = groups[0]?.colour ?? 'blue';
+    const body = h('div', { class: 'tg-group-body' });
+    const draw = (): void => {
+      const gr = groups.find((g) => g.colour === colour);
+      const inIt = new Set(gr?.badges ?? []);
+      body.replaceChildren(
+        h(
+          'div',
+          { class: 'seg small tg-colours', role: 'group', 'aria-label': 'Group colour' },
+          ...COLOURS.map((c) =>
+            button(
+              h('span', {}, h('i', { class: 'tg-dot', style: `background:${c.dot}` }), ` ${c.label}`, groups.find((g) => g.colour === c.id)?.badges.length ? ` (${groups.find((g) => g.colour === c.id)!.badges.length})` : ''),
+              () => ((colour = c.id), draw()),
+              `seg-btn${c.id === colour ? ' on' : ''}`,
+              { 'aria-pressed': String(c.id === colour) },
+            ),
+          ),
+        ),
+        roster.length
+          ? h(
+              'div',
+              { class: 'tg-kid-chips' },
+              ...roster.map((k) =>
+                button(`#${k.badge} ${k.name}`, () => void toggle(k.badge), `tms-chip tg-kid${inIt.has(k.badge) ? ' on' : ''}`, { 'aria-pressed': String(inIt.has(k.badge)) }),
+              ),
+            )
+          : h('p', { class: 'fine' }, 'Students show here once they join.'),
+        h('p', { class: 'fine' }, 'Groups are only for you: students never see their group or its colour.'),
+      );
+    };
+    const toggle = async (badge: number): Promise<void> => {
+      const gr = groups.find((g) => g.colour === colour);
+      const next = gr?.badges.includes(badge) ? gr.badges.filter((b) => b !== badge) : [...(gr?.badges ?? []), badge].sort((a, b) => a - b);
+      status.textContent = 'Saving…';
+      try {
+        const id = await saveGroup(t, colour, next);
+        if (!id) throw new Error('refused');
+        if (gr) gr.badges = next;
+        else groups.push({ id, colour, badges: next });
+        status.textContent = 'Saved.';
+        draw();
+        drawList();
+      } catch {
+        status.textContent = 'Can’t reach Keyflame right now. Check the Wi-Fi, then try again.';
+      }
+    };
+    draw();
+    groupsBox.replaceChildren(h('details', { class: 'tg-groups-box' }, h('summary', {}, h('strong', {}, '👥 Groups'), h('small', {}, ' Put students in colour groups to give a group its own goal')), body));
+  };
+
+  // ---- The goal editor ----
+  const edit = (g: GoalRow | null): void => {
+    const d: GoalDraft = g
+      ? { id: g.id, kind: g.kind, items: [...g.items], target: g.target, due: g.due ? g.due.slice(0, 10) : null, badges: g.badges ? [...g.badges] : null, group: g.group_id }
+      : { id: null, kind: 'math', items: [], target: DEFAULT_TARGET.math, due: null, badges: null, group: null };
+    let grade: GradeId = (g && g.kind !== 'spell' ? skillById(g.items[0])?.grade : undefined) ?? '3';
+    const note = h('small', { class: 'fine', role: 'status' });
+    const body = h('div', { class: 'tg-ed-body' });
+    const wordBox = h('textarea', {
+      class: 'tms-words', rows: 4, maxlength: 2000, placeholder: 'cloud, shout, mouth, found', 'aria-label': 'Spelling words', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false',
+    }) as HTMLTextAreaElement;
+    if (d.kind === 'spell') wordBox.value = d.items.join(', ');
+    const saveBtn = button(g ? 'Save changes' : 'Save goal', () => void submit(), 'btn small tg-save') as HTMLButtonElement;
+    const chip = (label: string, on: boolean, onTap: () => void, extra: Record<string, string> = {}): HTMLElement =>
+      button(label, onTap, `seg-btn${on ? ' on' : ''}`, { 'aria-pressed': String(on), ...extra });
+    const items = (): string[] => (d.kind === 'spell' ? cleanWords(wordBox.value).words : d.items);
+
+    const draw = (): void => {
+      const days = nextSchoolDays(new Date());
+      const roster = kids().sort((a, b) => a.badge - b.badge);
+      const usable = groups.filter((x) => x.badges.length);
+      const whoMode = d.badges ? 'kids' : d.group ? 'group' : 'all';
+      const words = d.kind === 'spell' ? cleanWords(wordBox.value) : null;
+      body.replaceChildren(
+        h('h4', {}, 'What'),
+        h(
+          'div',
+          { class: 'seg small', role: 'group', 'aria-label': 'Goal kind' },
+          chip('🔢 Math skills', d.kind !== 'spell', () => {
+            if (d.kind === 'spell') ((d.kind = 'math'), (d.items = []), (d.target = DEFAULT_TARGET.math), draw());
+          }),
+          chip('🔤 Spelling words', d.kind === 'spell', () => {
+            if (d.kind !== 'spell') ((d.kind = 'spell'), (d.items = []), (d.target = DEFAULT_TARGET.spell), draw());
+          }),
+        ),
+        ...(d.kind === 'spell'
+          ? [
+              wordBox,
+              h('small', { class: 'fine' }, `${words!.words.length} word${words!.words.length === 1 ? '' : 's'}${words!.left.length ? `. Left out (letters only, 2 to 16, kid-safe): ${words!.left.slice(0, 8).join(', ')}` : ''}`),
+            ]
+          : [
+              h(
+                'div',
+                { class: 'tms-chosen' },
+                ...(d.items.length
+                  ? d.items.map((id) => {
+                      const s = skillById(id);
+                      return button(h('span', {}, `${s?.title ?? id} `, h('small', {}, s ? (GRADES.find((x) => x.id === s.grade)?.short ?? '') : ''), ' ✕'), () => ((d.items = d.items.filter((x) => x !== id)), draw()), 'tms-chip', {
+                        'aria-label': `Take off ${s?.title ?? id}`,
+                      });
+                    })
+                  : [h('small', { class: 'fine' }, 'No skills yet. Pick some below.')]),
+              ),
+              h('div', { class: 'seg small tms-grades', role: 'group', 'aria-label': 'Grade' }, ...GRADES.map((x) => chip(x.short, x.id === grade, () => ((grade = x.id), draw()), { 'aria-label': x.label }))),
+              h(
+                'div',
+                { class: 'tms-picker' },
+                ...skillsIn(grade).map((s) => {
+                  const on = d.items.includes(s.id);
+                  return button(
+                    h('span', {}, h('strong', {}, s.title), h('small', {}, s.sample)),
+                    () => {
+                      if (on) d.items = d.items.filter((x) => x !== s.id);
+                      else if (d.items.length < MAX_ASSIGNED_SKILLS) d.items = [...d.items, s.id];
+                      draw();
+                    },
+                    `tms-skill${on ? ' on' : ''}`,
+                    { 'aria-pressed': String(on) },
+                  );
+                }),
+              ),
+            ]),
+        h('h4', {}, d.kind === 'spell' ? 'Target: words known' : 'Target SmartScore'),
+        h(
+          'div',
+          { class: 'seg small tg-targets', role: 'group', 'aria-label': 'Target' },
+          ...(d.kind === 'spell' ? SPELL_TARGETS : MATH_TARGETS).map((n) => chip(d.kind === 'spell' ? (n === 100 ? 'All' : `${n}%`) : n === 100 ? '⭐ 100' : String(n), d.target === n, () => ((d.target = n), draw()))),
+        ),
+        h('h4', {}, 'For'),
+        h(
+          'div',
+          { class: 'seg small tg-days', role: 'group', 'aria-label': 'Day it is for' },
+          chip('Any time', !d.due, () => ((d.due = null), draw())),
+          ...days.map((x) => chip(x.label, d.due === x.iso, () => ((d.due = x.iso), draw()), { 'aria-label': x.iso })),
+          ...(d.due && !days.some((x) => x.iso === d.due) ? [chip(teacherDayLabel(d.due, new Date()) ?? d.due, true, () => draw())] : []),
+        ),
+        h('h4', {}, 'Who'),
+        h(
+          'div',
+          { class: 'seg small tg-who', role: 'group', 'aria-label': 'Who it is for' },
+          chip(family ? 'Everyone' : 'Whole class', whoMode === 'all', () => ((d.badges = null), (d.group = null), draw())),
+          ...(family ? [] : usable.map((x) => chip(`${colourOf(x.colour).label} group`, d.group === x.id, () => ((d.group = x.id), (d.badges = null), draw())))),
+          chip(family ? 'Pick kids' : 'Pick students', whoMode === 'kids', () => ((d.group = null), (d.badges = d.badges ?? []), draw())),
+        ),
+        ...(whoMode === 'kids'
+          ? [
+              h(
+                'div',
+                { class: 'tg-kid-chips' },
+                ...roster.map((k) => {
+                  const on = d.badges!.includes(k.badge);
+                  return button(`#${k.badge} ${k.name}`, () => ((d.badges = on ? d.badges!.filter((b) => b !== k.badge) : [...d.badges!, k.badge].sort((a, b) => a - b)), draw()), `tms-chip tg-kid${on ? ' on' : ''}`, {
+                    'aria-pressed': String(on),
+                  });
+                }),
+              ),
+            ]
+          : []),
+        h('div', { class: 'tg-ed-btns' }, button('Cancel', () => close(), 'btn ghost small'), saveBtn),
+        note,
+      );
+      const ready = items().length > 0 && (whoMode !== 'kids' || d.badges!.length > 0);
+      saveBtn.disabled = !ready;
+    };
+    wordBox.addEventListener('input', () => {
+      const n = cleanWords(wordBox.value).words.length;
+      saveBtn.disabled = n === 0;
+      const small = wordBox.nextElementSibling;
+      if (small) {
+        const w = cleanWords(wordBox.value);
+        small.textContent = `${w.words.length} word${w.words.length === 1 ? '' : 's'}${w.left.length ? `. Left out (letters only, 2 to 16, kid-safe): ${w.left.slice(0, 8).join(', ')}` : ''}`;
+      }
+    });
+    const close = (): void => {
+      editor.hidden = true;
+      editor.replaceChildren();
+      newBtn.hidden = false;
+      newBtn.focus();
+    };
+    const submit = async (): Promise<void> => {
+      const draft: GoalDraft = { ...d, items: d.kind === 'spell' ? cleanWords(wordBox.value).words : cleanSkills(d.items) };
+      if (!draft.items.length) return;
+      saveBtn.disabled = true;
+      note.textContent = 'Saving…';
+      try {
+        const id = await saveGoal(t, draft);
+        if (!id) throw new Error('refused');
+        open.add(id);
+        status.textContent = `Saved. ${someone}`;
+        close();
+        refresh();
+      } catch {
+        note.textContent = 'Can’t save right now. Check the Wi-Fi, then Save again.';
+        saveBtn.disabled = false;
+      }
+    };
+    newBtn.hidden = true;
+    editor.hidden = false;
+    editor.replaceChildren(h('h3', {}, g ? 'Change goal' : 'New goal'), body);
+    draw();
+    editor.scrollIntoView({ block: 'nearest' });
   };
 
   const refresh = (): void => {
-    Promise.all([classAssignments(t.code), teacherSkillScores(t).catch(() => [] as SkillScoreRow[])])
-      .then(([a, rows]) => {
-        scores = rows;
-        // Don't overwrite unsaved picks.
-        if (!dirty() || (!saved.math && !saved.words && !math.length && !wordBox.value)) {
-          math = cleanSkills(a?.math ?? []);
-          words = a?.words ?? [];
-          saved = { math: math.join(), words: words.join() };
-          wordBox.value = words.join(', ');
-          const first = math.length ? skillById(math[0]) : null;
-          if (first) grade = first.grade;
-          drawChosen();
-          drawPicker();
-          drawWords();
-        }
-        drawResults();
+    Promise.all([teacherGoals(t), family ? Promise.resolve([] as GroupRow[]) : teacherGroups(t).catch(() => [] as GroupRow[])])
+      .then(async ([gs, grs]) => {
+        goals = gs;
+        groups = grs;
+        const skills = [...new Set(gs.filter((g) => g.kind !== 'spell').flatMap((g) => g.items))].slice(0, 400);
+        scores = skills.length ? await teacherScoresFor(t, skills).catch(() => scores) : [];
+        // The first active goal starts open, so progress shows without a tap.
+        const first = gs.find((g) => !g.archived_at);
+        if (first && !open.size) open.add(first.id);
+        drawList();
+        drawGroups();
       })
       .catch(() => {
         status.textContent = 'Can’t reach Keyflame right now. Check the Wi-Fi.';
       });
   };
 
-  drawChosen();
-  drawPicker();
-  drawWords();
   const el = h(
     'section',
     { class: 'board-panel tms-panel' },
-    h('div', { class: 'board-head' }, h('h2', {}, '🔢 Math and 🔤 Spelling'), saveBtn),
+    h('div', { class: 'board-head' }, h('h2', {}, '🎯 Math and Spelling goals'), newBtn),
     status,
-    h('h3', {}, 'Math skills'),
-    chosen,
-    gradeRow,
-    picker,
-    h('h3', {}, 'Spelling words'),
-    wordBox,
-    wordNote,
-    results,
+    editor,
+    list,
+    groupsBox,
   );
   refresh();
   return { el, refresh };

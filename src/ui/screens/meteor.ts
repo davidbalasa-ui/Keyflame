@@ -221,7 +221,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     if (recorded || answered === 0) return null;
     recorded = true;
     st.meteorBest = Math.max(st.meteorBest ?? 0, waveScore);
-    const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, durationMs: Date.now() - started, bonus: masteredNow ? MASTERY_BONUS : undefined });
+    const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, answered, durationMs: Date.now() - started, bonus: masteredNow ? MASTERY_BONUS : undefined });
     persist();
     refreshEmbers();
     void flushSkillScores();

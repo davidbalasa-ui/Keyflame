@@ -148,7 +148,11 @@ export interface Pick {
 export function justPick(c: Climb, skills: Record<string, SkillRecord>, assigned: string[], rand: Rand): Pick {
   const recent = c.recent ?? [];
   const notRecent = (s: MathSkill): boolean => !recent.includes(s.id);
-  const todo = SKILLS.filter((s) => assigned.includes(s.id) && !mastered(skills[s.id]) && notRecent(s));
+  // In the wing's order (soonest goal first): one of the first three, so the nearest goal leads.
+  const todo = assigned
+    .map((id) => SKILLS.find((s) => s.id === id))
+    .filter((s): s is MathSkill => !!s && !mastered(skills[s.id]) && notRecent(s))
+    .slice(0, 3);
   const remember = (p: Pick): Pick => {
     c.recent = [...recent, p.skill.id].slice(-4);
     return p;

@@ -116,7 +116,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     if (recorded || answered === 0) return null;
     recorded = true;
     wrap = feed.wrapUp?.() ?? null;
-    const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, durationMs: Date.now() - started, bonus: bonus ? MASTERY_BONUS : undefined });
+    const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, answered, durationMs: Date.now() - started, bonus: bonus ? MASTERY_BONUS : undefined });
     persist();
     refreshEmbers();
     void flushSkillScores();

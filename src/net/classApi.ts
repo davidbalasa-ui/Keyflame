@@ -246,3 +246,93 @@ export interface SkillScoreRow {
 export function teacherSkillScores(t: TeacherClass): Promise<SkillScoreRow[]> {
   return rpc<SkillScoreRow[]>('teacher_skill_scores', { p_code: t.code, p_key: t.key });
 }
+
+/** A goal as the teacher sees it. kind: 'math', 'spell', 'path' (more later; old devices skip unknown kinds). */
+export interface GoalRow {
+  id: string;
+  kind: string;
+  items: string[];
+  target: number;
+  due: string | null;
+  badges: number[] | null;
+  group_id: string | null;
+  legacy: boolean;
+  created_at: string;
+  archived_at: string | null;
+}
+
+export interface GoalDraft {
+  id: string | null;
+  kind: string;
+  items: string[];
+  target: number;
+  due: string | null;
+  badges: number[] | null;
+  group: string | null;
+}
+
+/** Saves a goal; resolves to its id, or null when the wing refused it. */
+export function saveGoal(t: TeacherClass, g: GoalDraft): Promise<string | null> {
+  return rpc<string | null>('teacher_save_goal', {
+    p_code: t.code, p_key: t.key, p_id: g.id, p_kind: g.kind, p_items: g.items, p_target: g.target, p_due: g.due, p_badges: g.badges, p_group: g.group,
+  });
+}
+
+export function archiveGoal(t: TeacherClass, id: string): Promise<boolean> {
+  return rpc<boolean>('teacher_archive_goal', { p_code: t.code, p_key: t.key, p_id: id });
+}
+
+export function teacherGoals(t: TeacherClass): Promise<GoalRow[]> {
+  return rpc<GoalRow[]>('teacher_goals', { p_code: t.code, p_key: t.key });
+}
+
+export type GroupColour = 'red' | 'blue' | 'green' | 'gold' | 'purple' | 'silver';
+export interface GroupRow {
+  id: string;
+  colour: GroupColour;
+  badges: number[];
+}
+
+export function saveGroup(t: TeacherClass, colour: GroupColour, badges: number[]): Promise<string | null> {
+  return rpc<string | null>('teacher_save_group', { p_code: t.code, p_key: t.key, p_colour: colour, p_badges: badges });
+}
+
+export function teacherGroups(t: TeacherClass): Promise<GroupRow[]> {
+  return rpc<GroupRow[]>('teacher_groups', { p_code: t.code, p_key: t.key });
+}
+
+/** A goal as a kid's device gets it: no group, no other badges. */
+export interface KidGoal {
+  id: string;
+  kind: string;
+  items: string[];
+  target: number;
+  due: string | null;
+  at: string;
+}
+
+export function classGoalsFor(seat: ClassSeat): Promise<{ status: 'ok' | 'none' | 'removed'; goals?: KidGoal[] }> {
+  return rpc('class_goals_for', { p_code: seat.code, p_badge: seat.badge, p_rider_key: seat.key });
+}
+
+export interface ScorePost {
+  skill: string;
+  score: number;
+  best: number;
+  answered: number;
+  secs: number;
+}
+
+/** Up to 20 skill scores at once. */
+export function postSkillScores(seat: ClassSeat, rows: ScorePost[]): Promise<RiderStatus> {
+  return rpc<RiderStatus>('post_skill_scores2', { p_code: seat.code, p_badge: seat.badge, p_rider_key: seat.key, p_rows: rows });
+}
+
+export interface GoalScoreRow extends SkillScoreRow {
+  secs: number;
+}
+
+/** Every rider's scores on these skills, for the goal board. */
+export function teacherScoresFor(t: TeacherClass, skills: string[]): Promise<GoalScoreRow[]> {
+  return rpc<GoalScoreRow[]>('teacher_scores_for', { p_code: t.code, p_key: t.key, p_skills: skills });
+}
