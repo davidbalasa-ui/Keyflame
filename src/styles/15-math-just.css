@@ -77,3 +77,11 @@
 .mp-hint { white-space: nowrap; }
 .mp-hint-line { margin: 6px 0 0; padding: 6px 10px; border-radius: 12px; background: #0b2328; color: #ffe066; font-weight: 600; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .mp-streak.pop { animation: none; } }
+
+/* Wide screens: Meteor Defense's title, score and "Wait for me" stay on one row (the title shortens),
+   so a wider label or font never pushes the question card too small on a short laptop. */
+@media (min-aspect-ratio: 4 / 3) {
+  .meteor-play .drill-head { flex-wrap: nowrap; }
+  .meteor-play .drill-level { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .meteor-play .md-calm, .meteor-play .smartscore, .meteor-play .climb-badge { flex: none; }
+}

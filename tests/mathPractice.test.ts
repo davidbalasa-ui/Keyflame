@@ -33,3 +33,30 @@ describe('Math review fixes (Gemini 2026-12-03)', () => {
     expect(long - short).toBeGreaterThanOrEqual(5);
   });
 });
+
+describe('ChatGPT review fixes (issue #123)', () => {
+  it('rounds 1.005 to the nearest hundredth as 1.01, and every rounding answer matches whole-number rounding', async () => {
+    const { GRADE5 } = await import('../src/game/mathSkills/grade5');
+    const skill = GRADE5.find((s) => s.id === 'g5-dec-round')!;
+    // int(r, 1000, 99999) -> 1005 needs r just above (1005 - 1000) / 99000; pick() hundredth needs r near 1.
+    let seq = [5.5 / 99000, 0.99];
+    const p = skill.gen(() => seq.shift() ?? 0.5, 0);
+    expect(p.big).toBe('1.005');
+    expect(p.text).toContain('hundredth');
+    expect(p.answer).toMatchObject({ kind: 'num', value: 1.01 });
+    for (let i = 0; i < 500; i++) {
+      const q = skill.gen(Math.random, 1);
+      const t = Math.round(Number(q.big!.replace(/,/g, '')) * 1000);
+      const places = q.text.includes('hundredth') ? 2 : q.text.includes('tenth') ? 1 : 0;
+      const d = 10 ** (3 - places);
+      const want = Math.floor((t + d / 2) / d) / 10 ** places;
+      expect((q.answer as { value: number }).value).toBeCloseTo(want, 9);
+    }
+  });
+
+  it('two-digit division steps teach partial quotients that add up', async () => {
+    const { divSteps } = await import('../src/game/mathSkills/grade5');
+    expect(divSteps(1288, 23)).toEqual(['How many 23s fit? Take big chunks first.', '23 × 50 = 1150, 138 left', '23 × 6 = 138, 0 left', '50 + 6 = 56']);
+    expect(divSteps(23 * 407, 23).at(-1)).toBe('400 + 7 = 407');
+  });
+});
