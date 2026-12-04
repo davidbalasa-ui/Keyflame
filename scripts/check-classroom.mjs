@@ -283,7 +283,7 @@ try {
   await teacher.fill('.tg-std-input', '4.NF');
   const nf = await teacher.locator('.tg-editor .tms-picker .tms-std').allTextContents();
   check(nf.length >= 5 && nf.every((t) => t.startsWith('4.NF')), `the standards filter finds grade 4 fraction skills (${nf.length})`);
-  if (SHOTS) await teacher.locator('.tg-editor').screenshot({ path: `${SHOTS}/8k-teacher-standards.png` });
+  if (SHOTS) await teacher.locator('.tg-editor').screenshot({ path: `${SHOTS}/8k-teacher-standards.png` }).catch(() => undefined);
   await teacher.fill('.tg-std-input', '');
   await teacher.locator('.tg-editor .seg-btn', { hasText: 'Standards' }).click();
   await teacher.locator('.tg-editor .tms-grades').getByRole('button', { name: 'Grade 3' }).click();
@@ -312,7 +312,7 @@ try {
   check(whoText.some((t) => /Ava/.test(t)) && whoText.filter((t) => /Whole class/.test(t)).length === 2, `the goal list says who each goal is for (${whoText.length} goals)`);
   await teacher.click('.tg-new');
   await teacher.locator('.tg-who').getByRole('button', { name: 'Pick students' }).click();
-  if (SHOTS) await teacher.locator('.tg-editor').screenshot({ path: `${SHOTS}/8g-teacher-new-goal.png` });
+  if (SHOTS) await teacher.locator('.tg-editor').screenshot({ path: `${SHOTS}/8g-teacher-new-goal.png` }).catch(() => undefined);
   await teacher.locator('.tg-editor .btn', { hasText: 'Cancel' }).click();
   check(true, `the teacher set goals: "${assigned.trim()}" to 70 for the class, "${avaOnly.trim()}" for Ava, and three spelling words`);
   for (const [w, hgt, name] of [[820, 1180, '8c-teacher-progress-ipad'], [412, 860, '8d-teacher-progress-phone']]) {
@@ -380,7 +380,7 @@ try {
     if (!scored) await teacher.waitForTimeout(1000);
   }
   check(scored === 1, 'the teacher’s goal board shows Ben’s SmartScore on the class goal');
-  if (SHOTS) await teacher.locator('.tms-panel').screenshot({ path: `${SHOTS}/8e-teacher-goals.png` });
+  if (SHOTS) await teacher.locator('.tms-panel').screenshot({ path: `${SHOTS}/8e-teacher-goals.png` }).catch(() => undefined);
   // Ben missed that kind of question 3 times: the teacher sees a sticky spot with the very question
   // rebuilt from its seed, and that Ben could use a hand right now.
   let spot = 0;
@@ -421,7 +421,7 @@ try {
   await teacher.click('.tg-print');
   await teacher.waitForSelector('.print-sheet .tp-page', { timeout: 5000 });
   check((await teacher.locator('.print-sheet .tp-kid').count()) >= 2, 'Print makes a class page and one page per student');
-  if (SHOTS) await teacher.locator('.print-sheet').screenshot({ path: `${SHOTS}/8o-teacher-print.png` });
+  if (SHOTS) await teacher.locator('.print-sheet').screenshot({ path: `${SHOTS}/8o-teacher-print.png` }).catch(() => undefined);
   await teacher.locator('.print-bar').getByRole('button', { name: 'Close' }).click();
   // The kid's class tab shows one shared number for the week, never per kid.
   await mathTab.goto(`http://localhost:${PORT}/math/`);
@@ -454,7 +454,7 @@ try {
   await teacher.locator('.tc-table tbody tr', { hasText: 'Ben' }).locator('.tc-make').click();
   await teacher.waitForFunction((n) => document.querySelectorAll('.tg-goal').length === n + 1, goalsBefore, { timeout: 8000 }).catch(() => {});
   check((await teacher.locator('.tg-goal').count()) === goalsBefore + 1, 'one tap turns Ben’s next skills into a goal for him');
-  if (SHOTS) await teacher.locator('.tc-panel').screenshot({ path: `${SHOTS}/8m-teacher-checkins.png` });
+  if (SHOTS) await teacher.locator('.tc-panel').screenshot({ path: `${SHOTS}/8m-teacher-checkins.png` }).catch(() => undefined);
 
   // Spelling: Ben plays the class list (spelling every word wrong); the teacher sees his misses.
   await mathTab.goto(`http://localhost:${PORT}/spelling/`);
@@ -484,7 +484,7 @@ try {
   }
   check(/[1-9]/.test(missesShown), `the teacher sees Ben's spelling misses on the class words (${missesShown})`);
   check((await teacher.locator('.tg-goal', { hasText: 'cloud' }).first().locator('.tg-missed li').count()) > 0, 'the spelling board lists the words missed most');
-  if (SHOTS) await teacher.locator('.tg-goal', { hasText: 'cloud' }).first().screenshot({ path: `${SHOTS}/8h-teacher-spelling.png` });
+  if (SHOTS) await teacher.locator('.tg-goal', { hasText: 'cloud' }).first().screenshot({ path: `${SHOTS}/8h-teacher-spelling.png` }).catch(() => undefined);
   await teacher.getByRole('tab', { name: 'Live' }).click();
   // Back to the wing lobby, still in the class.
   await phone.goto(`http://localhost:${PORT}/`);
