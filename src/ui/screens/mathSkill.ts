@@ -3,6 +3,8 @@
 
 import { answerText } from '../../game/mathSkills/num';
 import { EXAMPLE_AFTER_MISSES, stepsShown } from '../../game/mathExample';
+import { WARM_BACK_AFTER, warmUpFor } from '../../game/mathPaths';
+import { skillById } from '../../game/mathSkills/catalog';
 import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { visualSvg } from '../mathVisual';
 import type { Problem } from '../../game/mathSkills/types';
@@ -51,8 +53,11 @@ export function scoreBar(score: number): { el: HTMLElement; set: (s: number, del
   return { el, set };
 }
 
-/** Practice one skill by id, or 'just' for the Just Play mix. */
-export const mathSkill = (src: string, back: () => void) => (root: HTMLElement): (() => void) => {
+/**
+ * Practice one skill by id, or 'just' for the Just Play mix. With warmFor, this round is a warm-up
+ * for that skill: after a few right answers a "Back to …" button takes the kid straight back.
+ */
+export const mathSkill = (src: string, back: () => void, opts: { warmFor?: string } = {}) => (root: HTMLElement): (() => void) => {
   const p = profile();
   const feed = feedFor(src);
   const started = Date.now();
@@ -112,7 +117,18 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
   const drawHear = (): void => {
     hearBtn.hidden = !canHear || !hearText();
   };
-  const tools = h('div', { class: 'mp-tools' }, streakPill, hearBtn, exampleBtn, hintBtn);
+  // A warm-up round: once it's going well, one tap goes back to the skill it was for.
+  const warmFor = opts.warmFor ? skillById(opts.warmFor) : null;
+  const backTo = warmFor
+    ? button(`↩ Back to ${warmFor.title}`, () => {
+        sfx.click();
+        clearTimeout(timer);
+        settle();
+        go(mathSkill(warmFor.id, back));
+      }, 'btn small mp-back-to')
+    : null;
+  if (backTo) backTo.hidden = true;
+  const tools = h('div', { class: 'mp-tools' }, streakPill, hearBtn, exampleBtn, hintBtn, backTo ?? '');
   const drawStreak = (): void => {
     streakPill.hidden = streak < 3;
     streakPill.textContent = `🔥 ${streak} in a row`;
@@ -283,6 +299,10 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     streak = ok ? streak + 1 : 0;
     missRow = ok ? 0 : missRow + 1;
     drawStreak();
+    if (backTo && right >= WARM_BACK_AFTER && backTo.hidden) {
+      backTo.hidden = false;
+      replay(backTo, 'pop');
+    }
     if (res.masteredNow) masteredAny = true;
     if (res.newGrade) {
       sfx.fanfare();
@@ -323,6 +343,17 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
         'div',
         { class: 'mp-howto-btns' },
         ...(missRow >= EXAMPLE_AFTER_MISSES && !roundOver() && feed.example() ? [button('📖 Another example', () => showExample(), 'btn ghost mp-ex-again')] : []),
+        // Stuck and low: offer (never force) a warm-up on the skill just under this one.
+        ...(() => {
+          const warm = !warmFor && !feed.just && !feed.limit ? warmUpFor(src, missRow, feed.score?.() ?? 0, drillState(p, 'math').skills ?? {}) : null;
+          return warm
+            ? [button(`🌱 Warm up: ${warm.title}`, () => {
+                sfx.click();
+                settle();
+                go(mathSkill(warm.id, back, { warmFor: src }));
+              }, 'btn ghost mp-warm')]
+            : [];
+        })(),
         button(roundOver() ? 'Done ›' : 'Try one like it ›', () => tryLikeIt(), 'btn mp-gotit'),
       ),
     );

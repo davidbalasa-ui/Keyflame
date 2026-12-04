@@ -19,6 +19,7 @@ import { mathSkill, scoreBar } from './mathSkill';
 import { meteorDefense } from './meteor';
 import { justPlayButton } from './mathJust';
 import { nextSkill } from '../../game/mathClimb';
+import { pathNext, pathsIn, type MathPath } from '../../game/mathPaths';
 import { freshDue } from '../mathFeed';
 import { goalProgress, goalStatus, kidDayLabel, kidOrder } from '../../game/goals';
 import type { DrillProgress } from '../../save/store';
@@ -119,14 +120,55 @@ function goalCards(goals: NonNullable<NonNullable<DrillProgress['assigned']>['go
           day ? h('span', { class: 'goal-day' }, day) : null,
           h('small', { class: 'goal-count' }, `${done} of ${total}`),
         ),
-        h('div', { class: 'skill-grid' }, ...list.map((sk) => skillTile(sk, skills, g.target))),
+        h(
+          'div',
+          { class: 'skill-grid' },
+          ...(() => {
+            // A goal with a few skills reads as a path: the next one to work on is lit.
+            const nextId = list.length > 1 ? pathNext(list.map((x) => x.id), skills, g.target) : null;
+            return list.map((sk) => {
+              const t = skillTile(sk, skills, g.target);
+              if (sk.id === nextId) t.classList.add('next');
+              return t;
+            });
+          })(),
+        ),
       );
     }),
   );
 }
 
+/** A grade's Paths: short runs of skills in order, each with its next skill one tap away. */
+function pathRow(paths: MathPath[], skills: Record<string, SkillRecord>): HTMLElement {
+  return h(
+    'section',
+    { class: 'path-row' },
+    h('h2', { class: 'strand-name' }, '🧭 Paths'),
+    h(
+      'div',
+      { class: 'path-cards' },
+      ...paths.map((path) => {
+        const nextId = pathNext(path.skills, skills);
+        const next = nextId ? skillById(nextId) : null;
+        const dots = path.skills.map((id) => ((skills[id]?.mastered || (skills[id]?.best ?? 0) >= MASTERED) ? '⭐' : id === nextId ? '●' : '○')).join(' ');
+        const b: HTMLElement = button(
+          h('span', { class: 'path-in' }, h('strong', {}, path.title), h('span', { class: 'path-dots', 'aria-hidden': 'true' }, dots), h('small', {}, next ? `Next: ${next.title}` : 'All mastered ⭐')),
+          () => {
+            if (!next) return;
+            sfx.click();
+            playSheet(next, skills[next.id], b);
+          },
+          `btn path-card${next ? '' : ' done'}`,
+          { 'aria-label': `${path.title} path. ${next ? `Next: ${next.title}` : 'All mastered'}` },
+        );
+        return b;
+      }),
+    ),
+  );
+}
+
 /** Every skill in one grade, grouped by strand. */
-function skillList(list: MathSkill[], skills: Record<string, SkillRecord>, byGrade = false): HTMLElement {
+function skillList(list: MathSkill[], skills: Record<string, SkillRecord>, byGrade = false, paths: MathPath[] = []): HTMLElement {
   const groups = byGrade ? [...new Set(list.map((s) => gradeLabel(s.grade)))] : [...new Set(list.map((s) => s.strand))];
   const groupOf = (s: MathSkill): string => (byGrade ? gradeLabel(s.grade) : s.strand);
   const done = list.filter((s) => skills[s.id]?.mastered || (skills[s.id]?.best ?? 0) >= MASTERED).length;
@@ -140,6 +182,7 @@ function skillList(list: MathSkill[], skills: Record<string, SkillRecord>, byGra
     { class: 'skill-list' },
     goBtn,
     h('p', { class: 'skill-count' }, `⭐ ${done} of ${list.length} mastered`),
+    paths.length ? pathRow(paths, skills) : null,
     ...groups.map((g) => h('section', { class: 'strand' }, h('h2', { class: 'strand-name' }, g), h('div', { class: 'skill-grid' }, ...list.filter((s) => groupOf(s) === g).map(tile)))),
   );
 }
@@ -182,7 +225,7 @@ export const mathHome = (root: HTMLElement): (() => void) => {
               h('h2', { class: 'class-skills-title' }, `📌 ${label('class')}`),
               st.assigned?.goals ? goalCards(st.assigned.goals, st.skills ?? {}) : skillList(assignedSkills(), st.skills ?? {}, true),
             )
-          : skillList(skillsIn(tab), st.skills ?? {}),
+          : skillList(skillsIn(tab), st.skills ?? {}, false, pathsIn(tab)),
     );
   };
   const factsGrid = (): HTMLElement => {

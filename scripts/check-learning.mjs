@@ -297,6 +297,50 @@ for (const size of SIZES) {
     }
   }
 
+  // Paths and warm-ups (once): a grade tab lists Paths; three misses with a low score offer a
+  // warm-up on the skill underneath, and five right there bring back "Back to …".
+  if (size === SIZES[0]) {
+    await page.goto(`${URL}math/`);
+    await page.waitForSelector('.grade-tabs');
+    await page.getByRole('tab', { name: 'Grade 3' }).click();
+    const paths = await page.locator('.path-card').count();
+    if (paths < 3) failures.push(`${label}: Grade 3 shows ${paths} Paths, not 3 or more`);
+    await page.locator('.skill-tile', { hasText: 'Missing factor' }).first().click();
+    await page.click('.pick-practice');
+    await page.waitForSelector('.math-play');
+    for (let i = 0; i < 12 && (await visible(page, '.mp-ex-next')); i++) await page.click('.mp-ex-next');
+    for (let i = 0; i < 3; i++) {
+      if (await visible(page, '.mp-gotit')) await page.click('.mp-gotit');
+      await page.keyboard.type('999');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(450);
+    }
+    if (!(await visible(page, '.mp-warm'))) failures.push(`${label}: no warm-up offered after 3 misses on Missing factor`);
+    else {
+      await page.click('.mp-warm');
+      await page.waitForSelector('.math-play');
+      for (let i = 0; i < 12 && (await visible(page, '.mp-ex-next')); i++) await page.click('.mp-ex-next');
+      for (let i = 0; i < 20 && !(await visible(page, '.mp-back-to')); i++) {
+        // Times tables: the big line "7 × 8", or a story's first two numbers.
+        const big = ((await page.locator('.mp-big').first().textContent().catch(() => '')) ?? '').replace(/×/g, '*').trim();
+        const words = (await page.locator('.mp-host .mp-text').first().textContent().catch(() => '')) ?? '';
+        const nums = (words.match(/\d+/g) ?? []).map(Number);
+        const v = /^\d+ \* \d+$/.test(big) ? Function(`return (${big})`)() : nums.length >= 2 ? nums[0] * nums[1] : 1;
+        if (await visible(page, '.mp-gotit')) await page.click('.mp-gotit');
+        await page.keyboard.type(String(v));
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(900);
+      }
+      if (!(await visible(page, '.mp-back-to'))) failures.push(`${label}: no "Back to" after 5 right in the warm-up`);
+      else {
+        await page.click('.mp-back-to');
+        await page.waitForSelector('.math-play');
+        const title = (await page.locator('.drill-level').first().textContent()) ?? '';
+        if (!/Missing factor/.test(title)) failures.push(`${label}: "Back to" opened "${title}", not Missing factor`);
+      }
+    }
+  }
+
   // Spelling: two whole Rune Tower rounds (the second mixes kinds once words are known).
   for (let r = 0; r < 2; r++) {
     await page.goto(`${URL}spelling/`);

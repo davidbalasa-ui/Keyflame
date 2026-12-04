@@ -10,6 +10,7 @@ import {
 } from '../game/goals';
 import { GRADES, SKILLS, skillById, skillsIn } from '../game/mathSkills/catalog';
 import { CCSS, CCSS_NOTICE } from '../game/mathSkills/ccss';
+import { pathsIn } from '../game/mathPaths';
 import type { GradeId } from '../game/mathSkills/types';
 import {
   archiveGoal, saveGoal, saveGroup, teacherGoals, teacherGroups, teacherScoresFor, teacherWordResults, type WordResultRow, type GoalDraft, type GoalRow, type GoalScoreRow, type GroupColour, type GroupRow, type TeacherClass,
@@ -373,6 +374,21 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
                   : [h('small', { class: 'fine' }, 'No skills yet. Pick some below.')]),
               ),
               h('div', { class: 'seg small tms-grades', role: 'group', 'aria-label': 'Grade' }, ...GRADES.map((x) => chip(x.short, x.id === grade && !(showStd && stdFilter), () => ((grade = x.id), (stdFilter = ''), draw()), { 'aria-label': x.label }))),
+              // A whole Path as one goal: its skills, in order (kids see the next one lit).
+              showStd && stdFilter
+                ? ''
+                : h(
+                    'div',
+                    { class: 'tg-paths', role: 'group', 'aria-label': 'Paths' },
+                    h('small', { class: 'fine' }, 'Paths:'),
+                    ...pathsIn(grade).map((path) => {
+                      const on = path.skills.every((id) => d.items.includes(id));
+                      return chip(`🧭 ${path.title}`, on, () => {
+                        d.items = on ? d.items.filter((id) => !path.skills.includes(id)) : [...d.items, ...path.skills.filter((id) => !d.items.includes(id))].slice(0, MAX_ASSIGNED_SKILLS);
+                        draw();
+                      }, { 'aria-label': `${path.title} path, ${path.skills.length} skills` });
+                    }),
+                  ),
               family
                 ? ''
                 : h(
