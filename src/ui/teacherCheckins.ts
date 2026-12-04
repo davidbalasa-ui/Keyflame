@@ -5,13 +5,19 @@
 import { AREAS, bandLabel, bandShort, gradesGrown, type AreaId } from '../game/checkIn';
 import { DEFAULT_TARGET, type Kid } from '../game/goals';
 import { skillById } from '../game/mathSkills/catalog';
-import { saveGoal, teacherCheckins, type CheckinRow, type TeacherClass } from '../net/classApi';
+import { saveGoal, teacherCheckins, teacherGoals, type CheckinRow, type GoalRow, type TeacherClass } from '../net/classApi';
 import { button, h } from './dom';
 
 export function checkinsPanel(t: TeacherClass, kids: () => Kid[], family: boolean, goalsChanged: () => void): { el: HTMLElement; refresh: () => void } {
   const body = h('div', { class: 'tc-body' });
   const status = h('p', { class: 'fine', role: 'status' });
   const made = new Set<string>();
+  // A goal already on the board for this kid with these skills counts as made, after a reload too.
+  let goals: GoalRow[] = [];
+  const hasGoal = (k: Kid, next: string[]): boolean => {
+    const want = [...next.slice(0, 3)].sort().join(',');
+    return goals.some((g) => !g.archived_at && g.kind === 'math' && g.badges?.length === 1 && g.badges[0] === k.badge && [...g.items].sort().join(',') === want);
+  };
 
   const draw = (rows: CheckinRow[]): void => {
     const byKid = new Map<string, CheckinRow[]>();
@@ -41,6 +47,7 @@ export function checkinsPanel(t: TeacherClass, kids: () => Kid[], family: boolea
               const now = byKid.get(k.id)![0];
               const next = now.next.map((id) => skillById(id)).filter((s): s is NonNullable<typeof s> => !!s);
               const key = `${k.id}|${now.at}`;
+              if (hasGoal(k, now.next)) made.add(key);
               const make = button(made.has(key) ? 'Goal made ✓' : 'Make a goal', () => void makeGoal(k, now, key, make as HTMLButtonElement), 'btn ghost small tc-make') as HTMLButtonElement;
               make.disabled = made.has(key) || !next.length;
               return h(
@@ -74,7 +81,10 @@ export function checkinsPanel(t: TeacherClass, kids: () => Kid[], family: boolea
   };
 
   const refresh = (): void => {
-    teacherCheckins(t).then(draw, () => undefined);
+    Promise.all([teacherCheckins(t), teacherGoals(t).catch(() => goals)]).then(([rows, gs]) => {
+      goals = gs;
+      draw(rows);
+    }, () => undefined);
   };
   const el = h('section', { class: 'board-panel tc-panel', hidden: true }, h('div', { class: 'board-head' }, h('h2', {}, '🧭 Check-ins')), status, body);
   refresh();

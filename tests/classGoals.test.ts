@@ -92,15 +92,24 @@ describe('goals in the database', () => {
     expect(m).not.toContain('g4-factors');
   });
 
-  it('turns an old teacher device save into legacy goals', async () => {
-    expect(await one('teacher_set_assignments', { p_code: code, p_key: key, p_math: ['g2-add-20'], p_words: ['cloud'] })).toBe(true);
-    const goals = await call<{ kind: string; items: string[]; legacy: boolean; archived_at: string | null; badges: number[] | null; group_id: string | null }>('teacher_goals', { p_code: code, p_key: key });
-    const active = goals.filter((g) => !g.archived_at);
-    // Whole-wing goals were replaced; the group and badge goals stay.
-    expect(active.filter((g) => !g.badges && !g.group_id).map((g) => [g.kind, g.items, g.legacy])).toEqual(
-      expect.arrayContaining([['math', ['g2-add-20'], true], ['spell', ['cloud'], true]]),
-    );
-    expect(active.some((g) => g.group_id)).toBe(true);
+  it('turns an old teacher device save into legacy goals, leaving new-device goals alone', async () => {
+    type G = { id: string; kind: string; items: string[]; target: number; due: string | null; legacy: boolean; archived_at: string | null; badges: number[] | null; group_id: string | null };
+    const list = async () => (await call<G>('teacher_goals', { p_code: code, p_key: key })).filter((g) => !g.archived_at);
+    const before = (await list()).filter((g) => !g.legacy);
+    const modernItem = before.find((g) => !g.badges && !g.group_id && g.kind === 'math')!.items[0];
+    // The old device sends its whole list back: a new skill plus one already in a new-device goal.
+    expect(await one('teacher_set_assignments', { p_code: code, p_key: key, p_math: ['g2-add-20', modernItem], p_words: ['cloud'] })).toBe(true);
+    let active = await list();
+    // Every new-device goal is still there, with its own target and day.
+    for (const g of before) expect(active.find((a) => a.id === g.id), g.id).toMatchObject({ target: g.target, due: g.due, items: g.items });
+    // Only what isn't already in a whole-wing goal becomes a legacy goal.
+    expect(active.filter((g) => g.legacy).map((g) => [g.kind, g.items])).toEqual(expect.arrayContaining([['math', ['g2-add-20']], ['spell', ['cloud']]]));
+    expect(active.filter((g) => g.legacy).length).toBe(2);
+    // A second old-device save replaces only the legacy goals.
+    expect(await one('teacher_set_assignments', { p_code: code, p_key: key, p_math: ['g2-add-20', 'g3-mult'], p_words: [] })).toBe(true);
+    active = await list();
+    expect(active.filter((g) => g.legacy).map((g) => [g.kind, g.items])).toEqual([['math', ['g2-add-20', 'g3-mult']]]);
+    for (const g of before) expect(active.some((a) => a.id === g.id)).toBe(true);
     expect((await goalsFor(1, K1)).goals!.some((g) => g.items.includes('g2-add-20'))).toBe(true);
   });
 
@@ -160,6 +169,12 @@ describe('goals in the database', () => {
     expect(await post([{ w: 'storm', box: 1, miss: 1 }], 1, K2)).toBe('removed');
     const rows = await call<{ word: string; box: number; misses: number }>('teacher_word_results', { p_code: code, p_key: key });
     expect(rows.map((r) => [r.word, r.box, r.misses])).toEqual([['storm', 9, 51]]);
+    // The same word 30 times in one call still adds at most 50 misses.
+    await db.exec(`update class_word_results set updated_at = updated_at - interval '1 minute'`);
+    expect(await post(Array.from({ length: 30 }, () => ({ w: 'storm', box: 1, miss: 1e9 })))).toBe('ok');
+    expect((await call<{ word: string; misses: number }>('teacher_word_results', { p_code: code, p_key: key }))[0].misses).toBe(101);
+    await db.exec(`update class_word_results set updated_at = updated_at - interval '1 minute'`);
+    expect(await post({ not: 'an array' })).toBe('ok');
     await expect(call('teacher_word_results', { p_code: code, p_key: 'nope' })).rejects.toThrow();
     await expect(db.transaction(async (tx) => { await tx.exec('set local role anon'); await tx.query('select * from class_word_results'); })).rejects.toThrow();
   });
@@ -177,6 +192,10 @@ describe('goals in the database', () => {
     const sample = { seed: 123, lv: 1, story: true, gv: 1, given: '42' };
     expect(await flags([{ skill: 'g3-mult-tens', kind: 'L1', misses: 3, cleared: false, samples: [sample, { ...sample, given: 'Ava<b>', seed: -1, lv: 9, extra: 'x' }, { ...sample, given: '#2' }, sample] }], { skill: 'g3-mult-tens', why: 'misses' })).toBe('ok');
     expect(await flags([], null)).toBe('slow');
+    await unslowFlags();
+    // Seeds that are not plain whole numbers are dropped without breaking the call.
+    expect(await flags([{ skill: 'g3-mult-tens', kind: 'L1', misses: 3, cleared: false, samples: [{ ...sample, seed: 'abc' }, { ...sample, seed: 1e20 }, { ...sample, seed: 1.5 }] }], { skill: 'g3-mult-tens', why: 'misses' })).toBe('ok');
+    expect(await flags({ not: 'an array' }, null)).toBe('slow');
     await unslowFlags();
     expect(await flags([{ skill: 'Bad Id', kind: 'L1', misses: 3, cleared: false, samples: [] }, { skill: 'g3-div', kind: 'L0', misses: 'x', cleared: false }, { skill: 'g3-div', kind: 'L1', misses: 3 }], { skill: 'g3-div', why: 'cry' })).toBe('ok');
     expect(await flags([], null, 1, K2)).toBe('removed');
@@ -222,5 +241,14 @@ describe('goals in the database', () => {
     expect(typeof total).toBe('number');
     expect(total).toBeGreaterThan(0);
     expect(await one('class_week_total', { p_code: code, p_badge: 1, p_rider_key: K2 })).toBeNull();
+  });
+
+  it('lets a teacher edit a goal whose day has passed, keeping that day', async () => {
+    const id = (await goal({}))!;
+    await db.exec(`update class_goals set due = '2020-01-06' where id = '${id}'`);
+    const edit = (due: string | null) => one<string | null>('teacher_save_goal', { p_code: code, p_key: key, p_id: id, p_kind: 'math', p_items: ['g3-mult-tens', 'g3-div'], p_target: 90, p_due: due, p_badges: null, p_group: null });
+    expect(await edit('2020-01-06')).toBe(id);
+    expect(await edit('2020-01-07')).toBeNull();
+    expect(await goal({ p_due: '2020-01-06' })).toBeNull();
   });
 });

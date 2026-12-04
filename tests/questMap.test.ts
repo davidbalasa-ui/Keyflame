@@ -59,7 +59,9 @@ describe('quest map', () => {
     expect(p.math.crestBank).toBeUndefined();
     p.math.skills = recs(PATHS.flatMap((x) => x.skills), 100);
     lightChapters(p);
-    expect(p.dragons[0].crests?.length).toBe(MAX_CRESTS);
+    // Every crest stays in the save; the tail trail draws the newest MAX_CRESTS.
+    expect(p.dragons[0].crests?.length).toBe(PATHS.length);
+    expect(MAX_CRESTS).toBe(7);
     expect(lightChapters(p)).toEqual([]);
   });
 });

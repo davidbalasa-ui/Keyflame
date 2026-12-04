@@ -454,6 +454,9 @@ try {
   await teacher.locator('.tc-table tbody tr', { hasText: 'Ben' }).locator('.tc-make').click();
   await teacher.waitForFunction((n) => document.querySelectorAll('.tg-goal').length === n + 1, goalsBefore, { timeout: 8000 }).catch(() => {});
   check((await teacher.locator('.tg-goal').count()) === goalsBefore + 1, 'one tap turns Ben’s next skills into a goal for him');
+  await reloadBoard(teacher);
+  await teacher.waitForSelector('.tc-table tbody tr', { timeout: 8000 }).catch(() => {});
+  check(/Goal made/.test((await teacher.locator('.tc-table tbody tr', { hasText: 'Ben' }).locator('.tc-make').textContent().catch(() => '')) ?? ''), 'after a reload the check-in still shows Ben’s goal as made');
   if (SHOTS) await teacher.locator('.tc-panel').screenshot({ path: `${SHOTS}/8m-teacher-checkins.png` }).catch(() => undefined);
 
   // Spelling: Ben plays the class list (spelling every word wrong); the teacher sees his misses.

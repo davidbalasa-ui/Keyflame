@@ -42,7 +42,8 @@ as $$
   from (
     select s from jsonb_array_elements(case when jsonb_typeof(p) = 'array' then p else '[]'::jsonb end) with ordinality as e(s, n)
     where jsonb_typeof(s) = 'object'
-      and jsonb_typeof(s -> 'seed') = 'number' and (s ->> 'seed')::numeric between 0 and 4294967295 and (s ->> 'seed')::numeric = floor((s ->> 'seed')::numeric)
+      -- Casts only inside CASE: a WHERE clause has no fixed order, so a bad seed must never reach ::numeric.
+      and (case when jsonb_typeof(s -> 'seed') = 'number' and (s ->> 'seed') ~ '^[0-9]{1,10}$' then (s ->> 'seed')::numeric <= 4294967295 else false end)
       and jsonb_typeof(s -> 'lv') = 'number' and (s ->> 'lv') in ('0', '1', '2')
       and jsonb_typeof(s -> 'story') = 'boolean'
       and jsonb_typeof(s -> 'gv') = 'number' and (s ->> 'gv') ~ '^[0-9]{1,4}$'
@@ -77,7 +78,7 @@ begin
      or exists (select 1 from class_help where rider_id = rid and at > now() - interval '2 seconds') then
     return 'slow';
   end if;
-  if jsonb_typeof(p_spots) = 'array' and jsonb_array_length(p_spots) <= 20 then
+  if (case when jsonb_typeof(p_spots) = 'array' then jsonb_array_length(p_spots) <= 20 else false end) then
     for r in select * from jsonb_array_elements(p_spots) loop
       continue when jsonb_typeof(r) is distinct from 'object'
         or coalesce(r ->> 'skill', '') !~ '^[a-z0-9-]{2,32}$'

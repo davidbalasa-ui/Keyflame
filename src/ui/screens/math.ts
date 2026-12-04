@@ -164,6 +164,8 @@ function pathRow(paths: MathPath[], skills: Record<string, SkillRecord>): HTMLEl
         // First the skill that keeps the chapter from lighting (under 80), then on toward 100.
         const nextId = path.skills.find((id) => (skills[id]?.best ?? 0) < QUEST_LIT) ?? pathNext(path.skills, skills);
         const next = nextId ? skillById(nextId) : null;
+        // A finished chapter still opens: its first skill, to play again.
+        const target = next ?? skillById(path.skills[0]);
         // Marks: ring = not yet, half = started, full = reached 80, star = mastered. Filled only ever means work done.
         const dots = path.skills.map((id) => h('i', { class: `pd-dot ${(skills[id]?.mastered || (skills[id]?.best ?? 0) >= MASTERED) ? 'star' : (skills[id]?.best ?? 0) >= 80 ? 'lit' : (skills[id]?.n ?? 0) > 0 ? 'half' : ''}` }));
         const isHere = ch === here;
@@ -178,16 +180,17 @@ function pathRow(paths: MathPath[], skills: Record<string, SkillRecord>): HTMLEl
               h('strong', {}, path.title),
               h('span', { class: 'qc-beat' }, ch.beat),
               h('span', { class: 'path-dots', 'aria-hidden': 'true' }, ...dots),
-              h('small', {}, next ? `Next: ${next.title}` : 'All mastered ⭐'),
+              // Only the chapter the dragon is on names its next skill; the rest read as story.
+              isHere && next ? h('small', {}, `Next: ${next.title}`) : null,
             ),
           ),
           () => {
-            if (!next) return;
+            if (!target) return;
             sfx.click();
-            playSheet(next, skills[next.id], b);
+            playSheet(target, skills[target.id], b);
           },
           `btn path-card quest-ch${ch.lit ? ' lit done' : ''}${isHere ? ' here' : ''}`,
-          { 'aria-label': `Chapter ${ch.n}: ${path.title}. ${ch.beat} ${ch.lit ? 'Lit.' : ''} ${next ? `Next: ${next.title}` : ''}`.trim() },
+          { 'aria-label': `Chapter ${ch.n}: ${path.title}. ${ch.beat} ${ch.lit ? 'Lit.' : ''} ${target ? `Opens ${target.title}` : ''}`.trim() },
         );
         return b;
       }),

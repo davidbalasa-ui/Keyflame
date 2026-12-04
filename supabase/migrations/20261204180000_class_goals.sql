@@ -109,7 +109,14 @@ begin
   if not public.goal_items_ok(p_kind, p_items) or p_target is null or p_target not between 50 and 100 then
     return null;
   end if;
-  if p_due is not null and (p_due < current_date - 1 or p_due > current_date + 366) then
+  -- One goal change at a time per class, so the 30-goal cap and the mirror stay right.
+  perform 1 from classes where code = upper(p_code) for update;
+  -- A day in the past is fine when it is the goal's own day, unchanged (editing an older goal's items).
+  if p_due is not null and p_due > current_date + 366 then
+    return null;
+  end if;
+  if p_due is not null and p_due < current_date - 1
+     and not exists (select 1 from class_goals where id = p_id and class_code = upper(p_code) and due = p_due) then
     return null;
   end if;
   if p_badges is not null and p_group is not null then
@@ -290,9 +297,15 @@ begin
   if rid is null then
     return 'removed';
   end if;
-  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) > 20 then
+  -- Two steps: Postgres need not stop at the first false part, and jsonb_array_length fails on a non-array.
+  if jsonb_typeof(p_rows) is distinct from 'array' then
     return 'ok';
   end if;
+  if jsonb_array_length(p_rows) > 20 then
+    return 'ok';
+  end if;
+  -- One write at a time per rider: two calls at once can't both count the same answers toward the week.
+  perform 1 from class_riders where id = rid for update;
   if exists (select 1 from class_skill_scores where rider_id = rid and updated_at > now() - interval '2 seconds') then
     return 'slow';
   end if;
@@ -359,14 +372,17 @@ begin
 end;
 $$;
 
--- An old teacher device saves the two lists: they become one whole-wing goal each (target 100),
--- replacing the last legacy goals, so the new goal list and the old lists stay the same thing.
+-- An old teacher device saves the two lists: what isn't already in a whole-wing goal becomes one
+-- legacy goal each (target 100), replacing the last legacy goals. New-device goals are left alone.
 create or replace function public.teacher_set_assignments(p_code text, p_key text, p_math text[], p_words text[])
 returns boolean
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  new_math text[];
+  new_words text[];
 begin
   if not public.teacher_ok(p_code, p_key) then
     return false;
@@ -380,19 +396,24 @@ begin
   if exists (select 1 from unnest(coalesce(p_words, '{}')) w where w !~ '^[a-z]{2,16}$') then
     return false;
   end if;
+  perform 1 from classes where code = upper(p_code) for update;
+  -- Only the old lists' own goals are replaced. Goals made on a new device (their day, target and
+  -- kids) are never touched; items already in one of them stay there and are not copied.
   update class_goals set archived_at = now()
-  where class_code = upper(p_code) and archived_at is null and badges is null and group_id is null;
-  if cardinality(coalesce(p_math, '{}')) > 0 then
-    insert into class_goals (class_code, kind, items, target, legacy)
-    values (upper(p_code), 'math', (select array_agg(distinct s) from unnest(p_math) s), 100, true);
+  where class_code = upper(p_code) and archived_at is null and legacy;
+  select array_agg(distinct s) into new_math from unnest(coalesce(p_math, '{}')) s
+  where not exists (select 1 from class_goals g where g.class_code = upper(p_code) and g.archived_at is null
+                    and g.kind <> 'spell' and g.badges is null and g.group_id is null and s = any (g.items));
+  select array_agg(distinct x) into new_words from unnest(coalesce(p_words, '{}')) x
+  where not exists (select 1 from class_goals g where g.class_code = upper(p_code) and g.archived_at is null
+                    and g.kind = 'spell' and g.badges is null and g.group_id is null and x = any (g.items));
+  if new_math is not null and (select count(*) from class_goals where class_code = upper(p_code) and archived_at is null) < 30 then
+    insert into class_goals (class_code, kind, items, target, legacy) values (upper(p_code), 'math', new_math, 100, true);
   end if;
-  if cardinality(coalesce(p_words, '{}')) > 0 then
-    insert into class_goals (class_code, kind, items, target, legacy)
-    values (upper(p_code), 'spell', (select array_agg(distinct w) from unnest(p_words) w), 100, true);
+  if new_words is not null and (select count(*) from class_goals where class_code = upper(p_code) and archived_at is null) < 30 then
+    insert into class_goals (class_code, kind, items, target, legacy) values (upper(p_code), 'spell', new_words, 100, true);
   end if;
-  update classes
-  set math_skills = coalesce(p_math, '{}'), spell_words = coalesce(p_words, '{}'), assigned_at = now()
-  where code = upper(p_code);
+  perform public.class_goals_mirror(p_code);
   return true;
 end;
 $$;

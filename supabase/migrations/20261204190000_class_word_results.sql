@@ -37,7 +37,11 @@ begin
   if rid is null then
     return 'removed';
   end if;
-  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) > 30 then
+  -- Two steps: Postgres need not stop at the first false part, and jsonb_array_length fails on a non-array.
+  if jsonb_typeof(p_rows) is distinct from 'array' then
+    return 'ok';
+  end if;
+  if jsonb_array_length(p_rows) > 30 then
     return 'ok';
   end if;
   if exists (select 1 from class_word_results where rider_id = rid and updated_at > now() - interval '2 seconds') then
@@ -50,7 +54,8 @@ begin
   cross join lateral unnest(g.items) i
   where g.class_code = upper(p_code) and g.archived_at is null and g.kind = 'spell'
     and ((g.badges is null and g.group_id is null) or p_badge = any (g.badges) or p_badge = any (gr.badges));
-  for r in select * from jsonb_array_elements(p_rows) loop
+  -- One element per word (the last one sent), so repeating a word can't add 50 misses many times over.
+  for r in select distinct on (e ->> 'w') e from jsonb_array_elements(p_rows) with ordinality as x(e, n) order by e ->> 'w', n desc loop
     w := r ->> 'w';
     continue when w is null or not (w = any (allowed));
     continue when jsonb_typeof(r -> 'box') is distinct from 'number' or jsonb_typeof(r -> 'miss') is distinct from 'number';
