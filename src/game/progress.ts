@@ -8,6 +8,7 @@ import { MARKINGS, NAME_ENDS, NAME_STARTS, TRIBES, rollMarking, rollPalette, sta
 import { LESSON_LOG_MAX, isStarglint, today, type InputMode, type OwnedDragon, type Profile } from '../save/store';
 import { courseById } from './courses';
 import { growthLevel } from './dragonGrowth';
+import { noteDay } from './dayLog';
 import { bumpStreak } from './streak';
 import { noteSeasonLesson, noteSeasonRace, rollSeasonPalette, type ChallengeState } from './seasons';
 
@@ -150,6 +151,7 @@ function applySession(p: Profile, s: SessionSummary): Omit<TypingRewards, 'ember
   mergeKeyStats(p.keyStats, s.keyStats);
   p.totals.correctKeys += s.correct;
   p.totals.minutes += s.durationMs / 60000;
+  noteDay(p, 'typing', s.durationMs / 1000, s.correct, today());
 
   let warmthAdded = 0;
   if (p.nest) {
@@ -185,6 +187,8 @@ export interface DrillRound {
   firstTry: number;
   retry: number;
   durationMs: number;
+  /** Questions answered (right or not), for the day log. Defaults to firstTry + retry. */
+  answered?: number;
   /** Extra points and embers, like the reward for mastering a skill. */
   bonus?: { points: number; embers: number };
 }
@@ -206,6 +210,7 @@ export const drillPoints = (firstTry: number, retry: number): number => firstTry
 export function recordDrill(p: Profile, r: DrillRound): DrillRewards {
   rollDaily(p);
   p.totals.minutes += r.durationMs / 60000;
+  noteDay(p, r.mode, r.durationMs / 1000, r.answered ?? r.firstTry + r.retry, today());
   const mode = (p[r.mode] ??= { log: {}, rounds: 0 });
   mode.rounds++;
   let points = drillPoints(r.firstTry, r.retry) + (r.bonus?.points ?? 0);

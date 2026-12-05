@@ -1,0 +1,137 @@
+/* Teacher goals (src/ui/teacherMath.ts): a calm list of goals, each opening to its board. */
+.tg-new:disabled { opacity: 0.5; }
+.tg-list { display: flex; flex-direction: column; gap: 8px; }
+.tg-empty { margin: 6px 0; }
+.tg-goal { padding: 8px 10px; border-radius: 12px; background: var(--bg-2); border: 2px solid var(--line); }
+.tg-goal.archived { opacity: 0.7; }
+.tg-goal summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 44px; }
+.tg-goal-title { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.tg-goal-title small { color: var(--muted); }
+.tg-day { padding: 2px 10px; border-radius: 999px; background: rgba(116, 192, 252, 0.18); color: #a5d8ff; font-weight: 700; font-size: 0.85rem; white-space: nowrap; }
+.tg-day.past { background: transparent; color: var(--muted); font-weight: 600; }
+.tg-counts { display: flex; gap: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tg-counts .reached { color: #8ce99a; }
+.tg-counts .working { color: #ffe066; }
+.tg-counts .new { color: var(--muted); }
+.tg-board { margin-top: 8px; }
+.tg-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tg-table { border-collapse: collapse; font-size: 0.9rem; min-width: 100%; }
+.tg-table th, .tg-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+.tg-table thead th { font-size: 0.8rem; color: var(--muted); max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.tg-table tbody th { text-align: left; font-weight: 600; max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
+.tg-cell { font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 6px; }
+.tg-cell.none { color: var(--muted); }
+.tg-cell.low { color: #ffa8a8; }
+.tg-cell.mid { color: #ffe066; }
+.tg-cell.done { color: #8ce99a; }
+.tg-time { color: var(--muted); }
+.tg-legend { margin: 6px 0 0; }
+.tg-words { margin: 0 0 6px; overflow-wrap: anywhere; }
+.tg-goal-btns, .tg-ed-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.tg-done-title { color: var(--muted); }
+.tg-editor { margin: 8px 0 12px; padding: 10px 12px; border-radius: 14px; border: 2px solid #74c0fc; background: var(--bg-2); }
+.tg-editor h3 { margin-top: 0; }
+.tg-editor h4 { margin: 12px 0 6px; font-size: 0.95rem; }
+.tg-targets, .tg-days, .tg-who, .tg-colours { flex-wrap: wrap; }
+.tg-kid-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tg-kid { min-height: 44px; background: transparent; border-color: var(--line); }
+.tg-kid.on { background: #1f5359; border-color: #63e6be; }
+.tg-kid.on::before { content: '✓ '; color: #63e6be; }
+.tg-groups-box { margin-top: 12px; padding: 8px 10px; border-radius: 12px; background: var(--bg-2); border: 2px solid var(--line); }
+.tg-groups-box summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.tg-groups-box summary small { color: var(--muted); }
+.tg-dot { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; vertical-align: -0.05em; }
+.tg-missed h4 { margin: 10px 0 4px; font-size: 0.95rem; }
+.tg-missed ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 2px; }
+.tg-missed small, .tg-who-tricky { color: var(--muted); }
+
+/* Sticky spots and "Could use a hand" (src/ui/teacherSticky.ts). Quiet: no red, no counts of shame. */
+.ts-help { border: 2px solid rgba(116, 192, 252, 0.45); }
+.ts-help h3 { margin: 0 0 4px; font-size: 1rem; }
+.ts-help ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.ts-list { display: flex; flex-direction: column; gap: 8px; }
+.ts-spot { padding: 8px 10px; border-radius: 12px; background: var(--bg-2); border: 2px solid var(--line); }
+.ts-spot summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.ts-names { margin: 4px 0; color: var(--muted); overflow-wrap: anywhere; }
+.ts-q { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.ts-q p { margin: 0; }
+.ts-big { font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ts-pic svg { max-width: min(100%, 320px); height: auto; }
+.ts-said { color: #ffe066; }
+.ts-right { color: #8ce99a; font-weight: 700; }
+.ts-steps { margin: 4px 0 0; padding-left: 20px; }
+.ts-q details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+
+/* Standards (teacher only): codes in the picker and a short report under the goals. */
+.tg-std-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.tg-std-input { width: 12em; max-width: 100%; }
+.tms-std { display: block; color: #a5d8ff; font-size: 0.78rem; }
+.tg-std-report { margin-top: 10px; padding: 8px 10px; border-radius: 12px; border: 2px solid var(--line); }
+.tg-std-report summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.tg-std-list { margin: 4px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.tg-std-n { color: var(--muted); white-space: nowrap; }
+.tg-paths { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+
+/* Check-ins (src/ui/teacherCheckins.ts): kids x areas, growth in whole grades, next 3 skills. */
+.tc-cell { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tc-grew { color: #8ce99a; }
+.tc-next { text-align: left !important; white-space: normal !important; min-width: 14em; }
+.tc-skills { color: var(--muted); font-size: 0.85rem; }
+
+/* Class review (src/ui/classReview.ts): full screen for the projector, big type, nothing per kid. */
+body.cr-open { overflow: hidden; }
+.cr-overlay {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 0%, #1c4a4f, #0f1a2a 70%); color: #fff;
+}
+.cr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cr-title { flex: 1 1 200px; font-size: 1.1rem; }
+.cr-title small { color: #a5d8d0; font-weight: 600; }
+.cr-body { width: min(100%, 1000px); margin: 0 auto; flex: 1; display: flex; flex-direction: column; }
+.cr-picker h3 { margin: 12px 0 6px; }
+.cr-own-q { width: 100%; font: inherit; font-size: 1rem; border-radius: 12px; padding: 8px 10px; }
+.cr-own-a { margin: 6px 0; width: min(100%, 20em); }
+.cr-own-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cr-question { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.cr-count { margin: 0; color: var(--muted); font-weight: 700; }
+.cr-question .mp-card { width: 100%; font-size: clamp(1.2rem, 3vw, 2rem); }
+.cr-question .mp-big { font-size: clamp(2rem, 7vw, 4.5rem); }
+.cr-question .mp-visual { max-height: 40vh; }
+.cr-choices { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; width: 100%; font-size: clamp(1.1rem, 2.6vw, 1.8rem); }
+.cr-choices li { padding: 10px 14px; border-radius: 14px; border: 2px solid var(--line); background: rgba(0, 0, 0, 0.2); }
+.cr-choices li.right { border-color: #8ce99a; color: #8ce99a; }
+.cr-answer { font-size: clamp(1.1rem, 2.6vw, 1.7rem); }
+.cr-ans { margin: 0 0 6px; }
+.cr-ans b { color: #8ce99a; }
+.cr-steps { text-align: left; margin: 0 auto; max-width: 40em; }
+.cr-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.cr-btns .btn { min-height: 52px; font-size: 1.1rem; }
+.ts-review { margin-top: 8px; }
+
+/* Grown-ups, Family: This week (src/game/weekSummary.ts). */
+.fam-week { margin: 8px 0 4px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
+.fam-week h3 { margin: 0 0 4px; font-size: 0.95rem; }
+.fam-week p { margin: 2px 0; font-size: 0.9rem; }
+.fam-talk em { color: #ffe066; font-style: normal; font-weight: 600; }
+
+/* Printouts (teacherMath.ts print): a class page, then one page per kid. */
+.tp-pages { color: #111; background: #fff; padding: 12px; }
+.tp-page h1 { font-size: 1.4rem; margin: 0 0 4px; color: #111; }
+.tp-goal h2 { font-size: 1.05rem; margin: 12px 0 4px; color: #111; }
+.tp-table { border-collapse: collapse; width: 100%; max-width: 640px; }
+.tp-table th, .tp-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #ccc; color: #111; }
+.tp-kid { break-before: page; page-break-before: always; padding-top: 12px; }
+.tp-note { color: #555; }
+@media print { .no-print { display: none !important; } }
+
+/* Every fold-out in the teacher panels shows a chevron that turns when open (flex summaries lose the browser's own). */
+.tg-goal > summary, .tg-groups-box > summary, .ts-spot > summary, .ts-q details > summary, .tg-std-report > summary { list-style: none; position: relative; padding-right: 26px; }
+.tg-goal > summary::-webkit-details-marker, .tg-groups-box > summary::-webkit-details-marker, .ts-spot > summary::-webkit-details-marker, .ts-q details > summary::-webkit-details-marker, .tg-std-report > summary::-webkit-details-marker { display: none; }
+.tg-goal > summary::after, .tg-groups-box > summary::after, .ts-spot > summary::after, .ts-q details > summary::after, .tg-std-report > summary::after {
+  content: '›'; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 1.4rem; line-height: 1; color: var(--muted); transition: transform 0.15s;
+}
+.tg-goal[open] > summary::after, .tg-groups-box[open] > summary::after, .ts-spot[open] > summary::after, .ts-q details[open] > summary::after, .tg-std-report[open] > summary::after { transform: translateY(-50%) rotate(90deg); }
+.ts-q details > summary { color: #a5d8ff; font-weight: 600; justify-content: flex-start; padding-right: 0; gap: 6px; }
+.ts-q details > summary::after { position: static; transform: none; }
+.ts-q details[open] > summary::after { transform: rotate(90deg); }

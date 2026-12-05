@@ -1,7 +1,11 @@
 // Practice one math skill, IXL style: SmartScore climbs to 100 with right answers and drops
 // with wrong ones. A wrong answer shows how to solve it before the next question.
 
+import { lightChapters } from '../../game/questMap';
 import { answerText } from '../../game/mathSkills/num';
+import { EXAMPLE_AFTER_MISSES, stepsShown } from '../../game/mathExample';
+import { WARM_BACK_AFTER, warmUpFor } from '../../game/mathPaths';
+import { skillById } from '../../game/mathSkills/catalog';
 import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { visualSvg } from '../mathVisual';
 import type { Problem } from '../../game/mathSkills/types';
@@ -12,7 +16,10 @@ import { button, h, keepFocus, replay, svg } from '../dom';
 import { drillResult, drillState, growthMeter } from '../drillParts';
 import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { sfx } from '../sound';
+import { canSpeak, hush, speak } from '../speech';
+import { speakMath, speakSteps } from '../../game/mathSpeech';
 import { flushSkillScores } from '../classMath';
+import { firstNumber, mathToolsPanel } from '../mathTools';
 import { feedFor, gradeUp } from '../mathFeed';
 import { refreshEmbers, topBar } from './hub';
 
@@ -48,8 +55,11 @@ export function scoreBar(score: number): { el: HTMLElement; set: (s: number, del
   return { el, set };
 }
 
-/** Practice one skill by id, or 'just' for the Just Play mix. */
-export const mathSkill = (src: string, back: () => void) => (root: HTMLElement): (() => void) => {
+/**
+ * Practice one skill by id, or 'just' for the Just Play mix. With warmFor, this round is a warm-up
+ * for that skill: after a few right answers a "Back to …" button takes the kid straight back.
+ */
+export const mathSkill = (src: string, back: () => void, opts: { warmFor?: string } = {}) => (root: HTMLElement): (() => void) => {
   const p = profile();
   const feed = feedFor(src);
   const started = Date.now();
@@ -59,6 +69,12 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
   let masteredAny = false;
   /** Right answers in a row. Shown from 3 up; a miss just hides it, never "streak lost". */
   let streak = 0;
+  /** Misses in a row, so the steps card can offer another worked example. */
+  let missRow = 0;
+  /** After an example: the next problem starts with its first step given (the faded step). */
+  let fadeNext = false;
+  /** The example on screen, if any: Enter steps through it. */
+  let exampleStep: (() => void) | null = null;
   let hinted = false;
   let problem: Problem;
   let area: AnswerArea;
@@ -82,7 +98,63 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
   const streakPill = h('span', { class: 'mp-streak', role: 'status', hidden: true });
   const hintLine = h('p', { class: 'mp-hint-line', 'aria-live': 'polite', hidden: true });
   const hintBtn = button('💡 Hint', () => showHint(), 'btn ghost small mp-hint');
-  const tools = h('div', { class: 'mp-tools' }, streakPill, hintBtn);
+  const exampleBtn = button('📖 Example', () => showExample(), 'btn ghost small mp-example-btn', { 'aria-label': 'See an example' });
+  // 🔊 Hear it: reads what is on screen (the question, the example's steps so far, or the steps after
+  // a miss). Only ever on a tap; hidden where the sound is off or the words would read badly.
+  let exampleShown: { p: Problem; steps: () => number } | null = null;
+  const canHear = canSpeak() && p.settings.sound !== false;
+  const hearText = (): string | null => {
+    if (!howTo.hidden) return speakSteps(problem, true);
+    if (exampleShown) {
+      const q = speakMath(exampleShown.p);
+      const st = speakSteps({ ...exampleShown.p, steps: exampleShown.p.steps.slice(0, exampleShown.steps()) }, false);
+      return q && st !== null ? `${q} ${st}` : q;
+    }
+    return speakMath(problem);
+  };
+  const hearBtn = button('🔊', () => {
+    const t = hearText();
+    if (t) speak(t);
+  }, 'btn ghost small mp-hear', { 'aria-label': 'Hear it', title: 'Hear it' });
+  const drawHear = (): void => {
+    hearBtn.hidden = !canHear || !hearText();
+  };
+  // A warm-up round: once it's going well, one tap goes back to the skill it was for.
+  const warmFor = opts.warmFor ? skillById(opts.warmFor) : null;
+  const backTo = warmFor
+    ? button(`↩ Back to ${warmFor.title}`, () => {
+        sfx.click();
+        clearTimeout(timer);
+        settle();
+        go(mathSkill(warmFor.id, back));
+      }, 'btn small mp-back-to')
+    : null;
+  if (backTo) backTo.hidden = true;
+  // 🧮 Hands-on tools (grades 2 to 5): a number line and blocks in the pad's place, question still
+  // in view. Scratch only; "✏️ Answer" brings the pad back as it was.
+  let toolsOpen = false;
+  const toolsFor = (): boolean => {
+    const g = skillById(feed.skillId() ?? '')?.grade;
+    return g === '2' || g === '3' || g === '4' || g === '5';
+  };
+  const closeTools = (): void => {
+    if (!toolsOpen) return;
+    toolsOpen = false;
+    padHost.style.minHeight = '';
+    padHost.replaceChildren(area.pad);
+    toolsBtn.setAttribute('aria-pressed', 'false');
+    padHost.parentElement?.classList.remove('tools-open');
+  };
+  const toolsBtn = button('🧮', () => {
+    if (busy || !howTo.hidden || exampleStep) return;
+    sfx.click();
+    if (toolsOpen) return closeTools();
+    toolsOpen = true;
+    toolsBtn.setAttribute('aria-pressed', 'true');
+    padHost.parentElement?.classList.add('tools-open');
+    padHost.replaceChildren(h('div', { class: 'mt-wrap' }, mathToolsPanel(firstNumber(problem.big ?? problem.text), button('✏️ Answer', closeTools, 'btn small mt-back'))));
+  }, 'btn ghost small mp-tools-btn', { 'aria-label': 'Hands-on tools', 'aria-pressed': 'false', title: 'Hands-on tools' });
+  const tools = h('div', { class: 'mp-tools' }, streakPill, hearBtn, toolsBtn, exampleBtn, hintBtn, backTo ?? '');
   const drawStreak = (): void => {
     streakPill.hidden = streak < 3;
     streakPill.textContent = `🔥 ${streak} in a row`;
@@ -108,7 +180,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     if (recorded || answered === 0) return null;
     recorded = true;
     wrap = feed.wrapUp?.() ?? null;
-    const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, durationMs: Date.now() - started, bonus: bonus ? MASTERY_BONUS : undefined });
+    const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, answered, durationMs: Date.now() - started, bonus: bonus ? MASTERY_BONUS : undefined });
     persist();
     refreshEmbers();
     void flushSkillScores();
@@ -120,7 +192,10 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     const reward = settle(mastered || masteredAny);
     if (!reward) return back();
     const climb = startScore === undefined ? undefined : { from: startScore, to: feed.score?.() ?? startScore };
+    const lit = lightChapters(p);
+    if (lit.length) persist();
     drillResult(root, p, 'math', {
+      lit,
       title: wrap?.title ?? (mastered || masteredAny ? 'Skill mastered! ⭐' : 'Round done!'),
       firstTry: right,
       total: answered,
@@ -133,7 +208,68 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     });
   };
 
+  // See an example: a worked problem, its steps one tap at a time, then "Your turn" with the
+  // first step given. Never scored; the problem on screen (if any) is just set aside.
+  const showExample = (): void => {
+    if (busy && howTo.hidden) return;
+    const ex = feed.example();
+    if (!ex) return;
+    sfx.click();
+    clearTimeout(timer);
+    busy = true;
+    howTo.hidden = true;
+    praise.classList.remove('show');
+    hintBtn.hidden = true;
+    exampleBtn.hidden = true;
+    closeTools();
+    toolsBtn.hidden = true;
+    let taps = 0;
+    const list = h('ol', { class: 'mp-ex-steps' });
+    const ans = h('div', { class: 'mp-howto-ans', hidden: true }, 'Answer: ', h('b', {}, answerText(ex.answer)));
+    const model = ex.model ? svg(visualSvg(ex.model), 'mp-visual mp-model') : null;
+    const nextBtn = button('Next step ›', () => step(), 'btn mp-gotit mp-ex-next');
+    const draw = (): void => {
+      const n = stepsShown(ex.steps.length, taps);
+      // Only the new step is added, so the earlier ones stay put (and only the new one fades in).
+      while (list.children.length < n) list.append(h('li', {}, ex.steps[list.children.length]));
+      const all = n >= ex.steps.length;
+      ans.hidden = !all;
+      if (model) model.style.display = all ? '' : 'none';
+      nextBtn.textContent = all ? 'Your turn ›' : 'Next step ›';
+    };
+    const step = (): void => {
+      if (stepsShown(ex.steps.length, taps) >= ex.steps.length) return yourTurn();
+      taps++;
+      sfx.click();
+      draw();
+      nextBtn.focus();
+    };
+    exampleStep = step;
+    exampleShown = { p: ex, steps: () => stepsShown(ex.steps.length, taps) };
+    hush();
+    draw();
+    cardHost.classList.remove('right');
+    cardHost.replaceChildren(h('span', { class: 'mp-again-tag mp-ex-tag' }, '📖 Example'), problemCard(ex));
+    const panel = h('div', { class: 'mp-howto mp-example', 'aria-live': 'polite' }, h('strong', { class: 'mp-howto-title' }, 'Watch how'), list, model ?? '', ans, nextBtn);
+    padHost.style.minHeight = padHost.offsetHeight ? `${padHost.offsetHeight}px` : '';
+    padHost.replaceChildren(panel);
+    cardHost.scrollTop = 0;
+    drawHear();
+    nextBtn.focus();
+  };
+  const yourTurn = (): void => {
+    exampleStep = null;
+    if (roundOver()) return finish(false);
+    afterSteps = true;
+    fadeNext = true;
+    next();
+  };
+
   const next = (): void => {
+    exampleStep = null;
+    exampleShown = null;
+    hush();
+    exampleBtn.hidden = false;
     howTo.hidden = true;
     busy = false;
     praise.classList.remove('show');
@@ -155,10 +291,22 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     hinted = false;
     hintLine.hidden = true;
     hintBtn.hidden = problem.steps.length < 2;
+    if (fadeNext && problem.steps.length >= 2) {
+      // The faded step: the first step is given, the rest is the kid's. Counts in full.
+      hintLine.textContent = `👣 ${problem.steps[0]}`;
+      hintLine.hidden = false;
+      hintBtn.hidden = true;
+    }
+    fadeNext = false;
     cardHost.replaceChildren(tag ?? '', problemCard(problem), hintLine, area.display ?? '');
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
+    toolsOpen = false;
+    padHost.parentElement?.classList.remove('tools-open');
+    toolsBtn.setAttribute('aria-pressed', 'false');
+    toolsBtn.hidden = !toolsFor();
     cardHost.scrollTop = 0;
+    drawHear();
     keepFocus(cardHost);
   };
   const roundOver = (): boolean => !!feed.limit && answered >= feed.limit;
@@ -171,7 +319,7 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     praise.textContent = text;
     replay(praise, 'show');
   };
-  const onAnswer = (ok: boolean): void => {
+  const onAnswer = (ok: boolean, given = ''): void => {
     if (busy) return;
     busy = true;
     area.lock(true);
@@ -181,10 +329,15 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     const wasMiss = run.lastMiss;
     tallyAnswer(tally, ok, afterSteps, run);
     afterSteps = false;
-    const res = feed.answer(ok, hinted);
+    const res = feed.answer(ok, hinted, { problem, given });
     hintBtn.hidden = true;
     streak = ok ? streak + 1 : 0;
+    missRow = ok ? 0 : missRow + 1;
     drawStreak();
+    if (backTo && right >= WARM_BACK_AFTER && backTo.hidden) {
+      backTo.hidden = false;
+      replay(backTo, 'pop');
+    }
     if (res.masteredNow) masteredAny = true;
     if (res.newGrade) {
       sfx.fanfare();
@@ -221,17 +374,43 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
       ...(problem.model ? [svg(visualSvg(problem.model), 'mp-visual mp-model')] : []),
       h('ol', {}, ...problem.steps.map((s) => h('li', {}, s))),
       // Worked example, then a fresh one like it, so the steps get used straight away.
-      button(roundOver() ? 'Done ›' : 'Try one like it ›', () => tryLikeIt(), 'btn mp-gotit'),
+      h(
+        'div',
+        { class: 'mp-howto-btns' },
+        ...(missRow >= EXAMPLE_AFTER_MISSES && !roundOver() && feed.example() ? [button('📖 Another example', () => showExample(), 'btn ghost mp-ex-again')] : []),
+        // Stuck and low: offer (never force) a warm-up on the skill just under this one.
+        ...(() => {
+          const warm = !warmFor && !feed.just && !feed.limit ? warmUpFor(src, missRow, feed.score?.() ?? 0, drillState(p, 'math').skills ?? {}) : null;
+          return warm
+            ? [button(`🌱 Warm up: ${warm.title}`, () => {
+                sfx.click();
+                settle();
+                go(mathSkill(warm.id, back, { warmFor: src }));
+              }, 'btn ghost mp-warm')]
+            : [];
+        })(),
+        button(roundOver() ? 'Done ›' : 'Try one like it ›', () => tryLikeIt(), 'btn mp-gotit'),
+      ),
     );
     // The steps take the pad's place, so the problem stays in view above them.
     padHost.style.minHeight = `${padHost.offsetHeight}px`;
     padHost.replaceChildren(howTo);
     howTo.hidden = false;
+    drawHear();
     (howTo.querySelector('.mp-gotit') as HTMLButtonElement | null)?.focus();
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (document.querySelector('.modal-backdrop')) return;
+    // The tools are scratch space: keys there (like the number line's Start box) never answer.
+    if (toolsOpen) return;
+    if (exampleStep) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        exampleStep();
+      }
+      return;
+    }
     if (!howTo.hidden) {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -261,7 +440,8 @@ export const mathSkill = (src: string, back: () => void) => (root: HTMLElement):
     ),
   );
   document.body.classList.add('drill-fit', 'theme-math');
-  next();
+  if (feed.firstLook) showExample();
+  else next();
   return () => {
     clearTimeout(timer);
     settle();

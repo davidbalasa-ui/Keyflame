@@ -46,6 +46,14 @@ export interface SkillRecord {
   fresh?: { n: number; day: string };
   /** Changed since the rider's wing last heard about it. */
   unsent?: boolean;
+  /** Seconds of practice on this skill (active time only). */
+  secs?: number;
+}
+
+/** Adds active practice time to a skill: at most 30 s per answer, so a kid who walked away isn't counted. */
+export function addSkillSecs(rec: SkillRecord, secs: number): void {
+  rec.secs = Math.round(((rec.secs ?? 0) + Math.max(0, Math.min(30, secs))) * 10) / 10;
+  rec.unsent = true;
 }
 
 export const newRecord = (): SkillRecord => ({ s: 0, best: 0, n: 0, right: 0, last: '' });

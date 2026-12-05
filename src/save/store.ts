@@ -1,6 +1,9 @@
 // Device saves. Everything stays in this browser: no accounts, no personal data.
 // IndexedDB is the main store; localStorage is a fallback for browsers that block it.
 
+import type { DayEntry } from '../game/dayLog';
+import type { HandWhy, StickyMap } from '../game/stickySpots';
+import type { AreaId, CheckIn } from '../game/checkIn';
 import type { KeyStats } from '../engine/typing';
 import type { ActivityPost } from '../net/classApi';
 import type { TribeId } from '../game/dragons';
@@ -33,6 +36,8 @@ export interface OwnedDragon {
   spark?: number;
   /** Runes carved in the Rune Tower while this dragon flew: glowing markings (unit ids). */
   runes?: string[];
+  /** Quest map crests (path ids): a small glowing gem on the back for each chapter lit while this dragon flew. */
+  crests?: string[];
 }
 
 /** The supporter pack's own dragon. It sits outside every tribe, set and perk. */
@@ -176,6 +181,8 @@ export interface Profile {
   spelling?: DrillProgress;
   /** A rider of the demo wing: everything unlocked to look around, never counted in usage. */
   demo?: boolean;
+  /** Practice per day on this device, the last 60 days (game/dayLog.ts). */
+  days?: DayEntry[];
 }
 
 export interface DrillProgress {
@@ -185,6 +192,8 @@ export interface DrillProgress {
   bank?: number;
   /** The level picked last time. */
   level?: string;
+  /** Spelling: misses on the words of the wing's spelling goals, and whether the wing has heard (game/goals.ts). */
+  goalWords?: Record<string, { m: number; unsent?: boolean }>;
   /** Spelling: words missed or added by the rider, newest first (My tricky words). */
   tricky?: string[];
   /** Spelling: units mastered, each a rune. */
@@ -192,16 +201,24 @@ export interface DrillProgress {
   /** Spelling: runes carved before the rider had a dragon; the next dragon wears them. */
   runeBank?: string[];
   /** Math: SmartScore and counts by skill id (game/smartScore.ts). */
-  skills?: Record<string, { s: number; best: number; n: number; right: number; last: string; mastered?: string; fresh?: { n: number; day: string }; unsent?: boolean }>;
+  skills?: Record<string, { s: number; best: number; n: number; right: number; last: string; mastered?: string; fresh?: { n: number; day: string }; unsent?: boolean; secs?: number }>;
+  /** Math: sticky spots by skill|kind (game/stickySpots.ts), and the last "needs a hand" moment, for the wing. */
+  sticky?: StickyMap;
+  help?: { at: number; why: HandWhy; skill: string; unsent?: boolean };
   /** Math: the grade tab picked last time. */
   grade?: string;
   /** Math: Meteor Defense best wave score, and whether calm mode (meteors wait) is on. */
   meteorBest?: number;
   calm?: boolean;
   /** What the rider's wing assigned (math skill ids, or spelling words), kept for offline play. */
-  assigned?: { code: string; items: string[]; at: string | null };
+  assigned?: { code: string; items: string[]; at: string | null; goals?: Array<{ id: string; kind: string; items: string[]; target: number; due: string | null; at: string }> };
   /** Math Just Play: the grade chip tapped, the warm-up's result and the climb since (game/mathClimb.ts). Stays on the device. */
   climb?: { x: number; top: number; start: string; placed: string; recent?: string[] };
+  /** Math check-in (game/checkIn.ts): one in progress, and the last result (steps per area, next skills). */
+  checkin?: { run?: CheckIn; chip?: string; last?: { day: string; areas: Record<AreaId, number>; next: string[]; unsent?: boolean } };
+  /** Math quest map: chapters (path ids) already lit, and crests waiting for the first dragon (game/questMap.ts). */
+  questLit?: string[];
+  crestBank?: string[];
 }
 
 export interface StartSpeed {

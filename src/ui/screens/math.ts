@@ -11,15 +11,22 @@ import { button, h, replay } from '../dom';
 import { ROUND_SIZE, drillResult, drillState, growthMeter, levelGrid, numberPad, roundDots } from '../drillParts';
 import { sfx } from '../sound';
 import { GRADES, gradeLabel, skillById, skillsIn } from '../../game/mathSkills/catalog';
-import { flushSkillScores, refreshAssignments } from '../classMath';
+import { flushCheckin, flushSkillFlags, flushSkillScores, refreshAssignments } from '../classMath';
 import type { GradeId, MathSkill } from '../../game/mathSkills/types';
 import { MASTERED, type SkillRecord } from '../../game/smartScore';
 import { sheet } from '../picker';
 import { mathSkill, scoreBar } from './mathSkill';
 import { meteorDefense } from './meteor';
 import { justPlayButton } from './mathJust';
+import { checkInButton } from './mathCheckIn';
+import { classWeekTotal } from '../../net/classApi';
+import { riderSeat } from '../classTrack';
 import { nextSkill } from '../../game/mathClimb';
+import { pathNext, pathsIn, type MathPath } from '../../game/mathPaths';
+import { QUEST_LIT, questCtx, questFor, type Chapter } from '../../game/questMap';
 import { freshDue } from '../mathFeed';
+import { goalProgress, goalStatus, kidDayLabel, kidOrder } from '../../game/goals';
+import type { DrillProgress } from '../../save/store';
 import { hub, refreshEmbers, topBar } from './hub';
 
 type TabId = 'class' | 'facts' | GradeId;
@@ -76,21 +83,127 @@ function playSheet(skill: MathSkill, rec: SkillRecord | undefined, from: HTMLEle
   meteor.focus({ preventScroll: true });
 }
 
+/** One skill's tile: title, sample and score; with a goal, a small flag at the target. */
+function skillTile(s: MathSkill, skills: Record<string, SkillRecord>, target?: number): HTMLElement {
+  const rec = skills[s.id];
+  const atGoal = target !== undefined && (rec?.best ?? 0) >= target;
+  const b: HTMLElement = button(
+    h(
+      'span',
+      { class: 'skill-in' },
+      h('strong', {}, s.title),
+      h('small', { class: 'skill-sample' }, s.sample),
+      scoreBadge(rec),
+      target !== undefined && target < MASTERED ? h('span', { class: `skill-goal${atGoal ? ' done' : ''}`, 'aria-hidden': 'true' }, atGoal ? '✓' : `🎯 ${target}`) : null,
+    ),
+    () => (sfx.click(), playSheet(s, rec, b)),
+    `skill-tile${rec?.mastered || (rec?.best ?? 0) >= MASTERED ? ' mastered' : ''}${atGoal ? ' at-goal' : ''}`,
+    { 'aria-label': `${s.title}${rec?.n ? `, SmartScore ${rec.s}` : ''}${target !== undefined ? `, goal ${target}${atGoal ? ', reached' : ''}` : ''}` },
+  );
+  return b;
+}
+
+/** The wing's goals for this kid: soonest first, reached ones last, each with its skills. */
+function goalCards(goals: NonNullable<NonNullable<DrillProgress['assigned']>['goals']>, skills: Record<string, SkillRecord>): HTMLElement {
+  const res = { best: (id: string) => skills[id]?.best };
+  return h(
+    'div',
+    { class: 'goal-cards' },
+    ...kidOrder(goals, res).map((g) => {
+      const list = g.items.map((id) => skillById(id)).filter((x): x is MathSkill => !!x);
+      const status = goalStatus(g, res);
+      const { done, total } = goalProgress(g, res);
+      const day = kidDayLabel(g.due, new Date());
+      return h(
+        'section',
+        { class: `goal-card${status === 'reached' ? ' reached' : ''}` },
+        h(
+          'div',
+          { class: 'goal-head' },
+          h('strong', { class: 'goal-target' }, status === 'reached' ? 'Goal reached ✓' : g.target >= MASTERED ? '🎯 Get to ⭐ 100' : `🎯 Get to ${g.target}`),
+          day ? h('span', { class: 'goal-day' }, day) : null,
+          h('small', { class: 'goal-count' }, `${done} of ${total}`),
+        ),
+        h(
+          'div',
+          { class: 'skill-grid' },
+          ...(() => {
+            // A goal with a few skills reads as a path: the next one to work on is lit.
+            const nextId = list.length > 1 ? pathNext(list.map((x) => x.id), skills, g.target) : null;
+            return list.map((sk) => {
+              const t = skillTile(sk, skills, g.target);
+              if (sk.id === nextId) t.classList.add('next');
+              return t;
+            });
+          })(),
+        ),
+      );
+    }),
+  );
+}
+
+/**
+ * A grade's quest map: each Path is a chapter, with a story beat starring the kid's dragon. Every
+ * chapter is open; it lights up (✨) when all its skills reach 80. The dragon marks where the kid is.
+ * One tap on a chapter opens its next skill. Nothing here promises a reward (see game/questMap.ts).
+ */
+function pathRow(paths: MathPath[], skills: Record<string, SkillRecord>): HTMLElement {
+  const grade = paths[0].grade;
+  const quest = questFor(grade, skills, questCtx(profile()));
+  const started = (c: Chapter): boolean => c.path.skills.some((id) => (skills[id]?.n ?? 0) > 0);
+  const here = quest.chapters.find((c) => !c.lit && started(c)) ?? quest.chapters.find((c) => !c.lit);
+  return h(
+    'section',
+    { class: 'path-row quest' },
+    h('h2', { class: 'strand-name quest-title' }, `🗺 ${quest.title}`),
+    h(
+      'div',
+      { class: 'path-cards quest-trail' },
+      ...quest.chapters.map((ch) => {
+        const path = ch.path;
+        // First the skill that keeps the chapter from lighting (under 80), then on toward 100.
+        const nextId = path.skills.find((id) => (skills[id]?.best ?? 0) < QUEST_LIT) ?? pathNext(path.skills, skills);
+        const next = nextId ? skillById(nextId) : null;
+        // A finished chapter still opens: its first skill, to play again.
+        const target = next ?? skillById(path.skills[0]);
+        // Marks: ring = not yet, half = started, full = reached 80, star = mastered. Filled only ever means work done.
+        const dots = path.skills.map((id) => h('i', { class: `pd-dot ${(skills[id]?.mastered || (skills[id]?.best ?? 0) >= MASTERED) ? 'star' : (skills[id]?.best ?? 0) >= 80 ? 'lit' : (skills[id]?.n ?? 0) > 0 ? 'half' : ''}` }));
+        const isHere = ch === here;
+        const b: HTMLElement = button(
+          h(
+            'span',
+            { class: 'qc-wrap' },
+            h('span', { class: 'qc-num', 'aria-hidden': 'true' }, ch.lit ? '✨' : isHere ? '🐉' : String(ch.n)),
+            h(
+              'span',
+              { class: 'path-in' },
+              h('strong', {}, path.title),
+              h('span', { class: 'qc-beat' }, ch.beat),
+              h('span', { class: 'path-dots', 'aria-hidden': 'true' }, ...dots),
+              // Only the chapter the dragon is on names its next skill; the rest read as story.
+              isHere && next ? h('small', {}, `Next: ${next.title}`) : null,
+            ),
+          ),
+          () => {
+            if (!target) return;
+            sfx.click();
+            playSheet(target, skills[target.id], b);
+          },
+          `btn path-card quest-ch${ch.lit ? ' lit done' : ''}${isHere ? ' here' : ''}`,
+          { 'aria-label': `Chapter ${ch.n}: ${path.title}. ${ch.beat} ${ch.lit ? 'Lit.' : ''} ${target ? `Opens ${target.title}` : ''}`.trim() },
+        );
+        return b;
+      }),
+    ),
+  );
+}
+
 /** Every skill in one grade, grouped by strand. */
-function skillList(list: MathSkill[], skills: Record<string, SkillRecord>, byGrade = false): HTMLElement {
+function skillList(list: MathSkill[], skills: Record<string, SkillRecord>, byGrade = false, paths: MathPath[] = []): HTMLElement {
   const groups = byGrade ? [...new Set(list.map((s) => gradeLabel(s.grade)))] : [...new Set(list.map((s) => s.strand))];
   const groupOf = (s: MathSkill): string => (byGrade ? gradeLabel(s.grade) : s.strand);
   const done = list.filter((s) => skills[s.id]?.mastered || (skills[s.id]?.best ?? 0) >= MASTERED).length;
-  const tile = (s: MathSkill): HTMLElement => {
-    const rec = skills[s.id];
-    const b: HTMLElement = button(
-      h('span', { class: 'skill-in' }, h('strong', {}, s.title), h('small', { class: 'skill-sample' }, s.sample), scoreBadge(rec)),
-      () => (sfx.click(), playSheet(s, rec, b)),
-      `skill-tile${rec?.mastered || (rec?.best ?? 0) >= MASTERED ? ' mastered' : ''}`,
-      { 'aria-label': `${s.title}${rec?.n ? `, SmartScore ${rec.s}` : ''}` },
-    );
-    return b;
-  };
+  const tile = (s: MathSkill): HTMLElement => skillTile(s, skills);
   const nxt = byGrade ? null : nextSkill(list, skills);
   const goBtn: HTMLElement | null = nxt
     ? button(h('span', { class: 'drill-go-in' }, h('strong', {}, '▶ Go'), h('small', {}, nxt.title)), () => (sfx.click(), playSheet(nxt, skills[nxt.id], goBtn as HTMLElement)), 'btn drill-go skill-go')
@@ -100,6 +213,7 @@ function skillList(list: MathSkill[], skills: Record<string, SkillRecord>, byGra
     { class: 'skill-list' },
     goBtn,
     h('p', { class: 'skill-count' }, `⭐ ${done} of ${list.length} mastered`),
+    paths.length ? pathRow(paths, skills) : null,
     ...groups.map((g) => h('section', { class: 'strand' }, h('h2', { class: 'strand-name' }, g), h('div', { class: 'skill-grid' }, ...list.filter((s) => groupOf(s) === g).map(tile)))),
   );
 }
@@ -115,6 +229,18 @@ export const mathHome = (root: HTMLElement): (() => void) => {
   const tabRow = h('div', { class: 'grade-tabs', role: 'tablist', 'aria-label': 'Pick a grade' });
   const body = h('div', { class: 'math-tab-body' });
   let tab: TabId = 'facts';
+  // "Our class solved N this week": one shared number, never per kid. Quiet until it loads.
+  const weekLine = h('p', { class: 'class-week', hidden: true });
+  const seat = riderSeat(p);
+  if (seat)
+    classWeekTotal(seat).then(
+      (n) => {
+        if (!n) return;
+        weekLine.textContent = `🐉 ${family ? 'Our family' : 'Our class'} solved ${n.toLocaleString('en-US')} this week`;
+        weekLine.hidden = false;
+      },
+      () => undefined,
+    );
   const label = (id: TabId): string => (id === 'class' ? (family ? 'From your grown-up' : 'From your teacher') : id === 'facts' ? 'Spark facts' : gradeLabel(id));
   const drawTabs = (): void => {
     tabs = tabsFor(assignedSkills().length > 0);
@@ -136,8 +262,14 @@ export const mathHome = (root: HTMLElement): (() => void) => {
       tab === 'facts'
         ? factsGrid()
         : tab === 'class'
-          ? h('div', { class: 'class-skills' }, h('h2', { class: 'class-skills-title' }, `📌 ${label('class')}`), skillList(assignedSkills(), st.skills ?? {}, true))
-          : skillList(skillsIn(tab), st.skills ?? {}),
+          ? h(
+              'div',
+              { class: 'class-skills' },
+              h('h2', { class: 'class-skills-title' }, `📌 ${label('class')}`),
+              weekLine,
+              st.assigned?.goals ? goalCards(st.assigned.goals, st.skills ?? {}) : skillList(assignedSkills(), st.skills ?? {}, true),
+            )
+          : skillList(skillsIn(tab), st.skills ?? {}, false, pathsIn(tab)),
     );
   };
   const factsGrid = (): HTMLElement => {
@@ -149,7 +281,7 @@ export const mathHome = (root: HTMLElement): (() => void) => {
   const start = (): TabId => (st.assigned && st.grade !== 'facts' && !GRADES.some((g) => g.id === st.grade) ? 'class' : ((st.grade as TabId | undefined) ?? 'facts'));
   root.append(
     topBar(() => go(hub), 'Home'),
-    h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), justPlayButton(), freshButton(), tabRow, body),
+    h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), justPlayButton(), checkInButton(), freshButton(), tabRow, body),
   );
   drawTabs();
   show(start());
@@ -160,6 +292,8 @@ export const mathHome = (root: HTMLElement): (() => void) => {
     show(st.assigned ? 'class' : tab === 'class' ? 'facts' : tab);
   });
   void flushSkillScores();
+  void flushSkillFlags();
+  void flushCheckin();
   return () => {
     live = false;
     document.body.classList.remove('theme-math');

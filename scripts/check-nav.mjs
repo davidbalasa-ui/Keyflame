@@ -188,7 +188,8 @@ for (const size of SIZES) {
   // The finger goes away once the nest has been opened.
   await page.goto(URL);
   await page.waitForSelector('.play-cards');
-  if (await page.locator('.hero-hand').count()) failures.push(`${label} home: the nest finger stays after the nest was opened`);
+  // (It rightly comes back when an egg is ready to hatch or one can be bought: the chip says so.)
+  if ((await page.locator('.hero-hand').count()) && !(await page.locator('.egg-chip.ready').count())) failures.push(`${label} home: the nest finger stays after the nest was opened`);
   await ctx.close();
 }
 await browser.close();

@@ -9,6 +9,31 @@ import type { OwnedDragon } from '../save/store';
 import { h, svg } from './dom';
 
 const VIEW = '-26 -12 266 162';
+/** Quest crests: a row of glowing gems that floats under the tail (clear of every tribe's legs and wings). */
+const CREST_AT = [[-16, 120], [-2, 128], [13, 133], [28, 136], [43, 137], [58, 137], [73, 135]] as const;
+const CREST_COLORS = ['#ffd43b', '#74c0fc', '#b197fc', '#8ce99a', '#ff8787', '#ffa94d', '#66d9e8', '#f783ac'];
+/** The crests on a dragon as SVG (in the dragon art's own view box), or '' when it has none. */
+export function crestMarks(crests: readonly string[] | undefined): string {
+  if (!crests?.length) return '';
+  const gems = crests.slice(-CREST_AT.length).map((id, n) => {
+    const [x, y] = CREST_AT[n];
+    const c = CREST_COLORS[[...id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % CREST_COLORS.length];
+    return `<g transform="translate(${x} ${y})"><circle r="9" fill="${c}" opacity="0.28"/><path d="M0 -7 L5 0 L0 7 L-5 0 Z" fill="${c}" stroke="#fff" stroke-width="1.2"/><path d="M0 -7 L5 0 L0 0 Z" fill="#fff" opacity="0.45"/></g>`;
+  });
+  return `<g class="pd-crests">${gems.join('')}</g>`;
+}
+
+/** The dragon art with its quest crests on top, for finish cards and the quest map. */
+export function crestDragon(d: OwnedDragon, cls = '', extraClass = ''): HTMLElement {
+  const marks = crestMarks(d.crests);
+  return h(
+    'div',
+    { class: `pd ${cls}`, 'aria-hidden': 'true' },
+    svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), extraClass, d.skin, d.marking, d.stars), 'pd-art'),
+    marks ? svg(`<svg viewBox="${VIEW}" aria-hidden="true">${marks}</svg>`, 'pd-layer pd-top') : null,
+  );
+}
+
 /** Where the mouth and the flank sit in the dragon art (all tribes face right). */
 const MOUTH = { x: 212, y: 46 };
 const FLANK = [
@@ -62,7 +87,7 @@ export function powerDragon(d: OwnedDragon | null, cls = '', extraClass = 'flap'
     : `<g class="pd-breath small"><circle cx="${MOUTH.x + 10}" cy="${MOUTH.y}" r="5" fill="#ffe066"/><circle cx="${MOUTH.x + 22}" cy="${MOUTH.y - 4}" r="3" fill="#fff3bf"/></g>`;
   const zig = `M${MOUTH.x + 4} ${MOUTH.y} L${MOUTH.x + 30} ${MOUTH.y - 12} L${MOUTH.x + 46} ${MOUTH.y + 4} L${MOUTH.x + 70} ${MOUTH.y - 14} L${MOUTH.x + 86} ${MOUTH.y + 2} L${MOUTH.x + 112} ${MOUTH.y - 10}`;
   const boltSvg = bolt ? `<g class="pd-bolt"><path d="${zig}" fill="none" stroke="${b1}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="${zig}" fill="none" stroke="${b2}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g>` : '';
-  const front = `<svg class="pd-front" viewBox="${VIEW}" aria-hidden="true"><defs><linearGradient id="${id}b" x1="0" x2="1"><stop offset="0" stop-color="#fff3bf"/><stop offset="0.4" stop-color="${b1}"/><stop offset="1" stop-color="${b1}" stop-opacity="0"/></linearGradient></defs>${marks ? `<g class="pd-runes" fill="none" stroke="#c5f6fa" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${marks}</g>` : ''}${breath}${boltSvg}</svg>`;
+  const front = `<svg class="pd-front" viewBox="${VIEW}" aria-hidden="true"><defs><linearGradient id="${id}b" x1="0" x2="1"><stop offset="0" stop-color="#fff3bf"/><stop offset="0.4" stop-color="${b1}"/><stop offset="1" stop-color="${b1}" stop-opacity="0"/></linearGradient></defs>${crestMarks(d.crests)}${marks ? `<g class="pd-runes" fill="none" stroke="#c5f6fa" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${marks}</g>` : ''}${breath}${boltSvg}</svg>`;
   const el = h(
     'div',
     { class: `pd ${cls}${aura ? ' has-aura' : ''}`, 'aria-hidden': 'true' },

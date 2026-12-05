@@ -273,3 +273,120 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
 .meteor-play .mp-host { justify-content: center; }
 .meteor-play .mp-host > :first-child, .meteor-play .mp-host > :last-child { margin-top: 0; margin-bottom: 0; }
 .mp-again-tag { align-self: center; padding: 2px 10px; border-radius: 999px; background: rgba(116, 192, 252, 0.18); color: #a5d8ff; font-size: 0.85rem; font-weight: 700; }
+
+/* See an example: the worked steps come one tap at a time, then "Your turn". */
+.mp-example { border-color: #ffd43b; }
+.mp-example .mp-howto-title { color: #ffd43b; }
+.mp-ex-steps li { animation: mp-ex-in 0.25s ease-out both; }
+@keyframes mp-ex-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mp-ex-steps li { animation: none; } }
+.mp-ex-tag { background: #4a3b0b; color: #ffe066; }
+.mp-howto-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: auto; }
+.mp-howto-btns .mp-gotit { margin-top: 0; }
+.mp-example-btn { white-space: nowrap; }
+.mp-ex-steps { flex: none; }
+
+/* Goals from the wing: one card per goal, the target as a small flag on each tile. */
+.goal-cards { display: flex; flex-direction: column; gap: 14px; }
+.goal-card { padding: 12px; border-radius: 18px; background: rgba(208, 191, 255, 0.08); border: 2px solid rgba(208, 191, 255, 0.35); }
+.goal-card.reached { border-color: rgba(140, 233, 154, 0.6); background: rgba(140, 233, 154, 0.08); }
+.goal-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 10px; }
+.goal-target { font-size: 1.05rem; color: #ffe066; }
+.goal-card.reached .goal-target { color: #8ce99a; }
+.goal-day { padding: 2px 10px; border-radius: 999px; background: rgba(116, 192, 252, 0.18); color: #a5d8ff; font-weight: 700; font-size: 0.85rem; }
+.goal-count { margin-left: auto; color: var(--muted); font-weight: 600; }
+.skill-goal { display: inline-block; align-self: flex-start; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: rgba(255, 224, 102, 0.16); color: #ffe066; font-size: 0.75rem; font-weight: 700; }
+.skill-goal.done { background: rgba(140, 233, 154, 0.2); color: #8ce99a; }
+
+/* 🔊 Hear it (src/ui/speech.ts): a quiet square button beside Example and Hint. */
+.mp-hear { min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 1.15rem; }
+
+/* Paths (src/game/mathPaths.ts): a row of short skill runs on each grade tab, next skill one tap away. */
+.path-row { margin: 0 0 14px; }
+.path-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.path-card {
+  min-height: 64px; padding: 8px 12px; border-radius: 16px; text-align: left; justify-content: flex-start; color: #fff;
+  background: linear-gradient(180deg, #1c4a4f, #183640); border: 2px solid #8ce99a; box-shadow: 0 3px 0 #0b2328;
+}
+.path-card:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b2328; }
+.path-card.done { opacity: 0.75; }
+.path-in { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.path-in strong { color: #fff; }
+.path-in small { color: #a5d8d0; font-weight: 600; overflow-wrap: anywhere; }
+.path-dots { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
+.pd-dot { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #ffd43b; display: inline-block; }
+.pd-dot.half { background: linear-gradient(90deg, #ffd43b 50%, transparent 50%); }
+.pd-dot.lit { background: #ffd43b; }
+.pd-dot.star { width: 16px; height: 16px; border: 0; border-radius: 0; background: #ffd43b; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+/* On a goal with a few skills, the next one to work on is lit. */
+.skill-tile.next { border-color: #8ce99a; box-shadow: 0 0 0 3px rgba(140, 233, 154, 0.35), 0 3px 0 #0b2328; }
+@media (prefers-reduced-motion: no-preference) {
+  .skill-tile.next { animation: next-glow 2.4s ease-in-out infinite; }
+}
+@keyframes next-glow { 50% { box-shadow: 0 0 0 6px rgba(140, 233, 154, 0.18), 0 3px 0 #0b2328; } }
+.mp-back-to { background: linear-gradient(180deg, #2f9e44, #2b8a3e); border-color: #8ce99a; }
+.mp-warm { border-color: #8ce99a; }
+.class-week { margin: -2px 0 8px; text-align: center; font-weight: 700; color: #ffe066; }
+
+/* Hands-on tools (src/ui/mathTools.ts): number line and blocks, in the pad's place. */
+.mp-tools-btn { min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 1.15rem; }
+.mp-tools-btn[aria-pressed='true'] { border-color: #ffd43b; }
+.mt-wrap { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 520px; margin: 0 auto; }
+.mt-panel { padding: 8px 10px; border-radius: 16px; background: rgba(0, 0, 0, 0.25); border: 2px solid #2b8a7e; }
+.mt-tabs { margin-bottom: 6px; }
+.mt-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 4px 0; }
+.mt-jumps .btn { min-width: 48px; padding: 0 8px; }
+.mt-row .btn { min-width: 44px; min-height: 44px; }
+.mt-label { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.mt-start { width: 4.5em; text-align: center; }
+.mt-line-pic svg { width: 100%; height: auto; display: block; }
+.mt-said { margin: 2px 0; text-align: center; font-weight: 700; color: #ffe066; font-variant-numeric: tabular-nums; }
+.mt-kind { min-width: 6em; font-weight: 700; }
+.mt-blocks-pic { display: flex; gap: 10px; align-items: flex-end; justify-content: center; min-height: 64px; flex-wrap: wrap; }
+.mt-col { display: flex; flex-wrap: wrap; gap: 4px; max-width: 160px; align-items: flex-end; }
+.mt-ones { max-width: 96px; }
+.mt-flat { width: 56px; height: 56px; background: #74c0fc; border: 1px solid #1864ab; background-image: linear-gradient(#1864ab55 1px, transparent 1px), linear-gradient(90deg, #1864ab55 1px, transparent 1px); background-size: 5.6px 5.6px; }
+.mt-rod { width: 9px; height: 56px; background: #8ce99a; border: 1px solid #2b8a3e; }
+.mt-cube { width: 12px; height: 12px; background: #ffd43b; border: 1px solid #e67700; }
+.mt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.mt-top .mt-tabs { margin: 0; }
+.mt-back { flex: none; }
+/* With the tools open the question keeps its natural height (answer box in view); the tools scroll if they must. */
+.skill-play.tools-open .mp-stage, .skill-play.tools-open .mp-host { flex: none; }
+.skill-play.tools-open .mp-host { overflow: visible; }
+.skill-play.tools-open > .mp-pad-host { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+
+.ci-cheer { margin: -4px 0 10px; text-align: center; font-weight: 700; color: #e6fcf5; }
+
+/* Quest map (src/game/questMap.ts): the grade's Paths as chapters along a winding trail. */
+.quest-title { overflow-wrap: anywhere; }
+.quest-trail { display: flex; flex-direction: column; gap: 10px; position: relative; max-width: 640px; margin: 0 auto; }
+.quest-trail::before {
+  content: ''; position: absolute; left: 33px; top: 24px; bottom: 24px; border-left: 4px dotted rgba(255, 212, 59, 0.5); pointer-events: none;
+}
+.quest-ch { position: relative; padding: 10px 12px; }
+.qc-wrap { display: flex; align-items: flex-start; gap: 12px; width: 100%; }
+.qc-num {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1.05rem;
+  background: #0b2328; border: 3px solid #2b8a7e; color: #e6fcf5; position: relative; z-index: 1;
+}
+.qc-beat { color: #e6fcf5; font-weight: 600; font-size: 0.95rem; line-height: 1.3; overflow-wrap: anywhere; }
+.quest-ch.here { border-color: #ffd43b; box-shadow: 0 0 0 3px rgba(255, 212, 59, 0.3), 0 3px 0 #0b2328; }
+.quest-ch.here .qc-num { border-color: #ffd43b; font-size: 1.3rem; }
+.quest-ch.lit { opacity: 1; background: linear-gradient(180deg, #4a3d12, #2b2a18); border-color: #ffd43b; }
+.quest-ch.lit .qc-num { border-color: #ffd43b; background: #ffd43b33; font-size: 1.3rem; }
+/* Wider screens: the trail winds left and right. */
+@media (min-width: 600px) {
+  .quest-trail::before { display: none; }
+  .quest-ch:nth-child(even) { margin-left: 12%; }
+  .quest-ch:nth-child(odd) { margin-right: 12%; }
+}
+/* Quest crests on a dragon twinkle softly. */
+@media (prefers-reduced-motion: no-preference) {
+  .pd-crests g { animation: crest-twinkle 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .pd-crests g:nth-child(2n) { animation-delay: -1.5s; }
+}
+@keyframes crest-twinkle { 50% { opacity: 0.7; } }
+/* The chapter-lit surprise on a math finish card. */
+.drill-result .modal-dragon.crest-new { max-width: 190px; }
+.drill-crest { margin: -2px 0 10px; text-align: center; font-weight: 800; color: #ffd43b; line-height: 1.3; }

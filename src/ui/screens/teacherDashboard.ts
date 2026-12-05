@@ -6,6 +6,8 @@ import { LESSONS } from '../../content/lessons';
 import { lastActive, mergeRoster, nextBadge, riderNotes, ridersCsv, spacedCode, speedTrend, weekCompare, weekLabel, type DashRow, type Trend } from '../../game/classroom';
 import { removeRider, teacherRiderActivity, teacherRiders, teacherWeeks, type ActivityRow, type RiderRow, type TeacherClass, type WeekRow } from '../../net/classApi';
 import { mathSpellingPanel } from '../teacherMath';
+import { stickyPanel } from '../teacherSticky';
+import { checkinsPanel } from '../teacherCheckins';
 import { button, h, pct } from '../dom';
 import { badgeWord } from '../../game/badgeWord';
 import { joinLink } from '../../game/wing';
@@ -364,7 +366,7 @@ export function download(name: string, text: string, type = 'text/csv'): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function printView(...content: HTMLElement[]): void {
+export function printView(...content: HTMLElement[]): void {
   const close = (): void => {
     sheet.remove();
     document.body.classList.remove('printing');
@@ -462,7 +464,10 @@ export function progressPanel(t: TeacherClass, rosterChanged: () => void): { el:
   const status = h('p', { class: 'fine', role: 'status' });
   const sortBar = h('div', { class: 'seg small', role: 'group', 'aria-label': 'Sort students' });
   const rows = (): Row[] => mergeRoster(readRoster(), riders);
-  const mathPanel = mathSpellingPanel(t, () => rows().flatMap((r) => (r.rider ? [{ id: r.rider.id, badge: r.badge, name: nameOf(r) }] : [])), isFamily(t));
+  const kidList = (): Array<{ id: string; badge: number; name: string }> => rows().flatMap((r) => (r.rider ? [{ id: r.rider.id, badge: r.badge, name: nameOf(r) }] : []));
+  const mathPanel = mathSpellingPanel(t, kidList, isFamily(t));
+  const sticky = stickyPanel(t, kidList, isFamily(t));
+  const checkins = checkinsPanel(t, kidList, isFamily(t), () => mathPanel.refresh());
 
   const drawTable = (): void => {
     sortBar.replaceChildren(
@@ -490,6 +495,8 @@ export function progressPanel(t: TeacherClass, rosterChanged: () => void): { el:
         status.textContent = '';
         drawTable();
         mathPanel.refresh();
+        sticky.refresh();
+        checkins.refresh();
       })
       .catch(() => {
         status.textContent = 'Can’t reach Keyflame right now. Check the Wi-Fi.';
@@ -523,6 +530,7 @@ export function progressPanel(t: TeacherClass, rosterChanged: () => void): { el:
     'section',
     { class: 'progress-panel' },
     status,
+    sticky.help,
     tiles,
     h('section', { class: 'board-panel' }, h('h2', {}, isFamily(t) ? 'Speed by week' : 'Class speed by week'), chart),
     h(
@@ -543,6 +551,8 @@ export function progressPanel(t: TeacherClass, rosterChanged: () => void): { el:
       h('p', { class: 'fine' }, isFamily(t) ? 'Tap a kid to see their lessons and speed over time, edit their name or badge number, or remove them. Speed is the average of their last five timed lessons and races.' : 'Tap a student to see their lessons and speed over time, edit their name or badge number, or delete them. Speed is the average of their last five timed lessons and races.'),
     ),
     mathPanel.el,
+    sticky.el,
+    checkins.el,
   );
   refresh();
   const timer = window.setInterval(() => {

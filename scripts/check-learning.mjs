@@ -48,6 +48,7 @@ const browser = await playwright[ENGINE].launch();
 const failures = [];
 let rounds = 0;
 let skillsOpened = 0;
+let examples = 0;
 
 const visible = (page, sel) => page.locator(sel).first().isVisible().catch(() => false);
 
@@ -144,14 +145,14 @@ async function playSpelling(page, label, name) {
     for (const i of issues) failures.push(`${label} ${name}: ${i}`);
     if (issues.length) return false;
     if (await visible(page, '.rt-start')) {
-      await page.click('.rt-start');
+      await page.click('.rt-start', { timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(300);
       continue;
     }
     const reveal = page.locator('.spell-reveal.on');
     if (await reveal.isVisible().catch(() => false)) known = ((await reveal.textContent()) ?? '').trim();
     if (await visible(page, '.drill-next:not([hidden])')) {
-      await page.locator('.drill-next:not([hidden])').first().click();
+      await page.locator('.drill-next:not([hidden])').first().click({ timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(300);
       continue;
     }
@@ -171,13 +172,14 @@ async function playSpelling(page, label, name) {
         const want = known[typed.length];
         for (let i = 0; i < c && want; i++) {
           if (((await tiles.nth(i).textContent()) ?? '').trim() === want) {
-            await tiles.nth(i).click();
+            await tiles.nth(i).click({ timeout: 3000 }).catch(() => {});
             clicked = true;
             break;
           }
         }
       }
-      if (!clicked) await tiles.first().click();
+      // The round can end between the check above and this tap (the finish card then covers the pad).
+      if (!clicked) await tiles.first().click({ timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(150);
       continue;
     }
@@ -189,7 +191,7 @@ async function playSpelling(page, label, name) {
     // Look, hide, spell: read the word, then tap Ready so it hides and typing counts.
     const ready = page.locator('.spell-peek', { hasText: 'Ready' });
     if (await ready.isVisible().catch(() => false)) {
-      await ready.click();
+      await ready.click({ timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(200);
     }
     const word = known && known.length === slots ? known : 'q'.repeat(slots);
@@ -268,6 +270,14 @@ for (const size of SIZES) {
       await page.click('.pick-practice', { timeout: 3000 }).catch(() => failures.push(`${label} ${skillName}: no Practice button`));
       await page.waitForSelector('.math-play', { timeout: 3000 }).catch(() => failures.push(`${label} ${skillName}: practice did not open`));
       skillsOpened++;
+      // A grade 2 to 5 skill opens with a worked example on its first visit: steps one tap at a time, then Your turn.
+      if (/^Grade [2-5]$/.test(tabName) && (await visible(page, '.mp-example'))) {
+        examples++;
+        const steps = await page.locator('.mp-ex-steps li').count();
+        if (steps !== 1) failures.push(`${label} ${skillName}: the example opened with ${steps} steps showing, not 1`);
+        for (let i = 0; i < 12 && (await visible(page, '.mp-ex-next')); i++) await page.click('.mp-ex-next');
+        if (!(await visible(page, '.mp-hint-line'))) failures.push(`${label} ${skillName}: Your turn did not give the first step`);
+      }
       await playMath(page, label, skillName, 4, false);
     }
     // One Meteor Defense round per grade, played to its finish.
@@ -286,6 +296,97 @@ for (const size of SIZES) {
       log(`${label} ${tabName} meteor finished=${finished}`);
       if (!finished) failures.push(`${label} ${tabName} Meteor Defense: no finish card`);
       else rounds++;
+    }
+  }
+
+  // Paths and warm-ups (once): a grade tab lists Paths; three misses with a low score offer a
+  // warm-up on the skill underneath, and five right there bring back "Back to …".
+  // Hands-on tools (every size): number line and blocks take the pad's place, then the pad comes back.
+  {
+    await page.goto(`${URL}math/`);
+    await page.waitForSelector('.grade-tabs');
+    await page.getByRole('tab', { name: 'Grade 2' }).click();
+    await page.locator('.skill-tile', { hasText: 'Add a 1-digit number' }).first().click();
+    await page.click('.pick-practice');
+    await page.waitForSelector('.math-play');
+    // During the example the 🧮 button is not offered (it would do nothing there).
+    if (await visible(page, '.mp-ex-next')) {
+      if (await visible(page, '.mp-tools-btn')) failures.push(`${label}: 🧮 shows during the example, where it does nothing`);
+    }
+    for (let i = 0; i < 12 && (await visible(page, '.mp-ex-next')); i++) await page.click('.mp-ex-next');
+    await page.click('.mp-tools-btn');
+    if (!(await visible(page, '.mt-panel')) || !(await visible(page, '.mp-card'))) failures.push(`${label}: tools did not open beside the question`);
+    // The question and its answer box stay fully in view with the tools open.
+    const box = await page.evaluate(() => {
+      const r = document.querySelector('.mp-typed')?.getBoundingClientRect();
+      const host = document.querySelector('.mp-host')?.getBoundingClientRect();
+      return r && host ? { ok: r.top >= host.top - 1 && r.bottom <= host.bottom + 1 && r.bottom <= innerHeight, r: Math.round(r.bottom), h: Math.round(host.bottom) } : null;
+    });
+    if (box && !box.ok) failures.push(`${label}: with the tools open the answer box is cut off (${box.r} vs card ${box.h})`);
+    // The tools start at the question's first number ("47 + 6" → 47).
+    const big = ((await page.locator('.mp-big').first().textContent().catch(() => '')) || (await page.locator('.mp-text').first().textContent().catch(() => '')) || '').replace(/,/g, '');
+    const first = Number((big.match(/\d+/) ?? ['0'])[0]);
+    await page.getByRole('button', { name: 'Jump on 10' }).click();
+    await page.getByRole('button', { name: 'Jump on 10' }).click();
+    const at = (await page.locator('.mt-said').first().textContent()) ?? '';
+    if (at !== `${first} → ${first + 20}`) failures.push(`${label}: number line says "${at}" after two +10 jumps from ${first}`);
+    await page.getByRole('button', { name: '🧱 Blocks' }).click();
+    const t0 = Math.floor(first / 10) % 10;
+    const o0 = first % 10;
+    await page.getByRole('button', { name: 'Add a ten' }).click();
+    await page.getByRole('button', { name: 'Break a ten' }).click();
+    const blk = (await page.locator('.mt-blocks .mt-said').textContent()) ?? '';
+    if (!blk.includes(`${t0} ten${t0 === 1 ? '' : 's'}, ${o0 + 10} ones = ${first + 10}`)) failures.push(`${label}: blocks say "${blk}" after adding and breaking a ten from ${first}`);
+    for (const i of await layout(page)) failures.push(`${label} tools: ${i}`);
+    await page.click('.mt-back');
+    if (await visible(page, '.mt-panel')) failures.push(`${label}: Answer did not bring the pad back`);
+  }
+
+  if (size === SIZES[0]) {
+    await page.goto(`${URL}math/`);
+    await page.waitForSelector('.grade-tabs');
+    await page.getByRole('tab', { name: 'Grade 3' }).click();
+    const paths = await page.locator('.path-card').count();
+    if (paths < 3) failures.push(`${label}: Grade 3 shows ${paths} Paths, not 3 or more`);
+    // The quest map: a title and a story beat on every chapter, and no promise of a reward anywhere on it.
+    if (!(await visible(page, '.quest-title'))) failures.push(`${label}: Grade 3 has no quest title`);
+    const beats = await page.locator('.qc-beat').allTextContents();
+    if (beats.length !== paths || beats.some((b) => b.trim().length < 10)) failures.push(`${label}: a quest chapter has no story beat`);
+    const mapText = (await page.locator('.quest').textContent()) ?? '';
+    if (/crest|reward|earn|unlock|prize|gift/i.test(mapText)) failures.push(`${label}: the quest map promises a reward`);
+    await page.locator('.skill-tile', { hasText: 'Missing factor' }).first().click();
+    await page.click('.pick-practice');
+    await page.waitForSelector('.math-play');
+    for (let i = 0; i < 12 && (await visible(page, '.mp-ex-next')); i++) await page.click('.mp-ex-next');
+    for (let i = 0; i < 3; i++) {
+      if (await visible(page, '.mp-gotit')) await page.click('.mp-gotit');
+      await page.keyboard.type('999');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(450);
+    }
+    if (!(await visible(page, '.mp-warm'))) failures.push(`${label}: no warm-up offered after 3 misses on Missing factor`);
+    else {
+      await page.click('.mp-warm');
+      await page.waitForSelector('.math-play');
+      for (let i = 0; i < 12 && (await visible(page, '.mp-ex-next')); i++) await page.click('.mp-ex-next');
+      for (let i = 0; i < 20 && !(await visible(page, '.mp-back-to')); i++) {
+        // Times tables: the big line "7 × 8", or a story's first two numbers.
+        const big = ((await page.locator('.mp-big').first().textContent().catch(() => '')) ?? '').replace(/×/g, '*').trim();
+        const words = (await page.locator('.mp-host .mp-text').first().textContent().catch(() => '')) ?? '';
+        const nums = (words.match(/\d+/g) ?? []).map(Number);
+        const v = /^\d+ \* \d+$/.test(big) ? Function(`return (${big})`)() : nums.length >= 2 ? nums[0] * nums[1] : 1;
+        if (await visible(page, '.mp-gotit')) await page.click('.mp-gotit');
+        await page.keyboard.type(String(v));
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(900);
+      }
+      if (!(await visible(page, '.mp-back-to'))) failures.push(`${label}: no "Back to" after 5 right in the warm-up`);
+      else {
+        await page.click('.mp-back-to');
+        await page.waitForSelector('.math-play');
+        const title = (await page.locator('.drill-level').first().textContent()) ?? '';
+        if (!/Missing factor/.test(title)) failures.push(`${label}: "Back to" opened "${title}", not Missing factor`);
+      }
     }
   }
 
@@ -312,8 +413,9 @@ for (const size of SIZES) {
 await browser.close();
 stop();
 
+if (!examples) failures.push('no grade 2 to 5 skill opened with a worked example on its first visit');
 if (failures.length) {
   console.error(`${ENGINE}: Math and Spelling problems:\n  ` + [...new Set(failures)].join('\n  '));
   process.exit(1);
 }
-console.log(`${ENGINE}: played ${rounds} whole Math and Spelling rounds and opened ${skillsOpened} math skills at ${SIZES.length} sizes with no errors, stuck rounds, sideways scroll or hidden answer pads.`);
+console.log(`${ENGINE}: played ${rounds} whole Math and Spelling rounds and opened ${skillsOpened} math skills (${examples} with a worked example first) at ${SIZES.length} sizes with no errors, stuck rounds, sideways scroll or hidden answer pads.`);

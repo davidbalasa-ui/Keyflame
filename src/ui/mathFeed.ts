@@ -2,17 +2,20 @@
 // or the Just Play mix (a grade-and-stars climb badge on top, the skill changing each question).
 
 import { gradeAt, justAnswer, justPick, stepStars } from '../game/mathClimb';
-import { STORY_SHARE, storyFor } from '../game/mathSkills/stories/index';
+import { GEN_VERSION, buildProblem, newSeed, problemKind } from '../game/mathSeed';
+import { cleanGiven, needsHand, noteSticky, type HandRun } from '../game/stickySpots';
 import { activeDragon } from '../game/progress';
 import { SKILLS, gradeLabel, skillById } from '../game/mathSkills/catalog';
 import type { GradeId, MathSkill, Problem } from '../game/mathSkills/types';
+import { exampleFirst } from '../game/mathExample';
 import { FRESH_ROUND, FRESH_SKILLS, dueSkills, noteFresh } from '../game/keepFresh';
-import { levelFor, newRecord, noteSkillAnswer, type SkillRecord } from '../game/smartScore';
+import { addSkillSecs, levelFor, newRecord, noteSkillAnswer, type SkillRecord } from '../game/smartScore';
 import { today } from '../save/store';
 import { persist, profile } from './app';
 import { h, replay } from './dom';
 import { drillState } from './drillParts';
 import { scoreBar } from './screens/mathSkill';
+import { assignedTodo, flushSkillFlags } from './classMath';
 
 export interface MathFeed {
   /** True for Just Play: a mastered skill doesn't end the round. */
@@ -28,6 +31,12 @@ export interface MathFeed {
   next(o?: { stories?: boolean }): { problem: Problem; level: 0 | 1 | 2; tag: HTMLElement | null };
   /** A fresh problem from the same skill as now, after a wrong answer's steps. */
   again(o?: { stories?: boolean }): { problem: Problem; level: 0 | 1 | 2 };
+  /** A plain starter problem from the skill now on screen, for See an example (null before the first one). */
+  example(): Problem | null;
+  /** The skill of the problem on screen (null before the first one). */
+  skillId(): string | null;
+  /** True when this round should open with a worked example (a skill's first visit, grades 2 to 5). */
+  readonly firstLook?: boolean;
   /** The skill's SmartScore now (one picked skill only), for the finish card's climb. */
   score?(): number;
   /** Keep it fresh: the round ends after this many questions. */
@@ -35,13 +44,25 @@ export interface MathFeed {
   /** Keep it fresh: saves the round once, and gives the finish card's title and line. */
   wrapUp?(): { title: string; praise: string } | null;
   /** Scores the answer. `newGrade` is set when Just Play reached a grade for the first time. */
-  answer(right: boolean, hinted?: boolean): { masteredNow: boolean; newGrade: GradeId | null };
+  answer(right: boolean, hinted?: boolean, info?: AnswerInfo): { masteredNow: boolean; newGrade: GradeId | null };
 }
 
-/** A problem from the skill: now and then (Practice only) as a story from the kid's own dragon world. */
+/** The problem on screen and what the kid answered, so a miss can be noted as a sticky-spot sample. */
+export interface AnswerInfo {
+  problem: Problem;
+  given: string;
+}
+
+/** How each problem was built (skill, level, seed, story), kept beside it for sticky spots. */
+const built = new WeakMap<Problem, { skill: string; level: 0 | 1 | 2; seed: number; story: boolean }>();
+
+/** A problem from the skill, built from a fresh seed: now and then (Practice only) as a story from the kid's own dragon world. */
 function gen(skill: MathSkill, level: 0 | 1 | 2, stories = false): Problem {
-  const story = stories && Math.random() < STORY_SHARE ? storyFor(skill.id, Math.random, level, activeDragon(profile())) : null;
-  return story ?? skill.gen(Math.random, level);
+  const seed = newSeed();
+  const b = buildProblem(skill.id, level, seed, stories, activeDragon(profile()));
+  const problem = b?.problem ?? skill.gen(Math.random, level);
+  built.set(problem, { skill: skill.id, level, seed, story: !!b?.story });
+  return problem;
 }
 
 const recFor = (id: string): SkillRecord => {
@@ -65,6 +86,9 @@ export function skillFeed(skillId: string): MathFeed {
     grade: () => skill.grade,
     next: (o) => ({ ...make(o), tag: null }),
     again: make,
+    example: () => skill.gen(Math.random, 0),
+    skillId: () => skill.id,
+    firstLook: exampleFirst(skill.grade, rec.n),
     score: () => rec.s,
     answer(right, hinted = false) {
       const res = noteSkillAnswer(rec, right, today(), hinted);
@@ -103,7 +127,7 @@ export function justFeed(): MathFeed | null {
     head: badge.el,
     grade: () => (skill ? skill.grade : gradeAt(c.x)),
     next(o) {
-      const pick = justPick(c, st.skills ?? {}, st.assigned?.items ?? [], Math.random);
+      const pick = justPick(c, st.skills ?? {}, assignedTodo(profile()), Math.random);
       skill = pick.skill;
       level = pick.level;
       persist();
@@ -111,6 +135,8 @@ export function justFeed(): MathFeed | null {
       return { problem: gen(skill, level, o?.stories), level, tag };
     },
     again: (o) => ({ problem: gen(skill, level, o?.stories), level }),
+    example: () => (skill ? skill.gen(Math.random, 0) : null),
+    skillId: () => skill?.id ?? null,
     answer(right, hinted = false) {
       const res = noteSkillAnswer(recFor(skill.id), right, today(), hinted);
       const { newGrade } = justAnswer(c, right);
@@ -159,6 +185,8 @@ export function freshFeed(): MathFeed | null {
       return { problem: gen(skill, 2, o?.stories), level: 2, tag };
     },
     again: (o) => ({ problem: gen(skill, 2, o?.stories), level: 2 }),
+    example: () => (at >= 0 ? skill.gen(Math.random, 0) : null),
+    skillId: () => (at >= 0 ? skill.id : null),
     answer(right) {
       const t = tally.get(skill.id)!;
       t.asked++;
@@ -187,7 +215,53 @@ export function freshFeed(): MathFeed | null {
 
 /** Picks the feed for a screen: 'just' is the Just Play mix, 'fresh' is Keep it fresh (each falls back to a skill). */
 export const feedFor = (src: string): MathFeed =>
-  (src === 'just' ? justFeed() : src === 'fresh' ? freshFeed() : null) ?? skillFeed(skillById(src)?.id ?? SKILLS[0].id);
+  timed((src === 'just' ? justFeed() : src === 'fresh' ? freshFeed() : null) ?? skillFeed(skillById(src)?.id ?? SKILLS[0].id));
+
+/**
+ * Wraps a feed to note, per answer: practice time per skill (from the problem showing to its
+ * answer, at most 30 s; smartScore.addSkillSecs), sticky-spot misses with the question's seed,
+ * and "needs a hand" moments. Then tells the wing (classMath.flushSkillFlags) when one starts.
+ */
+function timed(f: MathFeed): MathFeed {
+  let shown = Date.now();
+  const runs = new Map<string, HandRun>();
+  const mark = <T,>(x: T): T => ((shown = Date.now()), x);
+  return {
+    ...f,
+    next: (o) => mark(f.next(o)),
+    again: (o) => mark(f.again(o)),
+    answer(right, hinted, info) {
+      const id = f.skillId();
+      const rec = id ? recFor(id) : null;
+      if (rec) addSkillSecs(rec, (Date.now() - shown) / 1000);
+      const run = id ? (runs.get(id) ?? { missRow: 0, startScore: rec?.n ? rec.s : null, hints: 0 }) : null;
+      const res = f.answer(right, hinted, info);
+      const st = drillState(profile(), 'math');
+      let tell = false;
+      const meta = info ? built.get(info.problem) : undefined;
+      if (meta && info) {
+        const opts = info.problem.answer.kind === 'choice' ? info.problem.answer.options : undefined;
+        const sample = right ? null : { seed: meta.seed, lv: meta.level, story: meta.story, gv: GEN_VERSION, given: cleanGiven(info.given, opts) };
+        tell = noteSticky((st.sticky ??= {}), meta.skill, problemKind(info.problem, meta.level), right, sample, Date.now()) || tell;
+      }
+      if (id && run && rec) {
+        run.missRow = right ? 0 : run.missRow + 1;
+        if (hinted) run.hints++;
+        runs.set(id, run);
+        const why = needsHand(run, rec.s);
+        if (why && !(st.help && st.help.skill === id && Date.now() - st.help.at < 10 * 60e3)) {
+          st.help = { at: Date.now(), why, skill: id, unsent: true };
+          tell = true;
+        }
+      }
+      if (tell) {
+        persist();
+        void flushSkillFlags();
+      }
+      return res;
+    },
+  };
+}
 
 /** A quick "Grade 5!" over the game when Just Play climbs into a new grade. */
 export function gradeUp(host: HTMLElement, g: GradeId): void {

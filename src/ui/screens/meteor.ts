@@ -3,6 +3,7 @@
 // it. SmartScore moves exactly as in practice, so the game is real learning.
 // No game over screen: if the shield runs out, the wave just ends and you keep what you earned.
 
+import { lightChapters } from '../../game/questMap';
 import { answerText } from '../../game/mathSkills/num';
 import type { Problem } from '../../game/mathSkills/types';
 import { fallSeconds } from '../../game/meteorPace';
@@ -146,14 +147,14 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     window.setTimeout(() => (beam.hidden = true), 420);
   };
 
-  const onAnswer = (ok: boolean): void => {
+  const onAnswer = (ok: boolean, given = ''): void => {
     if (over || paused) return;
     paused = true;
     area.lock(true);
     answered++;
     tallyAnswer(tally, ok, afterSteps, run);
     afterSteps = false;
-    const res = feed.answer(ok);
+    const res = feed.answer(ok, false, { problem, given });
     if (res.newGrade) {
       sfx.fanfare();
       gradeUp(sky, res.newGrade);
@@ -221,7 +222,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     if (recorded || answered === 0) return null;
     recorded = true;
     st.meteorBest = Math.max(st.meteorBest ?? 0, waveScore);
-    const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, durationMs: Date.now() - started, bonus: masteredNow ? MASTERY_BONUS : undefined });
+    const reward = recordDrill(p, { mode: 'math', firstTry: right, retry: 0, answered, durationMs: Date.now() - started, bonus: masteredNow ? MASTERY_BONUS : undefined });
     persist();
     refreshEmbers();
     void flushSkillScores();
@@ -234,7 +235,9 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     const reward = settle();
     if (!reward) return back();
     const title = masteredNow ? 'Skill mastered! ⭐' : shields > 0 ? 'Nest defended!' : 'The shield needs a rest';
-    drillResult(root, p, 'math', { title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(src, back)), levels: back, praise: praiseLine(tally) });
+    const lit = lightChapters(p);
+    if (lit.length) persist();
+    drillResult(root, p, 'math', { lit, title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(src, back)), levels: back, praise: praiseLine(tally) });
     const extra = h('p', { class: 'md-result-line' }, `⭐ ${waveScore}   🔥 best combo ×${best}`);
     root.querySelector('.drill-result h2')?.after(extra);
   };

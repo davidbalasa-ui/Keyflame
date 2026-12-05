@@ -38,6 +38,13 @@ const check = (ok, what) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
   if (!ok) failures++;
 };
+/** Live then Progress reloads the teacher board. From the top of the page first: on a long board WebKit
+ * can scroll a tab under the sticky top bar, which then takes the tap. */
+const reloadBoard = async (pg) => {
+  await pg.evaluate(() => window.scrollTo(0, 0));
+  await pg.getByRole('tab', { name: 'Live' }).click();
+  await pg.getByRole('tab', { name: 'Progress' }).click();
+};
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
 
 const browser = await playwright[ENGINE].launch();
@@ -250,8 +257,7 @@ try {
     const n = await teacher.locator('.rider-table li:not(.rt-waiting):not(.rt-head) .rt-speed strong').allTextContents();
     if (n.length === 2 && n.every((t) => /^\d+$/.test(t))) break;
     await teacher.waitForTimeout(500);
-    await teacher.getByRole('tab', { name: 'Live' }).click();
-    await teacher.getByRole('tab', { name: 'Progress' }).click();
+    await reloadBoard(teacher);
   }
   const speeds = await teacher.locator('.rider-table li:not(.rt-waiting):not(.rt-head) .rt-speed strong').allTextContents();
   check(speeds.length === 2 && speeds.every((t) => /^\d+$/.test(t)), `Progress shows each rider's speed (${speeds.join(', ')})`);
@@ -266,15 +272,49 @@ try {
   await teacher.click('.rider-sheet >> text=Done');
   await teacher.waitForSelector('.rt-name strong:has-text("Ava R")');
   check(true, 'renaming a student shows in the list');
-  // The teacher assigns a math skill and spelling words; the list is checked before it's saved.
-  await teacher.locator('.tms-grades').getByRole('button', { name: 'Grade 3' }).click();
-  await teacher.click('.tms-picker .tms-skill >> nth=0');
-  const assigned = await teacher.locator('.tms-picker .tms-skill >> nth=0 >> strong').textContent();
-  await teacher.fill('.tms-words', 'Cloud, shout mouth 12');
-  check(/2 words?|3 words/.test(await teacher.locator('.tms-panel .fine[role=status] >> nth=1').textContent()), 'the spelling list says how many words it kept');
-  await teacher.click('.tms-save');
+  // Goals: a whole-class math goal with a target and a day, one goal only for Ava, and spelling words.
+  const newGoal = async () => {
+    await teacher.click('.tg-new');
+    await teacher.waitForSelector('.tg-editor:not([hidden])');
+  };
+  await newGoal();
+  // Standards (teacher only): codes show in the picker, and a code start finds skills in any grade.
+  await teacher.locator('.tg-editor .seg-btn', { hasText: 'Standards' }).click();
+  await teacher.fill('.tg-std-input', '4.NF');
+  const nf = await teacher.locator('.tg-editor .tms-picker .tms-std').allTextContents();
+  check(nf.length >= 5 && nf.every((t) => t.startsWith('4.NF')), `the standards filter finds grade 4 fraction skills (${nf.length})`);
+  if (SHOTS) await teacher.locator('.tg-editor').screenshot({ path: `${SHOTS}/8k-teacher-standards.png` }).catch(() => undefined);
+  await teacher.fill('.tg-std-input', '');
+  await teacher.locator('.tg-editor .seg-btn', { hasText: 'Standards' }).click();
+  await teacher.locator('.tg-editor .tms-grades').getByRole('button', { name: 'Grade 3' }).click();
+  await teacher.click('.tg-editor .tms-picker .tms-skill >> nth=0');
+  const assigned = await teacher.locator('.tg-editor .tms-picker .tms-skill >> nth=0 >> strong').textContent();
+  await teacher.locator('.tg-targets').getByRole('button', { name: '70', exact: true }).click();
+  await teacher.click('.tg-days .seg-btn >> nth=1');
+  await teacher.click('.tg-save');
   await teacher.waitForSelector('.tms-panel >> text=Saved.');
-  check(true, `the teacher assigned "${assigned.trim()}" and three spelling words`);
+  await newGoal();
+  await teacher.locator('.tg-editor .tms-grades').getByRole('button', { name: 'Grade 3' }).click();
+  await teacher.click('.tg-editor .tms-picker .tms-skill >> nth=1');
+  const avaOnly = await teacher.locator('.tg-editor .tms-picker .tms-skill >> nth=1 >> strong').textContent();
+  await teacher.locator('.tg-who').getByRole('button', { name: 'Pick students' }).click();
+  check((await teacher.locator('.tg-save').isDisabled()), 'a goal for picked students needs at least one student');
+  await teacher.locator('.tg-editor .tg-kid', { hasText: 'Ava' }).click();
+  await teacher.click('.tg-save');
+  await teacher.waitForFunction(() => document.querySelectorAll('.tg-goal').length === 2, null, { timeout: 5000 });
+  await newGoal();
+  await teacher.locator('.tg-editor .seg-btn', { hasText: 'Spelling words' }).click();
+  await teacher.fill('.tg-editor .tms-words', 'Cloud, shout mouth 12');
+  check(/3 words/.test(await teacher.locator('.tg-editor .tms-words + small').textContent()), 'the spelling list says how many words it kept');
+  await teacher.click('.tg-save');
+  await teacher.waitForFunction(() => document.querySelectorAll('.tg-goal').length === 3, null, { timeout: 5000 });
+  const whoText = await teacher.locator('.tg-goal summary').allTextContents();
+  check(whoText.some((t) => /Ava/.test(t)) && whoText.filter((t) => /Whole class/.test(t)).length === 2, `the goal list says who each goal is for (${whoText.length} goals)`);
+  await teacher.click('.tg-new');
+  await teacher.locator('.tg-who').getByRole('button', { name: 'Pick students' }).click();
+  if (SHOTS) await teacher.locator('.tg-editor').screenshot({ path: `${SHOTS}/8g-teacher-new-goal.png` }).catch(() => undefined);
+  await teacher.locator('.tg-editor .btn', { hasText: 'Cancel' }).click();
+  check(true, `the teacher set goals: "${assigned.trim()}" to 70 for the class, "${avaOnly.trim()}" for Ava, and three spelling words`);
   for (const [w, hgt, name] of [[820, 1180, '8c-teacher-progress-ipad'], [412, 860, '8d-teacher-progress-phone']]) {
     await teacher.setViewportSize({ width: w, height: hgt });
     await teacher.waitForTimeout(200);
@@ -309,11 +349,16 @@ try {
   await mathTab.goto(`http://localhost:${PORT}/math/`);
   await mathTab.waitForSelector('.grade-tab.tab-class.on', { timeout: 6000 });
   const kidSkill = await mathTab.locator('.class-skills .skill-tile strong').allTextContents();
-  check(kidSkill.length === 1 && kidSkill[0] === assigned.trim(), `the kid sees the assigned skill under From your teacher (${kidSkill.join(', ')})`);
+  check(kidSkill.length === 1 && kidSkill[0] === assigned.trim(), `Ben sees only the class goal's skill, not Ava's (${kidSkill.join(', ')})`);
+  check(/Get to 70/.test(await mathTab.locator('.goal-card .goal-target').first().textContent()), 'the kid sees the target');
+  check(/^For /.test((await mathTab.locator('.goal-card .goal-day').first().textContent()) ?? ''), 'the kid sees the day as plain words');
+  await shot(mathTab, '8f-phone-goals');
   await mathTab.click('.class-skills .skill-tile');
   await mathTab.click('.pick-practice');
   await mathTab.waitForSelector('.skill-play');
-  for (let i = 0; i < 3; i++) {
+  // A skill's first visit (grades 2 to 5) opens with a worked example: step through it.
+  for (let i = 0; i < 8 && (await mathTab.locator('.mp-ex-next').count()); i++) await mathTab.click('.mp-ex-next');
+  for (let i = 0; i < 4; i++) {
     const choices = await mathTab.locator('.mp-choice').count();
     if (choices) await mathTab.click('.mp-choice >> nth=0');
     else {
@@ -327,15 +372,122 @@ try {
   await mathTab.waitForSelector('.drill-result');
   let scored = 0;
   for (let i = 0; i < 12 && !scored; i++) {
-    await teacher.getByRole('tab', { name: 'Live' }).click();
-    await teacher.getByRole('tab', { name: 'Progress' }).click();
-    await teacher.waitForSelector('.tms-skill-result', { timeout: 5000 });
-    await teacher.click('.tms-skill-result summary');
-    scored = await teacher.locator('.tms-skill-result .tms-kids li').count();
+    await reloadBoard(teacher);
+    const goal = teacher.locator('.tg-goal', { hasText: assigned.trim() }).first();
+    await goal.waitFor({ timeout: 5000 });
+    if (!(await goal.evaluate((d) => d.open))) await goal.locator('summary').click();
+    scored = await goal.locator('.tg-table tbody tr', { hasText: 'Ben' }).locator('.tg-cell.low, .tg-cell.mid, .tg-cell.done').count();
     if (!scored) await teacher.waitForTimeout(1000);
   }
-  check(scored === 1, 'the teacher sees the kid’s SmartScore on the assigned skill');
-  await shot(teacher, '8e-teacher-math');
+  check(scored === 1, 'the teacher’s goal board shows Ben’s SmartScore on the class goal');
+  if (SHOTS) await teacher.locator('.tms-panel').screenshot({ path: `${SHOTS}/8e-teacher-goals.png` }).catch(() => undefined);
+  // Ben missed that kind of question 3 times: the teacher sees a sticky spot with the very question
+  // rebuilt from its seed, and that Ben could use a hand right now.
+  let spot = 0;
+  for (let i = 0; i < 12 && !spot; i++) {
+    await reloadBoard(teacher);
+    spot = await teacher.locator('.ts-spot', { hasText: assigned.trim() }).count();
+    if (!spot) await teacher.waitForTimeout(1000);
+  }
+  check(spot === 1, 'the teacher sees Ben’s sticky spot on the class goal skill');
+  check(/3\.OA\.C\.7 .* of \d+ reached/.test((await teacher.locator('.tg-std-report').textContent()) ?? ''), 'the standards report lists the goal’s standard with how many reached it');
+  const spotEl = teacher.locator('.ts-spot', { hasText: assigned.trim() }).first();
+  await spotEl.locator('summary').first().click();
+  check(/Ben said 1/.test(await spotEl.textContent()) && /Answer \d/.test(await spotEl.textContent()), 'the sticky spot shows the question, Ben’s answer and the right one');
+  await spotEl.getByText('Show the steps').click();
+  check(await spotEl.locator('.ts-steps li').first().isVisible(), 'Show the steps opens the worked steps');
+  await teacher.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await teacher.waitForTimeout(1500);
+  check(await teacher.locator('.ts-spot', { hasText: assigned.trim() }).first().locator('.ts-steps li').first().isVisible().catch(() => false), 'an open sticky spot and its steps stay open when the board refreshes');
+  check(/Ben/.test((await teacher.locator('.ts-help').textContent()) ?? ''), 'the teacher sees Ben could use a hand');
+  // Class review from the sticky spot: the same skill on the board, answer and steps on a tap.
+  await spotEl.locator('.ts-review').click();
+  await teacher.waitForSelector('.cr-overlay .cr-card');
+  check(/Question 1/.test(await teacher.locator('.cr-count').textContent()), 'Review with the class opens a question on the board');
+  await teacher.click('.cr-show');
+  check((await teacher.locator('.cr-answer .cr-ans').count()) === 1, 'Show answer reveals the answer and steps');
+  if (SHOTS) await teacher.screenshot({ path: `${SHOTS}/8n-class-review.png` });
+  await teacher.click('.cr-next');
+  check(/Question 2/.test(await teacher.locator('.cr-count').textContent()), 'Next question builds a new one');
+  check(!/Ben|Ava/.test((await teacher.locator('.cr-overlay').textContent()) ?? ''), 'the board shows no names');
+  await teacher.locator('.cr-head').getByRole('button', { name: 'Change' }).click();
+  await teacher.fill('.cr-own-q', 'What is 6 groups of 7?');
+  await teacher.fill('.cr-own-a', '42');
+  await teacher.click('.cr-own-go');
+  check(/6 groups of 7/.test(await teacher.locator('.cr-own-card').textContent()), 'the teacher’s own question shows on the board');
+  await teacher.click('.cr-close');
+  check((await teacher.locator('.cr-overlay').count()) === 0, 'Close leaves Class review');
+  // Printouts: a class page and a page per student.
+  await teacher.click('.tg-print');
+  await teacher.waitForSelector('.print-sheet .tp-page', { timeout: 5000 });
+  check((await teacher.locator('.print-sheet .tp-kid').count()) >= 2, 'Print makes a class page and one page per student');
+  if (SHOTS) await teacher.locator('.print-sheet').screenshot({ path: `${SHOTS}/8o-teacher-print.png` }).catch(() => undefined);
+  await teacher.locator('.print-bar').getByRole('button', { name: 'Close' }).click();
+  // The kid's class tab shows one shared number for the week, never per kid.
+  await mathTab.goto(`http://localhost:${PORT}/math/`);
+  await mathTab.waitForSelector('.class-week:not([hidden])', { timeout: 6000 }).catch(() => {});
+  check(/Our class solved \d+ this week/.test((await mathTab.locator('.class-week').textContent().catch(() => '')) ?? ''), 'Ben sees how many his class solved this week');
+  if (SHOTS) {
+    await teacher.locator('.ts-help').screenshot({ path: `${SHOTS}/8i-teacher-hand.png` });
+    await teacher.locator('.ts-panel').screenshot({ path: `${SHOTS}/8j-teacher-sticky.png` });
+  }
+  // Check-in: Ben skips through all four areas; he sees "Start here" skills, and the teacher sees
+  // his row and turns his next 3 skills into a goal for him alone.
+  await mathTab.goto(`http://localhost:${PORT}/math/`);
+  await mathTab.click('.check-in-btn');
+  await mathTab.click('.grade-chip >> nth=2');
+  for (let i = 0; i < 45 && !(await mathTab.locator('.check-in-done').count()); i++) {
+    await mathTab.click('.wu-skip', { timeout: 3000 }).catch(() => {});
+    await mathTab.waitForTimeout(420);
+  }
+  check((await mathTab.locator('.ci-skill').count()) >= 1, 'after the check-in Ben sees skills to start with, and no grade band');
+  check(!/Grade \d/.test((await mathTab.locator('main').textContent()) ?? ''), 'the kid’s check-in result shows no grade');
+  if (SHOTS) await shot(mathTab, '8l-phone-checkin-done');
+  let ciRow = 0;
+  for (let i = 0; i < 12 && !ciRow; i++) {
+    await reloadBoard(teacher);
+    ciRow = await teacher.locator('.tc-table tbody tr', { hasText: 'Ben' }).count();
+    if (!ciRow) await teacher.waitForTimeout(1000);
+  }
+  check(ciRow === 1, 'the teacher sees Ben’s check-in');
+  const goalsBefore = await teacher.locator('.tg-goal').count();
+  await teacher.locator('.tc-table tbody tr', { hasText: 'Ben' }).locator('.tc-make').click();
+  await teacher.waitForFunction((n) => document.querySelectorAll('.tg-goal').length === n + 1, goalsBefore, { timeout: 8000 }).catch(() => {});
+  check((await teacher.locator('.tg-goal').count()) === goalsBefore + 1, 'one tap turns Ben’s next skills into a goal for him');
+  await reloadBoard(teacher);
+  await teacher.waitForSelector('.tc-table tbody tr', { timeout: 8000 }).catch(() => {});
+  check(/Goal made/.test((await teacher.locator('.tc-table tbody tr', { hasText: 'Ben' }).locator('.tc-make').textContent().catch(() => '')) ?? ''), 'after a reload the check-in still shows Ben’s goal as made');
+  if (SHOTS) await teacher.locator('.tc-panel').screenshot({ path: `${SHOTS}/8m-teacher-checkins.png` }).catch(() => undefined);
+
+  // Spelling: Ben plays the class list (spelling every word wrong); the teacher sees his misses.
+  await mathTab.goto(`http://localhost:${PORT}/spelling/`);
+  await mathTab.waitForSelector('.rt-class-btn', { timeout: 6000 });
+  await mathTab.click('.rt-class-btn');
+  for (let step = 0; step < 160 && !(await mathTab.locator('.drill-result').count()); step++) {
+    if (await mathTab.locator('.rt-start:visible').count()) await mathTab.click('.rt-start', { timeout: 2000 }).catch(() => {});
+    else if (await mathTab.locator('.spell-peek:visible', { hasText: 'Ready' }).count()) await mathTab.locator('.spell-peek', { hasText: 'Ready' }).click({ timeout: 2000 }).catch(() => {});
+    else if (await mathTab.locator('.drill-next:not([hidden]):visible').count()) await mathTab.locator('.drill-next:not([hidden]):visible').first().click({ timeout: 2000 }).catch(() => {});
+    else if (await mathTab.locator('.tile-pad:visible button:not([disabled])').count()) await mathTab.locator('.tile-pad:visible button:not([disabled])').first().click({ timeout: 2000 }).catch(() => {});
+    else if (await mathTab.locator('.tp-enter:visible').count()) {
+      // Wrong on purpose, tapped on the letter pad like a kid.
+      for (const k of ['z', 'q']) await mathTab.locator('.tp-key:visible', { hasText: new RegExp(`^${k}$`) }).first().click({ timeout: 2000 }).catch(() => {});
+      await mathTab.locator('.tp-enter:visible').first().click({ timeout: 2000 }).catch(() => {});
+    }
+    await mathTab.waitForTimeout(350);
+  }
+  check((await mathTab.locator('.drill-result').count()) === 1, 'Ben finished a round of the class spelling words');
+  let missesShown = '';
+  for (let i = 0; i < 12 && !/[1-9]/.test(missesShown); i++) {
+    await reloadBoard(teacher);
+    const sg = teacher.locator('.tg-goal', { hasText: 'cloud' }).first();
+    await sg.waitFor({ timeout: 5000 });
+    if (!(await sg.evaluate((d) => d.open))) await sg.locator('summary').click();
+    missesShown = ((await sg.locator('.tg-table tbody tr', { hasText: 'Ben' }).locator('td').last().textContent().catch(() => '')) ?? '');
+    if (!/[1-9]/.test(missesShown)) await teacher.waitForTimeout(1000);
+  }
+  check(/[1-9]/.test(missesShown), `the teacher sees Ben's spelling misses on the class words (${missesShown})`);
+  check((await teacher.locator('.tg-goal', { hasText: 'cloud' }).first().locator('.tg-missed li').count()) > 0, 'the spelling board lists the words missed most');
+  if (SHOTS) await teacher.locator('.tg-goal', { hasText: 'cloud' }).first().screenshot({ path: `${SHOTS}/8h-teacher-spelling.png` }).catch(() => undefined);
   await teacher.getByRole('tab', { name: 'Live' }).click();
   // Back to the wing lobby, still in the class.
   await phone.goto(`http://localhost:${PORT}/`);
@@ -438,8 +590,7 @@ try {
   await scan.click('.class-chip');
   await scan.waitForTimeout(600);
   await shot(scan, '9c-ipad-qr-joined');
-  await teacher.getByRole('tab', { name: 'Live' }).click();
-  await teacher.getByRole('tab', { name: 'Progress' }).click();
+  await reloadBoard(teacher);
   await rowCount(teacher, 3, 3);
   check(true, 'the teacher sees the scanned badge join');
 
@@ -533,6 +684,8 @@ try {
 } catch (e) {
   const where = String(e.stack ?? '').split('\n').find((l) => l.includes('check-classroom')) ?? '';
   check(false, `${String(e.message ?? e).split('\n')[0]} ${where.trim()}`);
+  // Playwright's call log says why a tap never landed (hidden, moving, or covered by another element).
+  console.log(String(e.message ?? e).split('\n').slice(1, 14).join('\n'));
   // Where every device was when it stopped.
   for (const [i, pg] of pages.entries()) await shot(pg, `fail-${i}`).catch(() => undefined);
 }

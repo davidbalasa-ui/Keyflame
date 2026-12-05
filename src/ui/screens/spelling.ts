@@ -15,36 +15,17 @@ import { go, persist, profile } from '../app';
 import { button, h, keepFocus, replay, svg } from '../dom';
 import { BOX_DAYS } from '../../game/drill';
 import { ROUND_SIZE, drillState, letterPad, roundDots } from '../drillParts';
-import { refreshAssignments } from '../classMath';
+import { flushWordResults, refreshAssignments } from '../classMath';
+import { noteGoalWord } from '../../game/goals';
 import { finishBar } from '../finishBar';
 import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { sfx } from '../sound';
 import { powerDragon, runeSvg } from '../spellFx';
 import { hub, refreshEmbers, topBar } from './hub';
 
-/** True when this browser can read words out loud. */
-export const canSpeak = (): boolean => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
-
-let voice: SpeechSynthesisVoice | null | undefined;
-function pickVoice(): SpeechSynthesisVoice | null {
-  if (voice !== undefined) return voice;
-  const all = speechSynthesis.getVoices();
-  if (!all.length) return null;
-  voice = all.find((v) => v.lang === 'en-US' && v.localService) ?? all.find((v) => v.lang.startsWith('en') && v.localService) ?? all.find((v) => v.lang.startsWith('en')) ?? null;
-  return voice;
-}
-
-/** Says a word slowly. Safari only allows the first one from a tap, which is how every round starts. */
-export function sayWord(word: string): void {
-  if (!canSpeak()) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(word);
-  u.lang = 'en-US';
-  u.rate = 0.8;
-  const v = pickVoice();
-  if (v) u.voice = v;
-  speechSynthesis.speak(u);
-}
+export { canSpeak, sayWord } from '../speech';
+import { canSpeak, sayWord, speak as speak2 } from '../speech';
+import { SPELL_SENTENCES } from '../../content/spellSentences';
 
 const THEME = ['theme-spelling', 'theme-rune'];
 
@@ -158,6 +139,7 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
   drawClass();
   let live = true;
   void refreshAssignments(p, () => live && drawClass());
+  void flushWordResults();
   const trickyBtn = button(h('span', {}, '📜 My tricky words', h('small', { class: 'rt-count' }, String(st.tricky?.length ?? 0))), () => (sfx.click(), go(trickyScreen)), 'btn ghost rt-tricky-btn');
 
   root.append(
@@ -338,6 +320,11 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
       timer = window.setTimeout(() => (q().kind === 'fix' ? showWrong() : hideWord()), 1400);
     }, 'btn ghost spell-peek');
   // On a Hear it word the button pulses, in case the browser kept quiet on its own.
+  // 🗣 In a sentence: the word, then one short sentence with it (tower words only; never shown).
+  const sentenceBtn = (): HTMLElement[] => {
+    const line = SPELL_SENTENCES[word()];
+    return speak && line ? [button(h('span', {}, '🗣 In a sentence'), () => (sfx.click(), speak2(`${word()}. ${line}`, 0.85)), 'btn ghost spell-sentence')] : [];
+  };
   const hearBtn = (pulse = false): HTMLButtonElement => button(h('span', {}, '🔊 Hear it'), () => (sfx.click(), say()), `btn spell-hear${pulse ? ' pulse' : ''}`);
 
   // Unscramble: tap tiles in any order to build the word; ⌫ takes the last one back. When every
@@ -419,19 +406,19 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     note.textContent = '';
     drawSlots();
     if (k === 'hear') {
-      tools.replaceChildren(hearBtn(true), peekBtn());
+      tools.replaceChildren(hearBtn(true), ...sentenceBtn(), peekBtn());
       say();
     } else if (k === 'look') {
       look();
     } else if (k === 'fix') {
       showWrong();
-      tools.replaceChildren(...(speak ? [hearBtn()] : []));
+      tools.replaceChildren(...(speak ? [hearBtn(), ...sentenceBtn()] : []));
       note.textContent = 'Spell it right';
       say();
     } else {
       used = (q().tiles ?? []).map(() => false);
       placed = [];
-      tools.replaceChildren(...(speak ? [hearBtn()] : []));
+      tools.replaceChildren(...(speak ? [hearBtn(), ...sentenceBtn()] : []));
       drawTiles();
       say();
     }
@@ -463,7 +450,10 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     // A peek is help, not a miss: the word just doesn't move up this time.
     const boxBefore = st.log[word()]?.b ?? 0;
     const dueBefore = st.log[word()]?.d;
-    if (counts || tries > 1 || !helped) noteSpell(st, word(), q().kind, counts);
+    if (counts || tries > 1 || !helped) {
+      noteSpell(st, word(), q().kind, counts);
+      noteGoalWord(st, word(), false);
+    }
     const after = st.log[word()];
     const kept = counts && !!after && after.b > 0 && (after.b > boxBefore || after.d !== dueBefore);
     if (kept && after) {
@@ -503,6 +493,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     if (tries === 1) {
       tallyAnswer(tally, false, false, run);
       noteSpell(st, w, q().kind, false);
+      noteGoalWord(st, w, true);
       note.textContent = '';
       gotIt.hidden = false;
       hold(true);
@@ -545,6 +536,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     const reward = recordDrill(p, { mode: 'spelling', firstTry, retry, durationMs: Date.now() - started });
     const runes = noteRunes(st, activeDragon(p));
     persist();
+    void flushWordResults();
     refreshEmbers();
     return { reward, runes };
   };

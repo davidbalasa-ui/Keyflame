@@ -7,7 +7,9 @@ import { riderLabel } from '../../game/wing';
 import { activeDragon } from '../../game/progress';
 import { lastPlayed, lastPlayedText, lessonsPassed, personalBests, recentAccuracy, recentSessions } from '../../game/riderStats';
 import { weakKeys } from '../../engine/typing';
-import type { Profile } from '../../save/store';
+import { today, type Profile } from '../../save/store';
+import { weekSummary } from '../../game/weekSummary';
+import { skillById } from '../../game/mathSkills/catalog';
 import { go, profile, saveData } from '../app';
 import { lineChart } from '../charts';
 import { button, h, pct, svg } from '../dom';
@@ -111,6 +113,26 @@ function avatar(p: Profile): HTMLElement {
 
 const famStat = (value: string, label: string): HTMLElement => h('div', { class: 'fam-stat' }, h('strong', {}, value), h('small', {}, label));
 
+/** This week, from this device only: minutes per mode, math skills, words known, one talk prompt. */
+function weekBlock(p: Profile): HTMLElement {
+  const w = weekSummary(p, today());
+  const parts = [
+    w.minutes.typing ? `${w.minutes.typing} min typing` : '',
+    w.minutes.math ? `${w.minutes.math} min math` : '',
+    w.minutes.spelling ? `${w.minutes.spelling} min spelling` : '',
+  ].filter(Boolean);
+  const mastered = w.mastered.map((id) => skillById(id)?.title).filter(Boolean);
+  return h(
+    'div',
+    { class: 'fam-week' },
+    h('h3', {}, 'This week'),
+    h('p', {}, parts.length ? `${parts.join(' · ')} · on ${w.days} day${w.days === 1 ? '' : 's'}` : 'Nothing played yet this week.'),
+    w.practised ? h('p', {}, `Math: ${w.practised} skill${w.practised === 1 ? '' : 's'} practised${mastered.length ? ` · ⭐ ${mastered.slice(0, 3).join(', ')}${mastered.length > 3 ? ` and ${mastered.length - 3} more` : ''}` : ''}`) : null,
+    w.wordsKnown ? h('p', {}, `Spelling: ${w.wordsKnown} word${w.wordsKnown === 1 ? '' : 's'} known`) : null,
+    h('p', { class: 'fam-talk' }, '💬 Ask: ', h('em', {}, w.prompt)),
+  );
+}
+
 function riderCard(p: Profile, open: boolean, toggle: () => void): HTMLElement {
   const best = personalBests(p);
   const acc = recentAccuracy(p);
@@ -142,6 +164,7 @@ function riderCard(p: Profile, open: boolean, toggle: () => void): HTMLElement {
       famStat(String(best.streak), 'Day streak'),
       famStat(String(Math.round(p.totals.minutes)), 'Minutes'),
     ),
+    weekBlock(p),
     !open && recent.length >= 2 ? lineChart(recent.map((r) => r.wpm), { label: `${riderLabel(p)}: recent speed`, unit: ' WPM', compact: true }) : null,
     open ? h('div', { class: 'fam-detail' }, ...progressCharts(p), weak.length ? h('p', { class: 'tricky' }, 'Tricky keys: ', ...weak.map((k) => h('kbd', {}, k.toUpperCase()))) : null) : null,
   );
