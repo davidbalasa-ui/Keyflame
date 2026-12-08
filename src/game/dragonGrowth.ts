@@ -26,3 +26,9 @@ export function growthProgress(points: number): number {
   if (lv >= MAX_GROWTH) return 1;
   return (points - pointsFor(lv)) / (pointsFor(lv + 1) - pointsFor(lv));
 }
+
+/** Points still needed for the next level, or null when the dragon is fully grown. */
+export function toNextGrowth(points: number): number | null {
+  const lv = growthLevel(points);
+  return lv >= MAX_GROWTH ? null : pointsFor(lv + 1) - points;
+}

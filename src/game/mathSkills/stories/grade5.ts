@@ -101,7 +101,7 @@ export const STORIES5: Record<string, Story> = {
   'g5-coord': (r, _lv, c) => {
     const x = int(r, 0, 10);
     const y = int(r, 0, 10);
-    return { text: `The map shows where ${c.name} hid a treasure. Type x, then y, split by a comma (3,5).`, visual: { kind: 'grid', points: [{ x, y, label: '💎' }], size: 10 }, answer: { kind: 'pair', a: x, b: y }, steps: [`Go across first: ${x}. Then up: ${y}.`, `(${x}, ${y})`] };
+    return { text: `The map shows where ${c.name} hid a treasure. Type x, then y, split by a comma (3,5).`, visual: { kind: 'grid', points: [{ x, y, label: 'gem' }], size: 10 }, answer: { kind: 'pair', a: x, b: y }, steps: [`Go across first: ${x}. Then up: ${y}.`, `(${x}, ${y})`] };
   },
   'g5-units': (r, _lv, c) => {
     const [big, small, k] = pick(r, [['m', 'cm', 100], ['km', 'm', 1000], ['kg', 'g', 1000], ['L', 'mL', 1000]] as const);

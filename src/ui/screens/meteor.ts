@@ -298,9 +298,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     const title = masteredNow ? 'Skill mastered! ⭐' : shields > 0 ? 'Nest defended!' : 'The shield needs a rest';
     const lit = lightChapters(p);
     if (lit.length) persist();
-    drillResult(root, p, 'math', { lit, title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(src, back)), levels: back, praise: praiseLine(tally) });
-    const extra = h('p', { class: 'md-result-line' }, `⭐ ${waveScore}   🔥 best combo ×${best}`);
-    root.querySelector('.drill-result h2')?.after(extra);
+    drillResult(root, p, 'math', { lit, title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(src, back)), levels: back, praise: praiseLine(tally), tile: { icon: '☄️', value: String(waveScore), label: 'Score' } });
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {
