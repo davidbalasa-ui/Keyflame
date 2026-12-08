@@ -3,6 +3,7 @@
 // Geometry: pick a skill, then play Meteor Defense or Practice toward a SmartScore of 100.
 // Just Play (top button): tap a grade, a 10-question warm-up, then a mix that keeps climbing.
 
+import { factsSky } from '../factsSky';
 import { MATH_LEVELS, factById, factText, isRight, levelProgress, mathLevel, suggestedMathLevel } from '../../game/math';
 import { noteAnswer, pickRound } from '../../game/drill';
 import { drillPoints, recordDrill } from '../../game/progress';
@@ -316,6 +317,7 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
 
   const dots = roundDots(ids.length);
   const meter = growthMeter(p, 'math');
+  const sky = factsSky(p, ids.length);
   const question = h('span', { class: 'mq-text' });
   const answer = h('span', { class: 'mq-answer', 'aria-live': 'polite' });
   const card = h('div', { class: 'drill-card math-card' }, question, h('span', { class: 'mq-eq', 'aria-hidden': 'true' }, '='), answer);
@@ -360,12 +362,14 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
       dots.mark(i, first ? 'first' : 'retry');
       meter.update(drillPoints(firstTry, retry));
       card.classList.add('right');
+      sky.right(i + 1);
       sfx.coin();
       advanceTimer = window.setTimeout(advance, 650);
       return;
     }
     sfx.miss();
     replay(card, 'shake');
+    sky.miss();
     if (tries === 1) {
       noteAnswer(st.log, f.id, false);
       typed = '';
@@ -413,7 +417,7 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
 
   root.append(
     topBar(() => go(mathHome), 'Math'),
-    h('main', { class: 'drill-play math-play' }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, level.label), dots.el, meter.el), card, note, next, numberPad(onKey)),
+    h('main', { class: 'drill-play math-play facts-play' }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, level.label), dots.el, meter.el), sky.el, card, note, next, numberPad(onKey)),
   );
   document.body.classList.add('drill-fit', 'theme-math');
   begin();
