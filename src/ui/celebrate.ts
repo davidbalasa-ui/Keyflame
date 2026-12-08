@@ -16,6 +16,27 @@ export interface RewardCard {
   note?: string;
   /** Extra class for colour accents. */
   tone?: 'ember' | 'warm' | 'gold' | 'egg' | 'grow';
+  /** The egg's own card (warmth, ready to hatch): it always keeps its place on the results. */
+  slot?: 'egg';
+  /** How big a moment this is. The biggest one is shown; the others fold behind "+N more". */
+  rank?: number;
+}
+
+/** Most reward cards shown at once: embers, the one best thing, and the egg. */
+export const MAX_REWARDS = 3;
+
+/**
+ * Which reward cards to show right away and which to fold behind "+N more": the first card
+ * (embers), the egg's card, and the biggest of the rest. Nothing is ever dropped.
+ */
+export function pickRewards<T extends { slot?: 'egg'; rank?: number }>(rewards: T[]): { shown: T[]; more: T[] } {
+  if (rewards.length <= MAX_REWARDS) return { shown: rewards, more: [] };
+  const keep = new Set<T>([rewards[0]]);
+  const egg = rewards.slice(1).find((r) => r.slot === 'egg');
+  if (egg) keep.add(egg);
+  const byRank = rewards.slice(1).filter((r) => r !== egg).sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
+  for (const r of byRank) if (keep.size < MAX_REWARDS) keep.add(r);
+  return { shown: rewards.filter((r) => keep.has(r)), more: rewards.filter((r) => !keep.has(r)) };
 }
 
 export interface CelebrationInfo {
@@ -26,12 +47,15 @@ export interface CelebrationInfo {
   /** Personal best before this race (0 = none yet). */
   prevBest: number;
   newBest: boolean;
-  /** Short lines under the banner, such as "You beat Cinderfang!". */
+  /** One short, true line about what the rider did (see raceLine). */
   lines: string[];
+  /** A photo finish in words, such as "You beat Cinderfang by a wingtip". */
+  gap?: string | null;
+  /** The rival's kind word after the race. */
+  rivalLine?: { name: string; text: string } | null;
   rewards: RewardCard[];
-  /** The player's dragon, which swoops across the screen. */
+  /** The player's dragon, which reacts to the result on the card. */
   dragonArt?: string;
-  trailColors?: string[];
   /** Anything else to show under the rewards, such as the fun fact card. */
   extra?: HTMLElement | null;
   actions: HTMLElement;
@@ -182,7 +206,7 @@ export function celebration(info: CelebrationInfo): HTMLElement {
   const banner = top3
     ? h('div', { class: `cel-banner tier-${tier}` }, h('span', { class: 'cel-ord' }, ord.slice(0, -2), h('sup', {}, ord.slice(-2))), ' Place!')
     : h('div', { class: `cel-banner tier-${tier}` }, 'Great flying!');
-  const sub = h('p', { class: 'cel-sub' }, top3 ? `${ord} of ${info.racers} racers` : `You finished ${ord} of ${info.racers}. Keep practicing and you’ll climb!`);
+  const sub = h('p', { class: 'cel-sub' }, `${ord} of ${info.racers} racers`, info.gap ? h('span', { class: 'cel-gap' }, info.gap) : null);
 
   const max = Math.max(30, Math.ceil(Math.max(info.wpm, info.prevBest) / 10) * 10 + 10);
   const dial = wpmDial(max, info.prevBest);
@@ -191,7 +215,13 @@ export function celebration(info: CelebrationInfo): HTMLElement {
   const trophy = h('div', { class: `cel-trophy tier-${tier}` });
   trophy.innerHTML = trophySvg(tier);
 
-  const cards = info.rewards.map((r, i) => {
+  // My dragon reacts to the result, with the trophy small beside it: a win loop for 1st,
+  // a proud nod for 2nd and 3rd, a determined shake after that.
+  const react = info.place === 1 ? 'win' : top3 ? 'nod' : 'shake';
+  const hero = info.dragonArt ? h('div', { class: `cel-dragon react-${react}` }, h('div', { class: 'cel-dragon-art', html: info.dragonArt }), trophy) : trophy;
+
+  const picked = pickRewards(info.rewards);
+  const cards = [...picked.shown, ...picked.more].map((r, i) => {
     const valueEl = h('strong', { class: `cel-value${typeof r.value === 'number' ? '' : ' text'}` }, typeof r.value === 'number' ? `${r.prefix ?? '+'}0` : r.value);
     const card = h(
       'div',
@@ -201,26 +231,38 @@ export function celebration(info: CelebrationInfo): HTMLElement {
       h('span', { class: 'cel-reward-title' }, r.title),
       r.note ? h('small', { class: 'cel-reward-note' }, r.note) : null,
     );
-    return { card, valueEl, reward: r };
+    return { card, valueEl, reward: r, folded: picked.more.includes(r) };
   });
+  const shownCards = cards.filter((c) => !c.folded);
+  const foldedCards = cards.filter((c) => c.folded);
+  // The rest of the rewards wait behind one small button, so the card stays short.
+  const moreBtn = foldedCards.length
+    ? button(`+${foldedCards.length} more`, () => {
+        for (const c of foldedCards) {
+          c.card.classList.add('in');
+          if (typeof c.reward.value === 'number') c.valueEl.textContent = `${c.reward.prefix ?? '+'}${c.reward.value}`;
+        }
+        moreBtn!.replaceWith(...foldedCards.map((c) => c.card));
+      }, 'btn ghost small cel-more')
+    : null;
 
   const actions = h('div', { class: 'cel-actions' }, info.actions);
   const skipHint = h('p', { class: 'cel-skip fine' }, 'Tap to skip');
-  const swoop = info.dragonArt && !calm ? h('div', { class: 'cel-swoop', html: info.dragonArt }) : null;
 
   const panel = h(
     'div',
     { class: 'cel-panel' },
     banner,
     sub,
-    h('div', { class: 'cel-hero' }, trophy, dialWrap),
-    ...info.lines.map((l) => h('p', { class: 'cel-line' }, l)),
-    cards.length ? h('div', { class: 'cel-rewards' }, ...cards.map((c) => c.card)) : null,
+    h('div', { class: 'cel-hero' }, hero, dialWrap),
+    ...info.lines.slice(0, 1).map((l) => h('p', { class: 'cel-line' }, l)),
+    info.rivalLine ? h('p', { class: 'cel-rival' }, h('strong', {}, `${info.rivalLine.name}: `), `“${info.rivalLine.text}”`) : null,
+    cards.length ? h('div', { class: 'cel-rewards' }, ...shownCards.map((c) => c.card), moreBtn) : null,
     info.extra ?? null,
     actions,
     skipHint,
   );
-  const overlay = h('div', { class: `celebrate tier-${tier}${calm ? ' calm' : ''}`, role: 'dialog', 'aria-label': top3 ? `${ord} place` : 'Race finished' }, h('div', { class: 'cel-rays' }), swoop, panel);
+  const overlay = h('div', { class: `celebrate tier-${tier}${calm ? ' calm' : ''}`, role: 'dialog', 'aria-label': top3 ? `${ord} place` : 'Race finished' }, h('div', { class: 'cel-rays' }), panel);
 
   // Timeline. Every step can be skipped at once by tapping.
   const stops: Array<() => void> = [];
@@ -253,7 +295,7 @@ export function celebration(info: CelebrationInfo): HTMLElement {
     overlay.classList.add('done');
     dial.set(info.wpm);
     for (const c of cards) if (typeof c.reward.value === 'number') c.valueEl.textContent = `${c.reward.prefix ?? '+'}${c.reward.value}`;
-    const last = cards[cards.length - 1]?.card;
+    const last = moreBtn?.isConnected ? moreBtn : shownCards[shownCards.length - 1]?.card;
     requestAnimationFrame(() => {
       if (last) showAboveBar(last);
       peekFact();
@@ -269,13 +311,14 @@ export function celebration(info: CelebrationInfo): HTMLElement {
     const hidden = (): boolean => fact.getBoundingClientRect().top + 24 > actions.getBoundingClientRect().top;
     if (!hidden()) return;
     const chip = button('💡 Fact', () => showAboveBar(fact), 'btn ghost small fin-chip cel-fact-peek', { 'aria-label': 'Did you know? Show the fact' });
-    const book = actions.querySelector('.fin-factbook');
-    const ownRow = book ? null : h('div', { class: 'fin-chips' }, chip);
-    if (book) book.replaceWith(chip);
+    // The chip joins the row of chips that is already there (beside "More"), or makes its own.
+    const row = actions.querySelector('.fin-chips');
+    const ownRow = row ? null : h('div', { class: 'fin-chips' }, chip);
+    if (row) row.prepend(chip);
     else actions.prepend(ownRow!);
     const onScroll = (): void => {
       if (hidden()) return;
-      if (book) chip.replaceWith(book);
+      if (row) chip.remove();
       else ownRow!.remove();
       overlay.removeEventListener('scroll', onScroll);
     };
@@ -283,18 +326,7 @@ export function celebration(info: CelebrationInfo): HTMLElement {
   };
 
   const start = (): void => {
-    if (!calm) {
-      let swoopT = 0;
-      field = attachField(overlay, (f, dt) => {
-        // Fire trail behind the swooping dragon.
-        if (!swoop || swoopT > 2200) return;
-        swoopT += dt;
-        const a = swoop.getBoundingClientRect();
-        const b = overlay.getBoundingClientRect();
-        if (a.right < b.left || a.left > b.right) return;
-        f.emit(a.left - b.left + a.width * 0.08, a.top - b.top + a.height * 0.62, { count: 3, colors: info.trailColors ?? TIER_COLORS.gold, kind: 'ember', vx: -160, spread: 60, size: 9, life: 0.8 });
-      });
-    }
+    if (!calm) field = attachField(overlay);
     if (info.place === 1) sfx.fanfare();
     else if (top3) sfx.win();
     else sfx.cheer();
@@ -307,7 +339,7 @@ export function celebration(info: CelebrationInfo): HTMLElement {
       burst(trophy, 30);
       stops.push(countUp(calm ? 1 : 1300, info.wpm, (v) => dial.set(v), () => info.newBest && !calm && burst(dialWrap, 40)));
     });
-    cards.forEach((c, i) => {
+    shownCards.forEach((c, i) => {
       later(1100 + i * 380, () => {
         c.card.classList.add('in');
         showAboveBar(c.card);
@@ -319,7 +351,7 @@ export function celebration(info: CelebrationInfo): HTMLElement {
         }
       });
     });
-    later(1300 + cards.length * 380, () => {
+    later(1300 + shownCards.length * 380, () => {
       finishAll();
     });
   };

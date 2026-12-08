@@ -1,12 +1,12 @@
 import { buildRaceText } from '../../content/lessons';
 import { eggMeter } from '../eggMeter';
 import { playLaunch } from '../launch';
-import { COURSES, courseById, type Course } from '../../game/courses';
+import { COURSES, courseById, todaySky, type Course } from '../../game/courses';
 import { TRIBES, dragonSvg, eggSvg, stageFor, type Stage, type TribeId } from '../../game/dragons';
 import { RIVAL_BONUS, activeDragon, capitalsKnown, hidesHints, perkText, perkTribe, eggProgress, courseUnlocked, factsUnlocked, ghostProgress, ghostSpeeds, isTouch, keysToHatch, raceLetters, recordFact, recordRace, rivalSpeed } from '../../game/progress';
 import { FACTS, READING_LEVEL_LABEL, TOPIC_LABEL, factById, pickFact, type ReadingLevel } from '../../content/facts';
 import { computeWpm, weakKeys } from '../../engine/typing';
-import { applyRaceKey, finishTime, flapFor, newRaceState, perkTuning } from '../../game/raceRules';
+import { SURGE_FROM, applyRaceKey, closeFinish, finishTime, flapFor, newPlaceTracker, newRaceState, ordinal, perkTuning, raceLine, rivalProgress, stepPlaces } from '../../game/raceRules';
 import { UNITS } from '../../content/lessons';
 import { go, inputMode, persist, profile } from '../app';
 import { button, h, pct, replay, svg } from '../dom';
@@ -60,8 +60,6 @@ interface Racer {
   /** Small per-racer wobble so ghosts don't move like robots. */
   phase: number;
   rival?: boolean;
-  /** The "Your best" ghost: a pacer to chase, not a racer, so it never takes a place. */
-  pacer?: boolean;
 }
 
 const GHOST_NAMES: Array<{ name: string; tribe: TribeId; palette: number }> = [
@@ -173,6 +171,34 @@ export function liveRace(courseId: string, live: LiveRace) {
   return (root: HTMLElement): (() => void) => run(root, courseById(courseId), live);
 }
 
+/** A perk as a small icon chip. Its full sentence opens on tap and closes by itself. */
+function perkChip(text: string): { chip: HTMLElement; full: HTMLElement } {
+  const full = h('p', { class: 'perk-full fine', hidden: true }, text);
+  let timer = 0;
+  const chip = h('button', { type: 'button', class: 'perk-chip', 'aria-label': text, 'aria-expanded': 'false', tabindex: -1 }, '✨');
+  // Like the keyboard toggle: a click never keeps focus, so typing never presses it by accident.
+  chip.addEventListener('mousedown', (e) => e.preventDefault());
+  chip.addEventListener('click', () => {
+    full.hidden = !full.hidden;
+    chip.setAttribute('aria-expanded', String(!full.hidden));
+    chip.blur();
+    clearTimeout(timer);
+    if (!full.hidden) timer = window.setTimeout(() => ((full.hidden = true), chip.setAttribute('aria-expanded', 'false')), 5000);
+  });
+  return { chip, full };
+}
+
+/** Results buttons beyond the main three sit behind one "More" chip. */
+function moreChips(extras: Array<HTMLElement | null>): HTMLElement[] {
+  const rest = extras.filter((e): e is HTMLElement => !!e);
+  if (!rest.length) return [];
+  const more = button('⋯ More', () => {
+    rest.forEach((b) => b.classList.add('fin-chip'));
+    more.replaceWith(...rest);
+  }, 'btn ghost small fin-more', { 'aria-expanded': 'false' });
+  return [more];
+}
+
 function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   const p = profile();
   const me = activeDragon(p);
@@ -210,16 +236,33 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     id: c.id,
     el: makeLane(c.name, c.look?.tribe ?? 'emberback', c.look?.palette ?? 0, c.look?.stage ?? 'young', 'classmate', c.look?.skin, c.look?.marking ?? 0, c.look?.stars ?? 0),
   }));
-  if (best > 0 && !live) {
-    ghosts.push({ name: 'Your best', wpm: best, phase: 4.2, pacer: true, el: makeLane('Your best', me?.tribe ?? 'emberback', me?.palette ?? 0, 'adult', 'ghost-best', me?.skin, me?.marking) });
-  }
-  const meEl = makeLane(me ? me.name : 'You', me?.tribe ?? 'emberback', me?.palette ?? 0, me ? stageFor(me.xp) : 'hatchling', 'you', me?.skin, me?.marking, me?.stars);
+  const myStage: Stage = me ? stageFor(me.xp) : 'hatchling';
+  const myTribe: TribeId = me?.tribe ?? 'emberback';
+  const meEl = makeLane(me ? me.name : 'You', myTribe, me?.palette ?? 0, myStage, 'you', me?.skin, me?.marking, me?.stars);
+  // "Your best" is a faint marker gliding along my own lane: something to chase, not a racer.
+  // (It used to be a fifth full-size dragon, which made dragons overlap on an upright iPad.)
+  const bestMark = best > 0 && !live ? h('div', { class: 'racer best-mark', 'aria-hidden': 'true' }, h('span', { class: 'best-flag' }, 'Best')) : null;
+  if (bestMark) meEl.before(bestMark);
+  // The rival's speech bubble rides on its dragon: "Hey!" when passed, one line when it surges.
+  const rivalEl = ghosts.find((g) => g.rival)?.el ?? null;
+  const bubble = rivalEl ? h('span', { class: 'rival-say', 'aria-hidden': 'true' }) : null;
+  if (bubble) rivalEl!.append(bubble);
+  let bubbleTimer = 0;
+  const rivalSays = (text: string, nearLine: boolean): void => {
+    if (!bubble) return;
+    bubble.textContent = text;
+    // Near the finish line the bubble sits behind the rival, so it is never cut off.
+    bubble.classList.toggle('behind', nearLine);
+    bubble.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = window.setTimeout(() => bubble.classList.remove('show'), 1500);
+  };
   // Spelling Power 4 gives the rider's dragon a rune trail. Only the colors change, never speed.
   if (hasPower(me, 'trail')) trailOf.set(meEl, RUNE_TRAIL);
 
   const fx = new ParticleField();
   fx.enabled = !p.settings.reducedMotion;
-  const sky = h('div', { class: `sky sky-${course.id}` }, h('div', { class: 'layer sun' }), h('div', { class: 'layer clouds' }), h('div', { class: 'layer clouds-near' }), fx.canvas, h('div', { class: 'layer mountains' }), h('div', { class: 'layer hills' }), h('div', { class: 'layer speed-lines' }), h('div', { class: 'finish-line' }), lanes);
+  const sky = h('div', { class: `sky sky-${course.id}` }, h('div', { class: 'layer sun' }), h('div', { class: `layer sky-today today-${todaySky()}` }), h('div', { class: 'layer clouds' }), h('div', { class: 'layer clouds-near' }), fx.canvas, h('div', { class: 'layer mountains' }), h('div', { class: 'layer hills' }), h('div', { class: 'layer speed-lines' }), h('div', { class: 'finish-line' }), lanes);
   // The month's season paints the sky; the course keeps its own hills and peaks.
   const skyColors = seasonAt()?.sky ?? course.sky;
   sky.style.background = `linear-gradient(180deg, ${skyColors[0]} 0%, ${skyColors[1]} 45%, ${skyColors[2]} 100%)`;
@@ -236,7 +279,10 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   const meter = h('div', { class: 'flame-meter' }, h('span', {}));
   // Class races leave the egg out: the class track already crowds the head.
   const egg = live ? eggMeter(null) : eggMeter(p);
-  const stats = h('div', { class: 'live-stats' });
+  // My place right now, then speed and accuracy. Each part is written only when it changes.
+  const placeChip = h('span', { class: 'place-chip wait' }, '1st');
+  const statsText = h('span', {});
+  const stats = h('div', { class: 'live-stats' }, placeChip, statsText);
   const track = h('div', { class: 'track' }, sky, countdown);
   // On computers the track takes the height the typing panel leaves and shares it between the lanes (class races can have many).
   track.style.setProperty('--lanes', String(lanes.children.length));
@@ -246,6 +292,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   let raceStart = 0;
   let finishMs = 0;
   const st = newRaceState();
+  let dashes = 0;
+  let surged = false;
   let raf = 0;
   let bgOffset = 0;
   let lastFrame = performance.now();
@@ -258,6 +306,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   const measure = (): void => {
     fxBox = fx.canvas.getBoundingClientRect();
     for (const el of trailOf.keys()) boxes.set(el, el.getBoundingClientRect());
+    if (bestMark) boxes.set(bestMark, bestMark.getBoundingClientRect());
   };
   // Where a racer's tail is, in the particle canvas's coordinates.
   const tailOf = (el: HTMLElement): { x: number; y: number; w: number; h: number } => {
@@ -288,6 +337,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     input,
     showKeyboard: p.settings.showKeyboard,
     hideHints: hidesHints(me),
+    // Less to read mid-race: the glowing key stays, the "Next: ..." sentence is for lessons.
+    quietHint: true,
     enabled: () => started && !finished,
     onKey: (res) => {
       const dashed = applyRaceKey(st, res, tune, myProgress());
@@ -297,6 +348,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
         replay(meEl, 'wobble-once');
       }
       if (dashed) {
+        dashes++;
         sfx.dash();
         const t = tailOf(meEl);
         const colors = trailOf.get(meEl) ?? CONFETTI;
@@ -322,6 +374,44 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     if (el.style.transform !== move) el.style.transform = move;
   };
 
+  // Live places: who is ahead of me, looked at once a frame. In a class race the chip shows
+  // only when every classmate has a lane, so it can never disagree with the results.
+  const rivals = ghosts;
+  const placed = live ? (live.racers === classmates.length + 1 ? classmates.length : 0) : rivals.length;
+  const places = newPlaceTracker(placed);
+  const others: number[] = new Array(placed).fill(0);
+  /** The race settles for a moment before places are called, so the standing start is quiet. */
+  const PLACES_FROM_MS = 1500;
+  let shownPlace = 0;
+  let lastPassSound = 0;
+  let lastPassedSound = 0;
+  const showPlace = (n: number, pop = true): void => {
+    if (n === shownPlace || !placed) return;
+    shownPlace = n;
+    placeChip.textContent = ordinal(n);
+    placeChip.classList.remove('wait');
+    placeChip.classList.toggle('lead', n === 1);
+    if (pop) replay(placeChip, 'flip');
+  };
+  const lookAtPlaces = (now: number, mine: number): void => {
+    const first = shownPlace === 0;
+    const ch = stepPlaces(places, mine, others);
+    // The rival is always the first ghost.
+    if (rivalEl && ch.passed.includes(0)) rivalSays(r.lines.passed, others[0] > 0.6);
+    if (ch.passed.length) {
+      const t = tailOf(meEl);
+      fx.emit(t.x + t.w * 0.85, t.y - t.h * 0.15, { count: 18, colors: ['#fff3bf', '#ffd43b', '#ffffff'], kind: 'spark', vx: 80, spread: 220, size: 5, life: 0.6 });
+      if (now - lastPassSound > 250) {
+        lastPassSound = now;
+        sfx.pass();
+      }
+    } else if (ch.passedBy.length && now - lastPassedSound > 1500) {
+      lastPassedSound = now;
+      sfx.passed();
+    }
+    showPlace(ch.place, !first);
+  };
+
   const frame = (now: number): void => {
     const dt = now - lastFrame;
     lastFrame = now;
@@ -331,10 +421,27 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     measure();
     if (started && !finished) {
       const t = now - raceStart;
-      for (const g of ghosts) place(g.el, Math.min(1, ghostProgress(g.wpm, t, len) + 0.004 * Math.sin(t / 900 + g.phase)), dt);
-      for (const c of classmates) place(c.el, live!.progress(c.id, now), dt);
-      place(meEl, myProgress(), dt);
-      live?.report(myProgress(), t);
+      const mine = myProgress();
+      let k = 0;
+      for (const g of ghosts) {
+        // The rival surges once mid-race and eases back: drama only, its finish time never moves.
+        const at = Math.min(1, (g.rival ? rivalProgress(g.wpm, t, len) : ghostProgress(g.wpm, t, len)) + 0.004 * Math.sin(t / 900 + g.phase));
+        if (k < placed) others[k++] = at;
+        place(g.el, at, dt);
+        if (g.rival && !surged && ghostProgress(g.wpm, t, len) >= SURGE_FROM) {
+          surged = true;
+          rivalSays(r.lines.surge, false);
+        }
+      }
+      if (bestMark) place(bestMark, ghostProgress(best, t, len), dt);
+      for (const c of classmates) {
+        const at = live!.progress(c.id, now);
+        if (k < placed) others[k++] = at;
+        place(c.el, at, dt);
+      }
+      place(meEl, mine, dt);
+      live?.report(mine, t);
+      if (placed && t > PLACES_FROM_MS) lookAtPlaces(now, mine);
       // Wings beat faster the faster you type.
       // A few steps only: each change restyles every shape of the dragon, so a smooth
       // change (a new value nearly every frame) made the browser redo it constantly.
@@ -342,7 +449,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       if (flap !== shownFlap) meEl.style.setProperty('--flap', (shownFlap = flap));
       egg.update(view.session.correct);
       const line = `${Math.round(raceWpm(now))} WPM · ${pct(view.session.accuracy())} accuracy`;
-      if (stats.textContent !== line) stats.textContent = line;
+      if (statsText.textContent !== line) statsText.textContent = line;
       bgOffset += (0.02 + view.session.rollingWpm(now) / 600) * dt;
       const bg = `${(-bgOffset).toFixed(1)}px`;
       for (const m of movers) m.style.setProperty('--bg', bg);
@@ -356,7 +463,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       place(meEl, 1, dt);
       // Ghosts settle where they were when you crossed the line, so anyone who beat you
       // is shown past it and the track agrees with the place on the results.
-      for (const g of ghosts) place(g.el, ghostProgress(g.wpm, finishMs, len), dt);
+      for (const g of ghosts) place(g.el, g.rival ? rivalProgress(g.wpm, finishMs, len) : ghostProgress(g.wpm, finishMs, len), dt);
+      if (bestMark) place(bestMark, ghostProgress(best, finishMs, len), dt);
       for (const c of classmates) place(c.el, live!.progress(c.id, now), dt);
     }
     fx.step(dt);
@@ -375,6 +483,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       clearInterval(cd);
       countEl.textContent = 'Fly!';
       sfx.fly();
+      sfx.roar(myStage, myTribe);
       stopLaunch();
       started = true;
       raceStart = performance.now();
@@ -392,19 +501,21 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     const myMs = endAt - raceStart;
     finishMs = myMs;
     const sum: SessionSummary = { ...view.session.summary(endAt), wpm: raceWpm(endAt), durationMs: myMs };
-    // A ghost beats you only if it would have crossed the line first. "Your best" is only a
-    // pacer: losing to your own best never costs a place.
-    const racers = ghosts.filter((g) => !g.pacer);
+    // A ghost beats you only if it would have crossed the line first. ("Your best" is only a
+    // marker on your own lane: losing to your own best never costs a place.)
+    const racers = ghosts;
     const ahead = racers.filter((g) => finishTime(g.wpm, len) < myMs);
     const placeNum = live ? live.place(myMs) : ahead.length + 1;
     const beatRival = !live && !ahead.some((g) => g.rival);
+    // The header now shows the finish: the same place and the same speed, rounded the same way, as the results.
+    showPlace(placeNum, false);
+    statsText.textContent = `${Math.round(sum.wpm)} WPM · ${pct(sum.accuracy)} accuracy`;
     // A tap keyboard race switches to 'keyboard' if real keys were used, so records stay fair.
     const typedWith = view.input;
     const prevBest = isTouch(typedWith) ? p.totals.bestTouchWpm : p.totals.bestWpm;
     const before = earnedIds(p);
     // Earlier speeds on the same kind of input, newest first, for the "faster than usual" reward.
     const prevWpms = p.races.filter((x) => isTouch(x.input) === isTouch(typedWith)).map((x) => x.wpm);
-    const lettersBefore = raceLetters(p, typedWith).size;
     const reward = recordRace(p, sum, placeNum, { input: typedWith, courseId: live ? 'class' : course.id, beatRival });
     countPlay('race', p);
     const better = payImprovements(p, sum, prevWpms);
@@ -415,6 +526,13 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     persist();
     refreshEmbers();
     sfx.finish();
+    // My dragon has the last word: a small roar for a win, a chirp otherwise.
+    window.setTimeout(() => (placeNum === 1 ? sfx.roar(myStage, myTribe) : sfx.chirp(myStage, myTribe)), 220);
+    // A rival within a wingtip at the line: the pause before the results becomes a photo finish.
+    const calm = p.settings.reducedMotion || document.body.classList.contains('reduced-motion');
+    const close = live ? null : closeFinish(myMs, racers.map((g) => ({ name: g.name, ms: finishTime(g.wpm, len) })));
+    const gapLine = close ? (close.won ? `You beat ${close.name} ${close.words}` : `${close.name} was ahead ${close.words}`) : null;
+    if (close && !calm) track.append(h('div', { class: 'photo-finish' }, h('strong', {}, 'Photo finish!'), h('small', {}, gapLine)));
     {
       const { w } = fx.size;
       const t = tailOf(meEl);
@@ -425,27 +543,23 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     // Each ember is shown once: the champion bonus has its own card, so the Embers card leaves it out.
     const rivalBonus = reward.rivalFirstWin ? RIVAL_BONUS : 0;
     const rewards: RewardCard[] = [{ art: flameSvg(), title: 'Embers', value: reward.embers - rivalBonus, tone: 'ember' }];
-    if (reward.rivalFirstWin) rewards.push({ art: crownSvg(), title: `${r.name} beaten!`, value: 'Champion!', note: `+${RIVAL_BONUS} bonus embers`, tone: 'gold' });
+    if (reward.rivalFirstWin) rewards.push({ art: crownSvg(), title: `${r.name} beaten!`, value: 'Champion!', note: `+${RIVAL_BONUS} bonus embers`, tone: 'gold', rank: 9 });
     if (reward.warmthAdded && p.nest) {
       const ready = eggProgress(p) >= 1;
-      rewards.push({ art: eggSvg(p.nest.tribe, eggProgress(p), p.nest.seed), title: ready ? 'Ready to hatch!' : 'Egg warmth', value: reward.warmthAdded, note: ready ? 'Tap 🐣 Hatch! below' : `${keysToHatch(p)} more ${keysToHatch(p) === 1 ? 'key' : 'keys'} to hatch`, tone: 'warm' });
+      rewards.push({ art: eggSvg(p.nest.tribe, eggProgress(p), p.nest.seed), title: ready ? 'Ready to hatch!' : 'Egg warmth', value: reward.warmthAdded, note: ready ? 'Tap 🐣 Hatch! below' : `${keysToHatch(p)} more ${keysToHatch(p) === 1 ? 'key' : 'keys'} to hatch`, tone: 'warm', slot: 'egg' });
     }
-    for (const c of reward.seasonDone ?? []) rewards.push({ art: medalSvg('gold', '🌟'), title: 'Season challenge', value: `+${CHALLENGE_EMBERS}`, note: c.text, tone: 'gold' });
-    for (const b of better) rewards.push({ art: improvementArt(b), title: improvementTitle(b), value: b.embers, note: 'bonus embers', tone: 'gold' });
-    if (reward.newEgg) rewards.push({ art: eggSvg(reward.newEgg, 0, 5), title: `${TRIBES[reward.newEgg].name} egg`, value: 'New egg!', tone: 'egg' });
+    for (const c of reward.seasonDone ?? []) rewards.push({ art: medalSvg('gold', '🌟'), title: 'Season challenge', value: `+${CHALLENGE_EMBERS}`, note: c.text, tone: 'gold', rank: 5 });
+    for (const b of better) rewards.push({ art: improvementArt(b), title: improvementTitle(b), value: b.embers, note: 'bonus embers', tone: 'gold', rank: 4 });
+    if (reward.newEgg) rewards.push({ art: eggSvg(reward.newEgg, 0, 5), title: `${TRIBES[reward.newEgg].name} egg`, value: 'New egg!', tone: 'egg', rank: 8 });
     // One achievement gets its own card; several share one card so the results stay short.
-    if (fresh.length === 1) rewards.push({ art: medalSvg(fresh[0].medal, fresh[0].icon), title: `New title “${fresh[0].title}”`, value: 'Achievement!', note: fresh[0].how, tone: 'gold' });
-    else if (fresh.length > 1) rewards.push({ art: medalSvg(fresh[0].medal, '🏅'), title: 'New achievements', value: `+${fresh.length}`, note: 'See them in Progress', tone: 'gold' });
-    if (reward.grewTo && me) rewards.push({ art: dragonSvg(me.tribe, me.palette, reward.grewTo, '', me.skin, me.marking), title: `${me.name} grew!`, value: 'Grew up!', note: `Now a ${reward.grewTo} dragon`, tone: 'grow' });
+    if (fresh.length === 1) rewards.push({ art: medalSvg(fresh[0].medal, fresh[0].icon), title: `New title “${fresh[0].title}”`, value: 'Achievement!', note: fresh[0].how, tone: 'gold', rank: 6 });
+    else if (fresh.length > 1) rewards.push({ art: medalSvg(fresh[0].medal, '🏅'), title: 'New achievements', value: `+${fresh.length}`, note: 'See them in Progress', tone: 'gold', rank: 6 });
+    if (reward.grewTo && me) rewards.push({ art: dragonSvg(me.tribe, me.palette, reward.grewTo, '', me.skin, me.marking), title: `${me.name} grew!`, value: 'Grew up!', note: `Now a ${reward.grewTo} dragon`, tone: 'grow', rank: 7 });
 
     // The next course this rider has opened, if this isn't already the newest one.
     const harder = live ? null : COURSES.slice(COURSES.indexOf(course) + 1).find((c) => courseUnlocked(p, c.id)) ?? null;
-    const lines: string[] = [];
-    // Clean words and flame dashes push a racer ahead of the letters, so a race can end with
-    // a few words left. Say why, so it doesn't look like the game stopped taking keys.
-    if (!view.session.done) lines.push('🔥 Your flame dash flew you over the line early!');
-    if (!live && raceLetters(p, typedWith).size > lettersBefore) lines.push('You type fast! Your next races use more letters.');
-    if (!reward.rivalFirstWin && !beatRival && !live) lines.push(`${r.name} flies at about ${Math.round(rivalSpeed(course.id, input))} WPM. You’ll catch them!`);
+    // One true line about what the rider did in this race.
+    const lines = [raceLine({ latePasses: places.latePasses, passes: places.passes, bestStreak: view.session.bestStreak, dashes, early: !view.session.done })];
 
     const factCard = fact
       ? h(
@@ -467,33 +581,37 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       newBest: !!reward.newBest,
       lines,
       rewards,
-      dragonArt: dragonSvg(me?.tribe ?? 'emberback', me?.palette ?? 0, me ? stageFor(me.xp) : 'hatchling', 'flap', me?.skin, me?.marking),
-      trailColors: trailOf.get(meEl),
+      gap: gapLine,
+      // The rival always ends on a kind word.
+      rivalLine: live ? null : { name: r.name, text: r.lines.after },
+      dragonArt: dragonSvg(myTribe, me?.palette ?? 0, myStage, 'flap', me?.skin, me?.marking),
       extra: live ? h('div', {}, live.results(), factCard) : factCard,
       reducedMotion: p.settings.reducedMotion,
       actions: live
         ? finishBar(button('🐉 Back to wing', () => live.back()), [], { nestGlow: !!reward.newEgg, keepPrimary: true })
-        : finishBar(harder && placeNum === 1 ? button(`▶ ${harder.name}`, () => go(race(harder.id))) : button('▶ Race again', () => go(race(course.id))), [
+        : finishBar(harder && placeNum === 1 ? button(`▶ ${harder.name}`, () => go(race(harder.id))) : button('▶ Race again', () => go(race(course.id))), moreChips([
             // A harder course is open: after a win it is the main button, otherwise it sits beside Race again.
             harder ? (placeNum === 1 ? button('↻ Race again', () => go(race(course.id)), 'btn ghost small') : button(`▶ ${harder.name}`, () => go(race(harder.id)), 'btn ghost small')) : null,
             button('🗺 Courses', () => go(raceMap), 'btn ghost small'),
-            fact ? button('📖 Fact Book', () => go(codex), 'btn ghost small fin-factbook') : null,
-          ], { nestGlow: !!reward.newEgg }),
+            fact ? button('📖 Fact Book', () => go(codex), 'btn ghost small') : null,
+          ]), { nestGlow: !!reward.newEgg }),
     });
     // Let the finish burst on the track play for a moment first.
     window.setTimeout(() => {
       if (root.isConnected) root.append(celebrate);
-    }, p.settings.reducedMotion ? 0 : 700);
+    }, calm ? 0 : 700);
   }
+
+  // The perk is a small chip in the head; its sentence shows only when the chip is tapped.
+  const perk = me ? perkChip(isStarglint(me) ? (hidesHints(me) ? 'Starglint’s special is on: no key hints!' : 'Starglint’s special is off. Turn it on in the nest.') : `${me.name}’s perk: ${perkText(me)}`) : null;
 
   root.append(
     topBar(() => (live ? live.back() : go(raceMap)), live ? 'Class' : 'Courses'),
     h(
       'main',
       { class: 'race' },
-      h('div', { class: 'race-head' }, h('h1', {}, course.name), stats, h('div', { class: 'race-meters' }, egg.el, h('div', { class: 'meter-wrap' }, h('small', {}, 'Flame dash'), meter))),
+      h('div', { class: 'race-head' }, h('div', { class: 'race-title' }, h('h1', {}, course.name), perk?.chip ?? null), stats, h('div', { class: 'race-meters' }, egg.el, h('div', { class: 'meter-wrap' }, h('small', {}, 'Flame dash'), meter)), perk?.full ?? null),
       track,
-      me ? h('p', { class: 'fine perk-line' }, isStarglint(me) ? (hidesHints(me) ? 'Starglint’s special is on: no key hints!' : 'Starglint’s special is off. Turn it on in the nest.') : `${me.name}’s perk: ${perkText(me)}`) : null,
       view.el,
     ),
   );
@@ -512,6 +630,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     stopLaunch();
     cancelAnimationFrame(raf);
     clearInterval(cd);
+    clearTimeout(bubbleTimer);
     view.destroy();
     live?.leave();
   };

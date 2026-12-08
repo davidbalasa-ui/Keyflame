@@ -54,7 +54,6 @@
 .racer-art { width: 100%; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.3)); }
 .racer-name { position: absolute; left: 18%; bottom: 0; z-index: 1; font-size: 11px; background: rgba(0, 0, 0, 0.45); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
 .racer.you .racer-name { background: var(--gold); color: #1b1536; font-weight: 600; }
-.racer.ghost-best { opacity: 0.55; }
 .racer.dashing .racer-art { animation: dash 0.6s ease-out; }
 .racer.wobble-once .racer-art { animation: wobble 0.3s; }
 .countdown {
@@ -127,3 +126,92 @@
 .modal-egg { width: 90px; margin: 0 auto; }
 .codex-paid { background: linear-gradient(135deg, rgba(255, 212, 59, 0.25), rgba(255, 122, 26, 0.2)); border: 2px solid var(--gold); border-radius: var(--radius); padding: 10px 14px; margin: 0; font-weight: 600; }
 
+
+/* Race feel: live place chip. Transform and opacity only (the race once froze Safari). */
+.place-chip {
+  display: inline-block; min-width: 2.6em; margin-right: 8px; padding: 0 8px; border-radius: 999px; text-align: center;
+  background: var(--bg-2); color: var(--text, #fff); font-weight: 700; border: 1px solid var(--line);
+}
+.place-chip.lead { background: var(--gold); color: #1b1536; border-color: var(--gold); }
+.place-chip.wait { visibility: hidden; }
+.place-chip.flip { animation: placeFlip 0.35s ease-out; }
+@keyframes placeFlip { 0% { transform: rotateX(90deg) scale(1); } 60% { transform: rotateX(0) scale(1.25); } 100% { transform: none; } }
+
+/* "Your best": a faint marker gliding along my own lane, not a fifth dragon. */
+.racer.best-mark { top: 0 !important; height: 100%; opacity: 0.6; pointer-events: none; }
+.best-mark::after { content: ''; position: absolute; right: 0; top: 14px; bottom: 2px; border-right: 2px dashed #fff; }
+.best-flag { position: absolute; right: 0; top: 0; font-size: 9px; line-height: 1.4; background: rgba(0, 0, 0, 0.45); border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+
+/* The rival's speech bubble. */
+.rival-say {
+  position: absolute; left: 84%; top: 14%; z-index: 2; padding: 1px 8px; border-radius: 10px 10px 10px 2px; white-space: nowrap; pointer-events: none;
+  background: #fff; color: #1b1536; font-size: 12px; font-weight: 700; opacity: 0; transform: scale(0.6); transform-origin: 0 100%;
+  transition: opacity 0.15s, transform 0.2s;
+}
+.rival-say.behind { left: auto; right: 90%; border-radius: 10px 10px 2px 10px; transform-origin: 100% 100%; }
+.rival-say.show { opacity: 1; transform: none; }
+
+/* Photo finish: a quick flash and two words while the results get ready. */
+.photo-finish {
+  position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  pointer-events: none; text-align: center; color: #fff; border-radius: var(--radius); overflow: hidden;
+}
+.photo-finish::before { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; animation: photoFlash 0.5s ease-out; }
+.photo-finish strong { position: relative; font-size: clamp(1.6rem, 7vw, 3rem); line-height: 1.1; text-shadow: 0 3px 0 var(--ember), 0 0 14px rgba(0, 0, 0, 0.5); animation: popIn 0.25s ease-out both; }
+.photo-finish small { position: relative; font-size: clamp(0.9rem, 3.4vw, 1.2rem); font-weight: 600; background: rgba(27, 21, 54, 0.7); border-radius: 999px; padding: 1px 12px; animation: popIn 0.25s 0.1s ease-out both; }
+@keyframes photoFlash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+
+/* The perk: a small chip beside the course name; its sentence opens only on tap. */
+.race-head { position: relative; }
+.race-title { display: flex; align-items: center; gap: 8px; }
+.perk-chip {
+  position: relative; flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--bg-2);
+  font-size: 14px; line-height: 1; cursor: pointer; color: inherit;
+}
+.perk-chip::after { content: ''; position: absolute; inset: -8px; }
+.perk-chip[aria-expanded='true'] { border-color: var(--gold); }
+.perk-full {
+  position: absolute; right: 0; top: 100%; z-index: 5; margin: 4px 0 0; padding: 6px 12px; max-width: min(92vw, 420px);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+.perk-full[hidden] { display: none; }
+
+/* Today's sky: one extra layer over the race sky, picked by the date. Translucent, so the
+   season's colours show through. Transform and opacity only, one element each. */
+.today-dusk { background: linear-gradient(180deg, rgba(255, 190, 120, 0) 35%, rgba(255, 170, 90, 0.5) 100%); }
+.today-aurora {
+  background: linear-gradient(100deg, rgba(94, 230, 168, 0) 10%, rgba(94, 230, 168, 0.4) 30%, rgba(151, 117, 250, 0.35) 50%, rgba(94, 230, 168, 0.3) 68%, rgba(94, 230, 168, 0) 88%);
+  bottom: 45%; filter: blur(10px); opacity: 0.7; animation: skyBreathe 7s ease-in-out infinite alternate;
+}
+.today-star {
+  inset: auto; top: 10%; left: 55%; width: 90px; height: 3px; border-radius: 3px; opacity: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff); animation: skyShoot 11s linear 2s infinite;
+}
+.today-rainbow {
+  inset: auto; left: 6%; top: 14%; width: min(58%, 420px); aspect-ratio: 2 / 1; opacity: 0.32; border-radius: 999px 999px 0 0 / 100% 100% 0 0;
+  background: radial-gradient(ellipse at 50% 100%, transparent 0 58%, #b197fc 59% 64%, #4dabf7 65% 70%, #69db7c 71% 76%, #ffd43b 77% 82%, #ff922b 83% 88%, #ff6b6b 89% 94%, transparent 95%);
+}
+.today-moons {
+  background-image: radial-gradient(circle at 46% 20%, rgba(255, 255, 255, 0.85) 0 15px, rgba(255, 255, 255, 0.18) 16px 24px, transparent 25px), radial-gradient(circle at 54% 36%, rgba(208, 191, 255, 0.8) 0 7px, rgba(208, 191, 255, 0.15) 8px 13px, transparent 14px);
+  background-repeat: no-repeat;
+}
+.today-lanterns {
+  background-image: radial-gradient(circle at 15% 30%, rgba(255, 212, 59, 0.9) 0 3px, rgba(255, 146, 43, 0.3) 4px 9px, transparent 10px), radial-gradient(circle at 38% 16%, rgba(255, 212, 59, 0.8) 0 2px, rgba(255, 146, 43, 0.28) 3px 7px, transparent 8px), radial-gradient(circle at 61% 34%, rgba(255, 212, 59, 0.9) 0 3px, rgba(255, 146, 43, 0.3) 4px 9px, transparent 10px), radial-gradient(circle at 80% 20%, rgba(255, 212, 59, 0.8) 0 2px, rgba(255, 146, 43, 0.28) 3px 7px, transparent 8px);
+  background-repeat: no-repeat; animation: skyFloat 6s ease-in-out infinite alternate;
+}
+.today-comet {
+  inset: auto; top: 14%; left: 38%; width: 120px; height: 6px; border-radius: 0 6px 6px 0; transform: rotate(14deg);
+  background: linear-gradient(90deg, rgba(165, 216, 255, 0), rgba(255, 255, 255, 0.9)); animation: skyBreathe 4s ease-in-out infinite alternate;
+}
+.today-beams {
+  inset: auto; top: calc(8% + 60px); right: calc(14% + 60px); width: 520px; height: 520px; margin: -260px -260px 0 0; opacity: 0.14; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 244, 200, 0.9) 0 6deg, transparent 6deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 68%); mask-image: radial-gradient(circle, #000 10%, transparent 68%);
+}
+@keyframes skyBreathe { from { opacity: 0.45; } to { opacity: 0.85; } }
+@keyframes skyFloat { from { transform: translateY(4px); } to { transform: translateY(-6px); } }
+@keyframes skyShoot { 0%, 90% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-24deg); } 92% { opacity: 1; } 100% { opacity: 0; transform: translate3d(-150px, 66px, 0) rotate(-24deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .sky-today, .place-chip.flip, .photo-finish::before, .photo-finish strong, .photo-finish small { animation: none; }
+  .rival-say { transition: none; }
+}
