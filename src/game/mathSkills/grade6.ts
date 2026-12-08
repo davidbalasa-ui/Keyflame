@@ -1,6 +1,6 @@
 // Grade 6 skills: ratios, rates, percents, dividing fractions, GCF and LCM, integers, expressions, one-step equations, area, statistics.
 
-import { choice, fracText, gcd, int, lcm, pick, show, simplify, tidy } from './num';
+import { choice, fracText, gcd, int, lcm, pick, plus, show, simplify, tidy } from './num';
 import type { MathSkill, Problem } from './types';
 
 const num = (value: number, steps: string[], text: string, big?: string, extra: Partial<Problem> = {}): Problem => ({ text, big, answer: { kind: 'num', value: tidy(value) }, steps, ...extra });
@@ -91,7 +91,7 @@ export const GRADE6: MathSkill[] = [
       const [a, b] = [int(r, 2, 9), int(r, 1, 20)];
       if (lv === 2) {
         const y = int(r, 1, 6);
-        return num(a * x - y * b, [`Put in x = ${x}, y = ${y}.`, `${a} × ${x} − ${y} × ${b} = ${a * x} − ${y * b}`, `${a * x - y * b}`], `Find the value when x = ${x} and y = ${y}.`, `${a}x − ${b}y`, { answer: { kind: 'num', value: a * x - y * b, keys: ['-'] } });
+        return num(a * x - y * b, [`Put in x = ${x}, y = ${y}.`, `${a} × ${x} − ${y} × ${b} = ${a * x} − ${y * b}`, show(a * x - y * b)], `Find the value when x = ${x} and y = ${y}.`, `${a}x${plus(-b, 'y')}`, { answer: { kind: 'num', value: a * x - y * b, keys: ['-'] } });
       }
       return num(a * x + b, [`Put in x = ${x}.`, `${a} × ${x} + ${b} = ${a * x + b}`], `Find the value when x = ${x}.`, `${a}x + ${b}`);
     },

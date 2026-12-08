@@ -7,7 +7,7 @@ import type { Story } from './world';
 const num = (value: number, steps: string[], text: string, extra: Partial<Problem> = {}): Problem => ({ text, answer: { kind: 'num', value }, steps, ...extra });
 
 const add = (a: number, b: number, what: string): string[] => [...columnSteps(a, b, '+'), `${a} + ${b} = ${a + b} ${what}`];
-const sub = (a: number, b: number, what: string): string[] => [...columnSteps(a, b, '−'), `${a} − ${b} = ${a - b} ${what}`];
+const sub = (a: number, b: number, what: string): string[] => [...columnSteps(a, b, '−'), `${a} − ${b} = ${a - b} ${a - b === 1 ? what.replace(/s$/, '') : what}`];
 
 export const STORIES2: Record<string, Story> = {
   'g2-add-1d': (r, lv, c) => {

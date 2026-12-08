@@ -54,12 +54,12 @@ export const STORIES3: Record<string, Story> = {
   'g3-frac-name': (r, _lv, c) => {
     const d = pick(r, [2, 3, 4, 6, 8]);
     const n = int(r, 1, d - 1);
-    return { text: `A ${c.w.pie} is cut into ${d} equal slices. ${c.Name} eats ${n}.\nWhat fraction did ${c.name} eat? Type it like 3/4.`, visual: { kind: 'fracBar', parts: d, shaded: n }, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: [`${d} equal slices, so each slice is 1/${d}.`, `${n} slices eaten: ${n}/${d}`] };
+    return { text: `A ${c.w.pie} is cut into ${d} equal slices. ${c.Name} eats ${n}.\nWhat fraction did ${c.name} eat? Type it like 3/4.`, visual: { kind: 'fracBar', parts: d, shaded: n }, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: [`${d} equal slices, so each slice is 1/${d}.`, `${n} ${n === 1 ? 'slice' : 'slices'} eaten: ${n}/${d}`] };
   },
   'g3-frac-line': (r, _lv, c) => {
     const d = pick(r, [2, 3, 4, 6, 8]);
     const n = int(r, 1, d - 1);
-    return { text: `${c.Name} flies from the nest (0) to the lake (1). The dot shows where ${c.name} is.\nWhat fraction of the way? Type it like 1/4.`, visual: { kind: 'numberLine', min: 0, max: 1, step: 1 / d, mark: n / d }, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: [`The trip is cut into ${d} equal jumps.`, `The dot is ${n} jumps along: ${n}/${d}`] };
+    return { text: `${c.Name} flies from the nest (0) to the lake (1). The dot shows where ${c.name} is.\nWhat fraction of the way? Type it like 1/4.`, visual: { kind: 'numberLine', min: 0, max: 1, step: 1 / d, mark: n / d }, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: [`The trip is cut into ${d} equal jumps.`, `The dot is ${n} ${n === 1 ? 'jump' : 'jumps'} along: ${n}/${d}`] };
   },
   'g3-frac-compare': (r, _lv, c) => {
     const same = r() < 0.5;
@@ -125,7 +125,7 @@ export const STORIES3: Record<string, Story> = {
   'g3-twostep': (r, _lv, c) => {
     const a = int(r, 3, 9);
     const b = int(r, 2, 9);
-    const d = int(r, 1, a * b - 1);
-    return num(a * b - d, [`First: ${a} × ${b} = ${a * b}.`, `Then: ${a * b} − ${d} = ${a * b - d}`], `${c.Name} stacks ${a} piles of ${b} ${c.w.logs}. ${d} ${d === 1 ? 'rolls' : 'roll'} away down the hill.\nHow many are left?`);
+    const d = int(r, 2, a * b - 1);
+    return num(a * b - d, [`First: ${a} × ${b} = ${a * b}.`, `Then: ${a * b} − ${d} = ${a * b - d}`], `${c.Name} stacks ${a} piles of ${b} ${c.w.logs}. ${d} roll away down the hill.\nHow many are left?`);
   },
 };

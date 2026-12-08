@@ -31,7 +31,7 @@ export const GEOMETRY: MathSkill[] = [
     gen: (r) => {
       const [n, name] = pick(r, [[4, 'quadrilateral'], [5, 'pentagon'], [6, 'hexagon'], [8, 'octagon'], [10, 'decagon'], [12, 'dodecagon']] as const);
       const sum = (n - 2) * 180;
-      if (r() < 0.5) return { text: `What do the inside angles of a ${name} add up to, in degrees?`, answer: { kind: 'num', value: sum }, steps: [`(sides − 2) × 180 = (${n} − 2) × 180.`, `${sum}`] };
+      if (r() < 0.5) return { text: `What do the inside angles of ${name === 'octagon' ? 'an' : 'a'} ${name} add up to, in degrees?`, answer: { kind: 'num', value: sum }, steps: [`(sides − 2) × 180 = (${n} − 2) × 180.`, `${sum}`] };
       return { text: `What is each inside angle of a regular ${name}, in degrees?`, answer: { kind: 'num', value: tidy(sum / n), keys: ['.'] }, steps: [`All angles: (${n} − 2) × 180 = ${sum}.`, `Each: ${sum} ÷ ${n} = ${show(tidy(sum / n))}`] };
     },
   },
@@ -88,7 +88,7 @@ export const GEOMETRY: MathSkill[] = [
       const whole = area ? 3.14 * rad * rad : 2 * 3.14 * rad;
       // Work in whole hundredths: 2.355 as a float is 2.35499..., which would round down.
       const v = Math.round(((area ? 314 * rad * rad : 628 * rad) * deg) / 360) / 100;
-      return { text: `Use 3.14 for π. A circle has radius ${rad}. What is the ${area ? 'area of a sector' : 'length of an arc'} of ${deg}°? Round to the nearest hundredth.`, answer: { kind: 'num', value: v, keys: ['.'] }, steps: [`${deg}° is ${deg}/360 of the circle.`, `${area ? 'Area' : 'Circumference'}: ${show(tidy(whole))}. × ${deg}/360 = ${show(v)}`] };
+      return { text: `Use 3.14 for π. A circle has radius ${rad}. What is the ${area ? 'area of a sector' : 'length of an arc'} of ${deg}°? Round to the nearest hundredth.`, answer: { kind: 'num', value: v, keys: ['.'] }, steps: [`${deg}° is ${deg}/360 of the circle.`, `${area ? 'Area' : 'Circumference'}: ${show(tidy(whole))}.`, `${show(tidy(whole))} × ${deg}/360 ${((area ? 314 * rad * rad : 628 * rad) * deg) % 360 === 0 ? '=' : '≈'} ${show(v)}`] };
     },
   },
   {
@@ -97,7 +97,7 @@ export const GEOMETRY: MathSkill[] = [
       const [l, w] = [int(r, 2, 12), int(r, 2, 12)];
       const h = 3 * int(r, 1, 6);
       return r() < 0.5
-        ? { text: `A pyramid has a ${l} by ${w} rectangle base and height ${h}. What is its volume?`, answer: { kind: 'num', value: (l * w * h) / 3 }, steps: ['Pyramid volume = ⅓ × base area × height.', `⅓ × ${l * w} × ${h} = ${(l * w * h) / 3}`] }
+        ? { text: `A pyramid has a rectangle base ${l} by ${w} and height ${h}. What is its volume?`, answer: { kind: 'num', value: (l * w * h) / 3 }, steps: ['Pyramid volume = ⅓ × base area × height.', `⅓ × ${l * w} × ${h} = ${(l * w * h) / 3}`] }
         : { text: `A triangular prism has a triangle base with base ${2 * l} and height ${w}, and length ${h}. What is its volume?`, answer: { kind: 'num', value: l * w * h }, steps: [`Triangle area: ${2 * l} × ${w} ÷ 2 = ${l * w}.`, `× length ${h} = ${l * w * h}`] };
     },
   },

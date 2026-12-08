@@ -12,7 +12,7 @@ const skill = (id: string) => () => GRADE6.find((s) => s.id === id)!;
 
 export const STORIES6: Record<string, Story> = {
   'g6-ratio': (r, _lv, c) => {
-    const [a, b] = [int(r, 1, 9), int(r, 2, 10)];
+    const [a, b] = [int(r, 2, 9), int(r, 2, 10)];
     const k = int(r, 2, 8);
     return { text: `${c.Name}'s nest glows best with ${a} ${c.w.gems} for every ${b} ${c.w.embers}. ${c.Name} has ${a * k} ${c.w.gems}.\nHow many ${c.w.embers} are needed?`, big: `${a} : ${b} = ${a * k} : ☐`, answer: { kind: 'num', value: b * k }, steps: [`${a} was multiplied by ${k} to make ${a * k}.`, `Do the same: ${b} × ${k} = ${b * k}`] };
   },
@@ -69,7 +69,10 @@ export const STORIES6: Record<string, Story> = {
     return num(b ** e, [`${b} multiplied by itself ${e} times.`, `${Array(e).fill(b).join(' × ')} = ${b ** e}`], text, { big: `${b}${sup[e]}` });
   },
   'g6-eval': framed(skill('g6-eval'), (c, p) => (p.big?.includes('y') ? `${c.Name} earns x ${c.w.gems} per flight and spends y.` : `${c.Name} earns ${c.w.gems} on each of x flights, plus a bonus.`)),
-  'g6-equiv-expr': framed(skill('g6-equiv-expr'), (c, p) => `${c.Name} fills ${p.big?.split('(')[0]} pouches. Each holds x ${c.w.gems} and ${p.big?.split('+ ')[1]?.replace(')', '')} ${c.w.embers}.`),
+  'g6-equiv-expr': framed(skill('g6-equiv-expr'), (c, p) => {
+    const extra = p.big?.split('+ ')[1]?.replace(')', '');
+    return `${c.Name} fills ${p.big?.split('(')[0]} pouches. Each holds x ${c.w.gems} and ${extra} ${extra === '1' ? c.w.embers.replace(/s$/, '') : c.w.embers}.`;
+  }),
   'g6-onestep': (r, lv, c) => {
     const x = int(r, 1, lv ? 50 : 20);
     const a = int(r, 2, 12);

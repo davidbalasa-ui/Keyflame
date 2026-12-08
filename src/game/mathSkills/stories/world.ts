@@ -26,7 +26,7 @@ export interface World {
 export const WORLDS: Record<TribeId, World> = {
   emberback: { home: 'the Volcano Ridges', gems: 'fire opals', shots: 'fire blasts', embers: 'embers', logs: 'charred logs', pie: 'pepper pie', water: 'lava tea', friends: 'salamanders' },
   tidefin: { home: 'the Reef Coasts', gems: 'pearls', shots: 'water jets', embers: 'shells', logs: 'driftwood logs', pie: 'kelp pie', water: 'sea water', friends: 'crabs' },
-  stormcrest: { home: 'the Cliff Peaks', gems: 'thunder crystals', shots: 'lightning bolts', embers: 'sparks', logs: 'pine logs', pie: 'apple pie', water: 'rain water', friends: 'mountain goats' },
+  stormcrest: { home: 'the Cliff Peaks', gems: 'thunder crystals', shots: 'lightning bolts', embers: 'sparks', logs: 'pine logs', pie: 'pine nut pie', water: 'rain water', friends: 'mountain goats' },
   mossclaw: { home: 'the Deep Forest', gems: 'emeralds', shots: 'seed bursts', embers: 'acorns', logs: 'mossy logs', pie: 'berry pie', water: 'spring water', friends: 'squirrels' },
   frostspine: { home: 'the Ice Fields', gems: 'ice crystals', shots: 'ice shards', embers: 'snowballs', logs: 'frozen logs', pie: 'snowberry pie', water: 'melt water', friends: 'snow foxes' },
   duneskimmer: { home: 'the Golden Desert', gems: 'sun stones', shots: 'sand blasts', embers: 'dates', logs: 'palm logs', pie: 'date pie', water: 'oasis water', friends: 'desert hares' },

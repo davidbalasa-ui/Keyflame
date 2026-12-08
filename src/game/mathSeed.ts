@@ -11,7 +11,7 @@ import type { TribeId } from './dragons';
  * Bumped whenever a generator changes what a seed builds. The teacher's view shows "a question
  * like this" instead of rebuilding when a sample was made by another version.
  */
-export const GEN_VERSION = 1;
+export const GEN_VERSION = 2;
 
 /** mulberry32: a small fast seeded random source with good spread. */
 export function mulberry32(seed: number): Rand {
