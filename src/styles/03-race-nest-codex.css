@@ -178,7 +178,7 @@
 
 /* Today's sky: one extra layer over the race sky, picked by the date. Translucent, so the
    season's colours show through. Transform and opacity only, one element each. */
-.today-dusk { background: linear-gradient(180deg, rgba(255, 190, 120, 0) 35%, rgba(255, 170, 90, 0.38) 100%); }
+.today-dusk { background: linear-gradient(180deg, rgba(255, 190, 120, 0) 35%, rgba(255, 170, 90, 0.5) 100%); }
 .today-aurora {
   background: linear-gradient(100deg, rgba(94, 230, 168, 0) 10%, rgba(94, 230, 168, 0.4) 30%, rgba(151, 117, 250, 0.35) 50%, rgba(94, 230, 168, 0.3) 68%, rgba(94, 230, 168, 0) 88%);
   bottom: 45%; filter: blur(10px); opacity: 0.7; animation: skyBreathe 7s ease-in-out infinite alternate;
@@ -192,7 +192,7 @@
   background: radial-gradient(ellipse at 50% 100%, transparent 0 58%, #b197fc 59% 64%, #4dabf7 65% 70%, #69db7c 71% 76%, #ffd43b 77% 82%, #ff922b 83% 88%, #ff6b6b 89% 94%, transparent 95%);
 }
 .today-moons {
-  background-image: radial-gradient(circle at 22% 24%, rgba(255, 255, 255, 0.85) 0 15px, rgba(255, 255, 255, 0.18) 16px 24px, transparent 25px), radial-gradient(circle at 31% 40%, rgba(208, 191, 255, 0.8) 0 7px, rgba(208, 191, 255, 0.15) 8px 13px, transparent 14px);
+  background-image: radial-gradient(circle at 46% 20%, rgba(255, 255, 255, 0.85) 0 15px, rgba(255, 255, 255, 0.18) 16px 24px, transparent 25px), radial-gradient(circle at 54% 36%, rgba(208, 191, 255, 0.8) 0 7px, rgba(208, 191, 255, 0.15) 8px 13px, transparent 14px);
   background-repeat: no-repeat;
 }
 .today-lanterns {
@@ -200,11 +200,11 @@
   background-repeat: no-repeat; animation: skyFloat 6s ease-in-out infinite alternate;
 }
 .today-comet {
-  inset: auto; top: 16%; left: 16%; width: 120px; height: 6px; border-radius: 0 6px 6px 0; transform: rotate(14deg);
+  inset: auto; top: 14%; left: 38%; width: 120px; height: 6px; border-radius: 0 6px 6px 0; transform: rotate(14deg);
   background: linear-gradient(90deg, rgba(165, 216, 255, 0), rgba(255, 255, 255, 0.9)); animation: skyBreathe 4s ease-in-out infinite alternate;
 }
 .today-beams {
-  inset: auto; top: -40%; right: -12%; width: 90%; aspect-ratio: 1; opacity: 0.2; border-radius: 50%;
+  inset: auto; top: calc(8% + 60px); right: calc(14% + 60px); width: 520px; height: 520px; margin: -260px -260px 0 0; opacity: 0.14; border-radius: 50%;
   background: repeating-conic-gradient(from 0deg, rgba(255, 244, 200, 0.9) 0 6deg, transparent 6deg 18deg);
   -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 68%); mask-image: radial-gradient(circle, #000 10%, transparent 68%);
 }

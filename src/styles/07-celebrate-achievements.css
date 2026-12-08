@@ -99,11 +99,6 @@
 @keyframes bannerSlam { 0% { opacity: 0; transform: skewX(-6deg) scale(2.4); } 60% { opacity: 1; } 100% { opacity: 1; transform: skewX(-6deg) scale(1); } }
 @keyframes trophyIn { 0% { opacity: 0; transform: translateY(40px) scale(0.3) rotate(-20deg); } 100% { opacity: 1; transform: none; } }
 @keyframes trophyFloat { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-6px) rotate(2deg); } }
-@keyframes swoop {
-  0% { transform: translate(-120%, 30vh) rotate(-14deg); }
-  55% { transform: translate(40vw, 2vh) rotate(-4deg); }
-  100% { transform: translate(110vw, -12vh) rotate(-12deg); }
-}
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Achievements */

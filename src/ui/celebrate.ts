@@ -56,7 +56,6 @@ export interface CelebrationInfo {
   rewards: RewardCard[];
   /** The player's dragon, which reacts to the result on the card. */
   dragonArt?: string;
-  trailColors?: string[];
   /** Anything else to show under the rewards, such as the fun fact card. */
   extra?: HTMLElement | null;
   actions: HTMLElement;

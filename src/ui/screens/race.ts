@@ -585,7 +585,6 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       // The rival always ends on a kind word.
       rivalLine: live ? null : { name: r.name, text: r.lines.after },
       dragonArt: dragonSvg(myTribe, me?.palette ?? 0, myStage, 'flap', me?.skin, me?.marking),
-      trailColors: trailOf.get(meEl),
       extra: live ? h('div', {}, live.results(), factCard) : factCard,
       reducedMotion: p.settings.reducedMotion,
       actions: live
