@@ -19,6 +19,10 @@ body.theme-rune .level-tile.known { background: linear-gradient(180deg, #1f3f73,
 body.theme-rune .level-tile.suggested { border-color: var(--gold); }
 body.theme-rune .level-sample { color: #99e9f2; }
 body.theme-rune .level-bar span { background: linear-gradient(90deg, #66d9e8, #b197fc); }
+/* Door bar in two tones: pale for words spelled right once, bright for words that stuck. */
+.rt-bar { position: relative; }
+.rt-bar span { position: absolute; left: 0; top: 0; }
+body.theme-rune .rt-bar .rt-bar-seen { background: #5c7cfa; opacity: 0.55; }
 body.theme-rune .tp-key { background: #273077; border-color: #4263eb; box-shadow: 0 3px 0 #0b0f2a; }
 body.theme-rune .tp-key.down, body.theme-rune .tp-key:active { background: #4263eb; }
 body.theme-rune .tp-back { background: #1c2259; }
@@ -145,6 +149,13 @@ body.reduced-motion .pd.blast .pd-breath { animation: none; opacity: 1; }
 body.reduced-motion .spell-hear.pulse { animation: none; outline: 3px solid #99e9f2; }
 /* While Got it or Next waits, the pad steps out of the way (space kept so nothing jumps). */
 .rt-hold .letter-pad, .rt-hold .tile-pad { visibility: hidden; pointer-events: none; }
+/* Unscramble with no voice shows the word first: the tiles wait out of sight until it hides. */
+.rt-preview .tile-pad { visibility: hidden; pointer-events: none; }
+.rt-ready { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 12px; background: rgba(11, 15, 42, 0.35); font-size: 0.9rem; font-weight: 700; }
+small.rt-ready { background: #273077; color: #e3fafc; }
+.spell-nosound { min-height: 44px; }
+.rt-msg { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.rt-mean { min-height: 44px; }
 .rt-back { margin: 4px 0 0; font-size: 0.95rem; opacity: 0.85; text-align: center; }
 .rt-tiles .tp-back { width: clamp(52px, 13vw, 76px); }
 .pd-egg, .gm-egg { filter: grayscale(0.6); opacity: 0.8; }

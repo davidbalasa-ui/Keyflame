@@ -7,7 +7,7 @@
 import { FLOORS, SPELL_UNITS, unitById, unitsOnFloor, type SpellUnit } from '../../content/spellingWords';
 import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
 import { growthLevel, growthProgress } from '../../game/dragonGrowth';
-import { addMyWord, currentFloor, extraLists, isMastered, noteRunes, noteSpell, planRound, removeTricky, startFloor, suggestedUnit, unitStats, type SpellList, type TowerQuestion } from '../../game/runeTower';
+import { MY_WORD_MAX, addMyWord, currentFloor, didYouMean, dueWords, extraLists, isMastered, noteRunes, noteSpell, planRound, removeTricky, smartGo, startFloor, suggestedUnit, unitStats, unscrambled, wasRemembered, type SpellList, type TowerQuestion } from '../../game/runeTower';
 import { letterMarks, spelledRight } from '../../game/spelling';
 import { nextPower, powerLevel, powersBetween } from '../../game/spellPowers';
 import type { DrillProgress, Profile } from '../../save/store';
@@ -24,19 +24,28 @@ import { powerDragon, runeSvg } from '../spellFx';
 import { hub, refreshEmbers, topBar } from './hub';
 
 export { canSpeak, sayWord } from '../speech';
-import { canSpeak, sayWord, speak as speak2 } from '../speech';
+import { canSpeak, sayWord, speak as speak2, speechSilent, warmVoice } from '../speech';
 import { SPELL_SENTENCES } from '../../content/spellSentences';
 
 const THEME = ['theme-spelling', 'theme-rune'];
 
-/** Where a round's words come from: a tower unit, or a list (My tricky words, later a teacher's). */
-type Source = { unit: string } | { list: string };
+/** Where a round's words come from: Go (due words, then the next unit), a tower unit, or a list. */
+type Source = { go: true } | { unit: string } | { list: string };
+
+/** Set by "No sound? Show words": every word is shown first until the page is opened again. */
+let noSound = false;
+/** True when words can be said out loud here and now. */
+const voiceOn = (p: Profile): boolean => canSpeak() && p.settings.sound !== false && !noSound && !speechSilent();
 
 /** The wing's spelling list (from the teacher, or a grown-up in a family wing), if it has one. */
 const classLists = (p: Profile, st: DrillProgress): SpellList[] =>
   st.assigned?.items.length ? [{ id: 'class', label: p.wingKind === 'family' ? 'From your grown-up' : 'From your teacher', words: st.assigned.items }] : [];
 
-const sourceOf = (p: Profile, st: DrillProgress, src: Source): { label: string; words: string[]; tip: string; rune: string | null } | null => {
+const sourceOf = (p: Profile, st: DrillProgress, src: Source): { label: string; words: string[]; tip: string; rune: string | null; due?: number } | null => {
+  if ('go' in src) {
+    const g = smartGo(st, startFloor(p.settings.readingLevel), ROUND_SIZE);
+    return g.unit ? { label: g.unit.label, words: g.words, tip: g.unit.tip, rune: g.unit.id, due: g.due } : { label: '🧠 Words ready', words: g.words, tip: 'You know these. Spell each one from memory.', rune: null, due: g.due };
+  }
   if ('unit' in src) {
     const u = unitById(src.unit);
     return u ? { label: u.label, words: u.words, tip: u.tip, rune: u.id } : null;
@@ -75,11 +84,15 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
   const next = d ? nextPower(d) : null;
   const pw = powerBar(p, st);
 
+  // Go comes back to words that are due before it moves on, so old words are never left behind.
+  const ready = dueWords(st).length;
+  const plan = smartGo(st, from, ROUND_SIZE);
   const goBtn = button(
-    h('span', { class: 'drill-go-in' }, h('strong', {}, '▶ Go'), h('small', {}, sug.label)),
-    () => (sfx.click(), go(towerRound({ unit: sug.id }))),
+    h('span', { class: 'drill-go-in' }, h('strong', {}, '▶ Go'), h('small', {}, plan.unit ? plan.unit.label : 'Words ready'), ready ? h('span', { class: 'rt-ready' }, `🧠 ${ready} ${ready === 1 ? 'word' : 'words'} ready`) : null),
+    () => (sfx.click(), go(towerRound({ go: true }))),
     'btn drill-go',
   );
+  warmVoice();
 
   const door = (u: SpellUnit): HTMLElement => {
     const s = unitStats(st, u);
@@ -91,8 +104,9 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
         svg(runeSvg(u.id, 'rune door-rune'), ''),
         h('span', { class: 'level-sample' }, u.sample, ' '),
         h('strong', {}, u.label),
-        h('span', { class: 'level-bar', 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round(s.known * 100)}%` })),
-        h('span', { class: 'sr-only' }, `${Math.round(s.known * 100)}% known${done ? ', rune carved' : ''}`),
+        // Two tones: the pale part is words spelled right once, the bright part words that stuck.
+        h('span', { class: 'level-bar rt-bar', 'aria-hidden': 'true' }, h('span', { class: 'rt-bar-seen', style: `width:${Math.round(s.seen * 100)}%` }), h('span', { class: 'rt-bar-known', style: `width:${Math.round(s.known * 100)}%` })),
+        h('span', { class: 'sr-only' }, `${Math.round(s.seen * 100)}% started, ${Math.round(s.known * 100)}% known${done ? ', rune carved' : ''}`),
       ),
       () => (sfx.click(), go(towerRound({ unit: u.id }))),
       `level-tile rt-door${u.id === sug.id ? ' suggested' : ''}${done ? ' known' : ''}`,
@@ -169,15 +183,15 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
 
 // ---------- My tricky words ----------
 
-const ADD_ERRORS: Record<string, string> = { empty: '', letters: 'Letters a to z only', long: '2 to 16 letters', unsafe: 'Try another word', have: 'Already on your list' };
+const ADD_ERRORS: Record<string, string> = { empty: '', letters: 'Letters a to z only', long: `2 to ${MY_WORD_MAX} letters`, unsafe: 'Try another word', have: 'Already on your list' };
 
 export const trickyScreen = (root: HTMLElement): (() => void) => {
   document.body.classList.add(...THEME);
   const p = profile();
   const st = drillState(p, 'spelling');
   const list = h('div', { class: 'rt-chips' });
-  const msg = h('small', { class: 'rt-msg', 'aria-live': 'polite' });
-  const input = h('input', { type: 'text', class: 'rt-add-input', maxlength: '20', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Add a word', placeholder: 'Type a word to add' }) as HTMLInputElement;
+  const msg = h('div', { class: 'rt-msg', 'aria-live': 'polite' });
+  const input = h('input', { type: 'text', class: 'rt-add-input', maxlength: String(MY_WORD_MAX), autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Add a word', placeholder: 'Type a word to add' }) as HTMLInputElement;
   const practice = button('▶ Practice', () => (sfx.click(), go(towerRound({ list: 'tricky' }))), 'btn drill-go');
   const draw = (): void => {
     const words = st.tricky ?? [];
@@ -188,8 +202,15 @@ export const trickyScreen = (root: HTMLElement): (() => void) => {
     );
     practice.hidden = !words.length;
   };
-  const add = (): void => {
-    const why = addMyWord(st, input.value);
+  const add = (word = input.value, sure = false): void => {
+    // A near miss of a tower word ("necesary"): offer the real one, so nobody drills a misspelling.
+    const meant = sure ? null : didYouMean(word);
+    if (meant && !(st.tricky ?? []).includes(word.trim().toLowerCase())) {
+      const mine = word.trim().toLowerCase();
+      msg.replaceChildren('Did you mean ', button(meant, () => add(meant, true), 'btn small rt-mean'), '?', button(`Keep ${mine}`, () => add(mine, true), 'btn ghost small rt-mean'));
+      return;
+    }
+    const why = addMyWord(st, word);
     msg.textContent = why ? ADD_ERRORS[why] : '';
     if (!why) {
       sfx.coin();
@@ -222,8 +243,9 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     return () => undefined;
   }
   if ('unit' in src) st.level = src.unit;
-  const speak = canSpeak() && p.settings.sound !== false;
-  const qs = planRound(st, from.words, Math.min(ROUND_SIZE, Math.max(from.words.length, 'list' in src ? 1 : ROUND_SIZE)), { speak });
+  // Asked each time, not once: a device that turns out to be silent switches to showing words.
+  const speak = (): boolean => voiceOn(p);
+  const qs = planRound(st, from.words, Math.min(ROUND_SIZE, Math.max(from.words.length, 'list' in src ? 1 : ROUND_SIZE)), { speak: speak() });
   const d = activeDragon(p);
   const levelBefore = powerLevel(d);
   const started = Date.now();
@@ -244,6 +266,10 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   let waiting = true;
   let timer = 0;
   let used: boolean[] = [];
+  // True while a word is on show before the kid spells it (Look, or Unscramble with no voice).
+  let previewing = false;
+  // Peeks at Hear it words this round: after two, the kid may simply not be able to hear.
+  let peeks = 0;
 
   const dots = roundDots(qs.length);
   const pw = powerBar(p, st);
@@ -291,25 +317,58 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     shown.replaceChildren(h('span', { class: 'rt-crack' }, q().wrong ?? ''));
   };
   const say = (): void => {
-    if (speak) sayWord(word());
+    if (!speak()) return;
+    const at = i;
+    // Nothing came out (no voice on this device): show the word instead, for this word and the rest.
+    sayWord(word(), () => at === i && goSilent());
+  };
+  /** The voice turned out to be silent, or the kid said so: this word switches to being shown. */
+  const goSilent = (): void => {
+    if (previewing || i < 0 || i >= qs.length || card.classList.contains('right') || !gotIt.hidden || !next.hidden) return;
+    const k = q().kind;
+    if (k === 'hear') {
+      // Look, hide, spell still tests the spelling, and a right answer still moves the word up.
+      q().kind = 'look';
+      typed = '';
+      tries = 0;
+      kind.textContent = KIND_LABEL.look;
+      drawSlots();
+      look();
+    } else if (k === 'fix') tools.replaceChildren();
+    else if (k === 'scramble') {
+      if (placed.length) tools.replaceChildren(peekBtn());
+      else look();
+    }
   };
 
-  // Look, hide, spell: the word shows, then hides by itself (or on Ready), then the kid spells it.
+  // Look, hide, spell: the word shows, then hides by itself (on Ready, or when the kid starts to
+  // type), then the kid spells it. Unscramble borrows it when there is no voice to give the word.
   const look = (): void => {
     waiting = true;
+    previewing = true;
     showWord();
     tools.replaceChildren(button('Ready ›', () => endLook(), 'btn spell-peek'));
     note.textContent = '';
+    playEl?.classList.toggle('rt-preview', isScramble());
     say();
+    clearTimeout(timer);
     timer = window.setTimeout(endLook, lookMs(word()));
   };
   const endLook = (): void => {
-    if (!waiting || q().kind !== 'look' || typed) return;
+    if (!previewing) return;
+    previewing = false;
     hideWord();
     waiting = false;
+    playEl?.classList.remove('rt-preview');
     tools.replaceChildren(peekBtn());
     note.textContent = 'Your turn';
   };
+  const noSoundBtn = (): HTMLButtonElement =>
+    button(h('span', {}, '🔇 No sound? Show words'), () => {
+      sfx.click();
+      noSound = true;
+      goSilent();
+    }, 'btn ghost spell-nosound');
   const peekBtn = (): HTMLButtonElement =>
     button(h('span', {}, '👀 Peek'), () => {
       if (waiting) return;
@@ -318,12 +377,14 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
       showWord();
       clearTimeout(timer);
       timer = window.setTimeout(() => (q().kind === 'fix' ? showWrong() : hideWord()), 1400);
+      // Two peeks at words that should be heard: maybe there is no sound here at all.
+      if (q().kind === 'hear' && ++peeks >= 2 && !tools.querySelector('.spell-nosound')) tools.append(noSoundBtn());
     }, 'btn ghost spell-peek');
   // On a Hear it word the button pulses, in case the browser kept quiet on its own.
   // 🗣 In a sentence: the word, then one short sentence with it (tower words only; never shown).
   const sentenceBtn = (): HTMLElement[] => {
     const line = SPELL_SENTENCES[word()];
-    return speak && line ? [button(h('span', {}, '🗣 In a sentence'), () => (sfx.click(), speak2(`${word()}. ${line}`, 0.85)), 'btn ghost spell-sentence')] : [];
+    return speak() && line ? [button(h('span', {}, '🗣 In a sentence'), () => (sfx.click(), speak2(`${word()}. ${line}`, 0.85)), 'btn ghost spell-sentence')] : [];
   };
   const hearBtn = (pulse = false): HTMLButtonElement => button(h('span', {}, '🔊 Hear it'), () => (sfx.click(), say()), `btn spell-hear${pulse ? ' pulse' : ''}`);
 
@@ -362,7 +423,8 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     drawSlots();
     drawTiles();
     if (typed.length < word().length) return;
-    if (typed === word()) return right(tries === 0);
+    // Another real word from the same tiles (could, cloud) is a right answer too.
+    if (unscrambled(word(), typed)) return right(tries === 0, typed !== word() ? `✓ ${typed} is a word too` : '');
     tries++;
     sfx.miss();
     replay(card, 'shake');
@@ -393,12 +455,16 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     tries = 0;
     helped = false;
     waiting = false;
+    previewing = false;
     card.classList.remove('right');
     gotIt.hidden = true;
     next.hidden = true;
     hold(false);
+    playEl?.classList.remove('rt-preview');
     hideWord();
     dots.mark(i, 'now');
+    // No voice (none on the device, or it stayed silent): a Hear it word is shown first instead.
+    if (q().kind === 'hear' && !speak()) q().kind = 'look';
     const k = q().kind;
     kind.textContent = KIND_LABEL[k];
     letters.hidden = k === 'scramble';
@@ -406,21 +472,23 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     note.textContent = '';
     drawSlots();
     if (k === 'hear') {
-      tools.replaceChildren(hearBtn(true), ...sentenceBtn(), peekBtn());
+      tools.replaceChildren(hearBtn(true), ...sentenceBtn(), peekBtn(), ...(peeks >= 2 ? [noSoundBtn()] : []));
       say();
     } else if (k === 'look') {
       look();
     } else if (k === 'fix') {
       showWrong();
-      tools.replaceChildren(...(speak ? [hearBtn(), ...sentenceBtn()] : []));
+      tools.replaceChildren(...(speak() ? [hearBtn(), ...sentenceBtn()] : []));
       note.textContent = 'Spell it right';
       say();
     } else {
       used = (q().tiles ?? []).map(() => false);
       placed = [];
-      tools.replaceChildren(...(speak ? [hearBtn(), ...sentenceBtn()] : []));
       drawTiles();
-      say();
+      if (speak()) {
+        tools.replaceChildren(hearBtn(), ...sentenceBtn());
+        say();
+      } else look(); // nothing to hear: show the word first, or the tiles are only a guess
     }
     keepFocus(card);
   };
@@ -439,8 +507,10 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     note.textContent = 'Your turn';
     drawSlots();
   };
-  const right = (first: boolean): void => {
+  const right = (first: boolean, say = ''): void => {
     waiting = true;
+    // Whatever the note said before (Your turn, Spell it right) is stale now.
+    note.textContent = say;
     // A right spelling after the word was shown counts as using the help.
     // A Peek before typing is help too.
     tallyAnswer(tally, true, !first || helped, run);
@@ -448,14 +518,14 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     if (counts) firstTry++;
     else retry++;
     // A peek is help, not a miss: the word just doesn't move up this time.
-    const boxBefore = st.log[word()]?.b ?? 0;
-    const dueBefore = st.log[word()]?.d;
+    const before = st.log[word()] ? { ...st.log[word()] } : undefined;
     if (counts || tries > 1 || !helped) {
       noteSpell(st, word(), q().kind, counts);
       noteGoalWord(st, word(), false);
     }
     const after = st.log[word()];
-    const kept = counts && !!after && after.b > 0 && (after.b > boxBefore || after.d !== dueBefore);
+    // Remembered = met on an earlier day, due today, and spelled right with no help. Not a new word.
+    const kept = counts && wasRemembered(before, after);
     if (kept && after) {
       remembered++;
       const days = BOX_DAYS[after.b];
@@ -511,11 +581,16 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
       return;
     }
     if (waiting) {
-      if (k !== 'enter') return;
-      if (!gotIt.hidden) hideAndRetry();
-      else if (!next.hidden) advance();
-      else if (q().kind === 'look') endLook();
-      return;
+      if (previewing && k !== 'back') {
+        // Ready, or just starting to type: the word hides and that first letter counts.
+        endLook();
+        if (k === 'enter') return;
+      } else {
+        if (k !== 'enter') return;
+        if (!gotIt.hidden) hideAndRetry();
+        else if (!next.hidden) advance();
+        return;
+      }
     }
     if (isScramble()) {
       if (k === 'back') return untap();
@@ -543,7 +618,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   const finish = (): void => {
     if (canSpeak()) speechSynthesis.cancel();
     const { reward, runes } = save();
-    result(root, p, { firstTry, total: qs.length, bestStreak, reward, runes, levelBefore, praise: praiseLine(tally, undefined, 'word'), again: () => go(towerRound(src)), remembered, backIn, nextUnit: 'unit' in src ? nextUnitAfter(st, src.unit) : null });
+    result(root, p, { firstTry, total: qs.length, bestStreak, reward, runes, levelBefore, praise: praiseLine(tally, undefined, 'word'), again: () => go(towerRound(src)), list: 'list' in src, remembered, backIn });
   };
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal-backdrop')) return;
@@ -568,6 +643,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
     from.rune ? svg(runeSvg(from.rune, 'rune intro-rune'), '') : h('span', { class: 'intro-icon', 'aria-hidden': 'true' }, '📜'),
     h('strong', { class: 'rt-intro-title' }, from.label),
     h('p', { class: 'rt-tip' }, from.tip),
+    from.due && from.rune ? h('small', { class: 'rt-ready' }, `🧠 ${from.due} ready ${from.due === 1 ? 'word' : 'words'} first`) : '',
     button('▶ Start', start, 'btn rt-start'),
   );
 
@@ -587,20 +663,12 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   };
 };
 
-/** The unit the tower now suggests, when it is not the one just played. */
-function nextUnitAfter(st: DrillProgress, id: string): SpellUnit | null {
-  const cur = unitById(id);
-  if (!cur) return null;
-  const nxt = suggestedUnit(st, cur.floor);
-  return nxt.id !== id ? nxt : null;
-}
-
 // ---------- The finish card ----------
 
 function result(
   root: HTMLElement,
   p: Profile,
-  o: { firstTry: number; total: number; bestStreak: number; reward: ReturnType<typeof recordDrill>; runes: string[]; levelBefore: number; praise: string | null; again: () => void; remembered: number; backIn: number; nextUnit: SpellUnit | null },
+  o: { firstTry: number; total: number; bestStreak: number; reward: ReturnType<typeof recordDrill>; runes: string[]; levelBefore: number; praise: string | null; again: () => void; list: boolean; remembered: number; backIn: number },
 ): void {
   const d = activeDragon(p);
   const card = (icon: Node | string, value: string, label: string, cls = ''): HTMLElement =>
@@ -631,10 +699,10 @@ function result(
       o.praise ? h('p', { class: 'drill-praise' }, o.praise) : null,
       h('div', { class: 'lr-cards' }, ...cards),
       o.remembered ? h('p', { class: 'rt-back' }, o.backIn <= 1 ? 'Spell them again tomorrow to lock them in.' : `Spell them again in ${o.backIn} days to lock them in.`) : null,
-      // Moved on to a new unit? The big button starts it, named; Again steps aside.
-      o.nextUnit
-        ? finishBar(button(`▶ ${o.nextUnit.label}`, () => go(towerRound({ unit: o.nextUnit!.id }))), [button('↻ Again', o.again, 'btn ghost small'), button('Tower', () => go(spellingHome), 'btn ghost small')])
-        : finishBar(button('↻ Again', o.again), [button('Tower', () => go(spellingHome), 'btn ghost small')]),
+      // One way on: Go (due words first, then new ones). A list round offers itself again.
+      o.list
+        ? finishBar(button('↻ Again', o.again), [button('Tower', () => go(spellingHome), 'btn ghost small')])
+        : finishBar(button('▶ Go', () => go(towerRound({ go: true }))), [button('↻ Again', o.again, 'btn ghost small'), button('Tower', () => go(spellingHome), 'btn ghost small')]),
     ),
   );
   root.append(modal);
