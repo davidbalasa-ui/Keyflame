@@ -31,6 +31,12 @@ export function show(x: number): string {
 }
 /** A signed number in brackets when negative, for sums like 5 + (−3). */
 export const showP = (x: number): string => (x < 0 ? `(${show(x)})` : show(x));
+/** A term like 3x, written the way algebra does: x, −x, 3x (never 1x). */
+export const term = (k: number, v = 'x'): string => (k === 1 ? v : k === -1 ? `−${v}` : `${show(k)}${v}`);
+/** " + 3" or " − 3" after a term, and nothing for 0; with v, " + 3x", " − x". */
+export const plus = (k: number, v = ''): string => (k === 0 ? '' : ` ${k < 0 ? '−' : '+'} ${Math.abs(k) === 1 && v ? '' : show(Math.abs(k))}${v}`);
+/** "1 group", "3 groups": a count with its word. */
+export const count = (n: number, one: string, many = `${one}s`): string => `${show(n)} ${n === 1 ? one : many}`;
 export function fracText(n: number, d: number): string {
   if (d < 0) [n, d] = [-n, -d];
   return d === 1 ? show(n) : `${n < 0 ? '−' : ''}${Math.abs(n)}/${d}`;
@@ -38,7 +44,8 @@ export function fracText(n: number, d: number): string {
 export function simplify(n: number, d: number): [number, number] {
   const g = gcd(n, d);
   const s = d < 0 ? -1 : 1;
-  return [(s * n) / g, (s * d) / g];
+  // "+ 0" turns a −0 (0 over a negative) into a plain 0.
+  return [(s * n) / g + 0, (s * d) / g];
 }
 
 /** Reads what the rider typed: whole numbers, decimals, fractions, and two numbers split by a comma. */
@@ -59,6 +66,23 @@ export function parseTyped(typed: string): { n: number; d: number }[] | null {
     } else out.push({ n: Number(m[1]), d: 1 });
   }
   return out;
+}
+
+/** The most characters the answer pad takes. */
+export const PAD_MAX = 14;
+
+/** True when the answer pad takes key `k` after `typed` (extras are the pad's keys beyond 0-9). */
+export function padAccepts(extras: readonly string[], typed: string, k: string): boolean {
+  if (typed.length >= PAD_MAX) return false;
+  if (/^\d$/.test(k)) return true;
+  if (!extras.includes(k)) return false;
+  // A minus only starts a number; one point and one bar per number; one comma.
+  const last = typed.split(',').pop() ?? '';
+  if (k === '-') return last === '';
+  if (k === '.') return !(last.includes('.') || last.includes('/'));
+  if (k === '/') return !(last === '' || last === '-' || last.includes('/') || last.includes('.'));
+  if (k === ',') return !(typed.includes(',') || last === '' || last === '-');
+  return false;
 }
 
 const same = (a: { n: number; d: number }, value: number): boolean => Math.abs(a.n / a.d - value) < 1e-9;

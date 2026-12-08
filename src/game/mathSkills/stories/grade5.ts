@@ -50,7 +50,8 @@ export const STORIES5: Record<string, Story> = {
   },
   'g5-dec-mult': (r, lv, c) => {
     const a = int(r, 2, lv ? 99 : 20) / 10;
-    const b = lv === 2 ? int(r, 2, 99) / 10 : int(r, 2, 9) / (r() < 0.5 ? 1 : 10);
+    let b = lv === 2 ? int(r, 2, 99) / 10 : int(r, 2, 9) / (r() < 0.5 ? 1 : 10);
+    if (b === 1) b = 1.5;
     const pa = String(a).split('.')[1]?.length ?? 0;
     const pb = String(b).split('.')[1]?.length ?? 0;
     return dec(a * b, [`Multiply without the points: ${Math.round(a * 10 ** pa)} × ${Math.round(b * 10 ** pb)}.`, `Put back ${pa + pb} decimal place${pa + pb === 1 ? '' : 's'}.`, show(tidy(a * b))], `Each bucket holds ${show(a)} L of ${c.w.water}. ${c.Name} pours out ${show(b)} buckets' worth.\nHow many liters is that?`, `${show(a)} × ${show(b)}`);
@@ -100,7 +101,7 @@ export const STORIES5: Record<string, Story> = {
   'g5-coord': (r, _lv, c) => {
     const x = int(r, 0, 10);
     const y = int(r, 0, 10);
-    return { text: `The map shows where ${c.name} hid a treasure. Type x, then y, split by a comma (3,5).`, visual: { kind: 'grid', points: [{ x, y, label: '💎' }], size: 10 }, answer: { kind: 'pair', a: x, b: y }, steps: [`Go across first: ${x}. Then up: ${y}.`, `(${x}, ${y})`] };
+    return { text: `The map shows where ${c.name} hid a treasure. Type x, then y, split by a comma (3,5).`, visual: { kind: 'grid', points: [{ x, y, label: 'gem' }], size: 10 }, answer: { kind: 'pair', a: x, b: y }, steps: [`Go across first: ${x}. Then up: ${y}.`, `(${x}, ${y})`] };
   },
   'g5-units': (r, _lv, c) => {
     const [big, small, k] = pick(r, [['m', 'cm', 100], ['km', 'm', 1000], ['kg', 'g', 1000], ['L', 'mL', 1000]] as const);

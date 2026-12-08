@@ -1,6 +1,6 @@
 // Grade 7 skills: integer operations, rational numbers, proportions, percent change, expressions, two-step equations and inequalities, circles, angles, probability.
 
-import { choice, fracText, int, pick, show, showP, simplify, tidy } from './num';
+import { choice, fracText, int, pick, plus, show, showP, simplify, term, tidy } from './num';
 import type { MathSkill, Problem } from './types';
 
 const signed = (value: number, steps: string[], text: string, big?: string, extra: Partial<Problem> = {}): Problem => ({ text, big, answer: { kind: 'num', value: tidy(value), keys: ['-'] }, steps, ...extra });
@@ -14,7 +14,9 @@ export const GRADE7: MathSkill[] = [
     id: 'g7-int-add', grade: '7', strand: 'Integers', title: 'Add and subtract integers', sample: '−8 + 5',
     gen: (r, lv) => {
       const m = lv ? 50 : 15;
-      const [a, b] = [nz(r, -m, m), nz(r, -m, m)];
+      let [a, b] = [nz(r, -m, m), nz(r, -m, m)];
+      // Two positives would be plain adding: one of them goes below zero.
+      if (a > 0 && b > 0) (a + b) % 2 ? (a = -a) : (b = -b);
       const plus = r() < 0.5;
       const v = plus ? a + b : a - b;
       return signed(v, [plus ? 'Same signs: add and keep the sign. Different signs: take away and keep the sign of the bigger one.' : `Subtracting is adding the opposite: ${show(a)} + ${showP(-b)}.`, show(v)], 'Work it out.', `${show(a)} ${plus ? '+' : '−'} ${showP(b)}`);
@@ -23,7 +25,8 @@ export const GRADE7: MathSkill[] = [
   {
     id: 'g7-int-mult', grade: '7', strand: 'Integers', title: 'Multiply and divide integers', sample: '−6 × −7',
     gen: (r) => {
-      const [a, b] = [nz(r, -12, 12), nz(r, -12, 12)];
+      let [a, b] = [nz(r, -12, 12), nz(r, -12, 12)];
+      if (a > 0 && b > 0) (a + b) % 2 ? (a = -a) : (b = -b);
       if (r() < 0.5) return signed(a * b, ['Same signs give a positive answer; different signs give a negative.', show(a * b)], 'Multiply.', `${show(a)} × ${showP(b)}`);
       return signed(a, ['Same signs give a positive answer; different signs give a negative.', show(a)], 'Divide.', `${show(a * b)} ÷ ${showP(b)}`);
     },
@@ -35,7 +38,7 @@ export const GRADE7: MathSkill[] = [
         const [d1, d2] = [pick(r, [2, 3, 4, 6]), pick(r, [2, 3, 4, 6])];
         const [a, b] = [nz(r, -9, 9), nz(r, -9, 9)];
         const [n, d] = simplify(a * d2 + b * d1, d1 * d2);
-        return { text: 'Add. Simplest form, like −5/6.', big: `${fracText(a, d1)} + ${b < 0 ? `(${fracText(b, d2)})` : fracText(b, d2)}`, answer: { kind: 'frac', n, d, simplest: true, keys: ['-', '/'] }, steps: [`Common bottom number: ${d1 * d2}.`, `${a * d2}/${d1 * d2} + ${b * d1}/${d1 * d2}`, fracText(n, d)] };
+        return { text: 'Add. Simplest form, like −5/6.', big: `${fracText(a, d1)} + ${b < 0 ? `(${fracText(b, d2)})` : fracText(b, d2)}`, answer: { kind: 'frac', n, d, simplest: true, keys: ['-', '/'] }, steps: [`Common bottom number: ${d1 * d2}.`, `${fracText(a * d2, d1 * d2)} + ${b < 0 ? `(${fracText(b * d1, d1 * d2)})` : fracText(b * d1, d1 * d2)}`, fracText(n, d)] };
       }
       const a = nz(r, -99, 99) / 4;
       const b = nz(r, -99, 99) / 4;
@@ -76,32 +79,35 @@ export const GRADE7: MathSkill[] = [
       if (a + c === 0) c = c > 0 ? c + 1 : c - 1;
       const x = a + c;
       const k = b - d;
-      const right = `${x === 1 ? '' : x === -1 ? '−' : show(x)}x${k === 0 ? '' : ` ${k < 0 ? '−' : '+'} ${Math.abs(k)}`}`;
-      const big = `${a}x + ${b} ${c < 0 ? '−' : '+'} ${Math.abs(c)}x − ${d}`;
-      return { text: 'Simplify.', big, answer: choice(r, right, [`${show(a + Math.abs(c))}x + ${b + d}`, `${show(x)}x + ${b + d}`, `${show(a * c)}x ${k < 0 ? '−' : '+'} ${Math.abs(k)}`]), steps: [`x terms: ${a} ${c < 0 ? '−' : '+'} ${Math.abs(c)} = ${x}. Numbers: ${b} − ${d} = ${k}.`, right] };
+      const right = `${term(x)}${plus(k)}`;
+      const big = `${term(a)} + ${b}${plus(c, 'x')} − ${d}`;
+      return { text: 'Simplify.', big, answer: choice(r, right, [`${term(a + Math.abs(c))} + ${b + d}`, `${term(x)} + ${b + d}`, `${term(a * c)}${plus(k)}`]), steps: [`x terms: ${a} ${c < 0 ? '−' : '+'} ${Math.abs(c)} = ${show(x)}. Numbers: ${b} − ${d} = ${show(k)}.`, right] };
     },
   },
   {
     id: 'g7-twostep', grade: '7', strand: 'Equations', title: 'Two-step equations', sample: '3x − 4 = 11',
     gen: (r, lv) => {
       const x = lv ? nz(r, -12, 12) : int(r, 1, 12);
-      const a = nz(r, lv ? -9 : 2, 9);
+      let a = nz(r, lv ? -9 : 2, 9);
+      // 1x would be a one-step equation.
+      if (Math.abs(a) === 1) a *= 3;
       const b = nz(r, -20, 20);
       const c = a * x + b;
-      return signed(x, [`${b < 0 ? 'Add' : 'Take away'} ${Math.abs(b)} on both sides: ${a}x = ${c - b}.`, `Divide both sides by ${show(a)}: x = ${show(x)}`], 'Solve for x.', `${show(a)}x ${b < 0 ? '−' : '+'} ${Math.abs(b)} = ${show(c)}`);
+      return signed(x, [`${b < 0 ? 'Add' : 'Take away'} ${Math.abs(b)} on both sides: ${term(a)} = ${show(c - b)}.`, `Divide both sides by ${show(a)}: x = ${show(x)}`], 'Solve for x.', `${term(a)}${plus(b)} = ${show(c)}`);
     },
   },
   {
     id: 'g7-ineq', grade: '7', strand: 'Equations', title: 'Inequalities', sample: '2x + 3 > 11',
     gen: (r, lv) => {
       const x = int(r, -8, 12);
-      const a = lv === 2 ? nz(r, -6, 6) : int(r, 2, 6);
-      const b = int(r, -10, 10);
+      let a = lv === 2 ? nz(r, -6, 6) : int(r, 2, 6);
+      if (Math.abs(a) === 1) a *= 2;
+      const b = nz(r, -10, 10);
       const sign = pick(r, ['>', '<', '≥', '≤']);
       const flip: Record<string, string> = { '>': '<', '<': '>', '≥': '≤', '≤': '≥' };
       const out = a < 0 ? flip[sign] : sign;
       const right = `x ${out} ${show(x)}`;
-      return { text: 'Solve.', big: `${show(a)}x ${b < 0 ? '−' : '+'} ${Math.abs(b)} ${sign} ${show(a * x + b)}`, answer: choice(r, right, [`x ${flip[out]} ${show(x)}`, `x ${out} ${show(-x)}`, `x ${out} ${show(x + 1)}`]), steps: [`Get x alone like an equation.`, a < 0 ? 'Dividing by a negative flips the sign.' : 'Dividing by a positive keeps the sign.', right] };
+      return { text: 'Solve.', big: `${term(a)}${plus(b)} ${sign} ${show(a * x + b)}`, answer: choice(r, right, [`x ${flip[out]} ${show(x)}`, `x ${out} ${show(-x)}`, `x ${out} ${show(x + 1)}`]), steps: [`Get x alone like an equation.`, a < 0 ? 'Dividing by a negative flips the sign.' : 'Dividing by a positive keeps the sign.', right] };
     },
   },
   {

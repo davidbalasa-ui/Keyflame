@@ -4,7 +4,7 @@
 import type { DrillRewards } from '../game/progress';
 import { activeDragon } from '../game/progress';
 import { dragonSvg, stageFor } from '../game/dragons';
-import { growthLevel, growthProgress } from '../game/dragonGrowth';
+import { growthLevel, growthProgress, toNextGrowth } from '../game/dragonGrowth';
 import type { DrillProgress, Profile } from '../save/store';
 import { button, h, svg, type Child } from './dom';
 import { finishBar } from './finishBar';
@@ -144,7 +144,7 @@ export function growthMeter(p: Profile, mode: DrillMode): { el: HTMLElement; upd
 }
 
 /** The finish card: picture cards, then the usual Home / Nest / play-again bar. */
-export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: { title: string; firstTry: number; total: number; reward: DrillRewards; again: () => void; levels: () => void; praise?: string | null; climb?: { from: number; to: number }; lit?: MathPath[] }): void {
+export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: { title: string; firstTry: number; total: number; reward: DrillRewards; again: () => void; levels: () => void; praise?: string | null; climb?: { from: number; to: number }; lit?: MathPath[]; /** Math: one more tile (Meteor Defense's score). */ tile?: { icon: string; value: string; label: string } }): void {
   const card = (icon: string, value: string, label: string, cls = ''): HTMLElement =>
     h('div', { class: `lr-card ${cls}` }, h('span', { class: 'lr-icon', 'aria-hidden': 'true' }, icon), h('strong', {}, value), h('small', {}, label));
   const d = activeDragon(p);
@@ -152,14 +152,34 @@ export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: {
   const word = GROWTH_WORD[mode];
   const r = o.reward;
   const levelUp = r.levelAfter > r.levelBefore;
-  const cards = [
-    card('⭐', `${o.firstTry}/${o.total}`, 'First try'),
-    // Then vs now: how far this round moved the skill's SmartScore.
-    o.climb && o.climb.to > o.climb.from ? card('📈', `${o.climb.from} → ${o.climb.to}`, 'SmartScore', 'climb') : null,
-    card('🔥', `+${r.embers}`, 'Embers'),
-    card(word.icon, `+${r.points}`, d ? word.name : 'For your first dragon'),
-    levelUp ? card('🆙', `${word.name} ${r.levelAfter}`, d?.name ?? '', 'gold') : null,
-  ];
+  // Math: three tiles at most, and the dragon's growth as one line with what is left to the next level.
+  const math = mode === 'math';
+  const pts = d ? d[math ? 'might' : 'spark'] ?? 0 : drillState(p, mode).bank ?? 0;
+  const left = toNextGrowth(pts);
+  const growth = !math
+    ? null
+    : h(
+        'p',
+        { class: `drill-growth${levelUp ? ' up' : ''}` },
+        h('strong', {}, `${word.icon} +${r.points}`),
+        h('span', { class: 'gm-bar', 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round(growthProgress(pts) * 100)}%` })),
+        h('span', {}, !d ? 'for your first dragon' : left === null ? `${d.name} is fully grown` : `${levelUp ? `${word.name} ${r.levelAfter}! ` : ''}Next growth in ${left}`),
+      );
+  const cards = math
+    ? [
+        o.tile ? card(o.tile.icon, o.tile.value, o.tile.label) : null,
+        card('⭐', `${o.firstTry}/${o.total}`, 'First try'),
+        !o.tile && o.climb && o.climb.to > o.climb.from ? card('📈', `${o.climb.from} → ${o.climb.to}`, 'SmartScore', 'climb') : null,
+        card('🔥', `+${r.embers}`, 'Embers'),
+      ]
+    : [
+        card('⭐', `${o.firstTry}/${o.total}`, 'First try'),
+        // Then vs now: how far this round moved the skill's SmartScore.
+        o.climb && o.climb.to > o.climb.from ? card('📈', `${o.climb.from} → ${o.climb.to}`, 'SmartScore', 'climb') : null,
+        card('🔥', `+${r.embers}`, 'Embers'),
+        card(word.icon, `+${r.points}`, d ? word.name : 'For your first dragon'),
+        levelUp ? card('🆙', `${word.name} ${r.levelAfter}`, d?.name ?? '', 'gold') : null,
+      ];
   const modal = h(
     'div',
     { class: 'modal-backdrop' },
@@ -170,9 +190,10 @@ export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: {
       h('h2', {}, levelUp ? `${d?.name ?? 'Your dragon'} grew!` : o.title),
       // Quest map surprise: a chapter just lit, and the dragon's tail now sparkles with a new gem.
       lit.length ? h('p', { class: 'drill-crest' }, `✨ Chapter lit: ${lit.map((x) => x.title).join(', ')}! ${d ? `Look at ${d.name}'s tail.` : 'Your first dragon will wear it.'}`) : null,
-      o.praise ? h('p', { class: 'drill-praise' }, o.praise) : null,
+      o.praise ? h('p', { class: `drill-praise${math ? ' hero' : ''}` }, o.praise) : null,
       h('div', { class: 'lr-cards' }, ...cards),
-      finishBar(button('↻ Again', o.again), [button('Levels', o.levels, 'btn ghost small')]),
+      growth,
+      finishBar(button('↻ Again', o.again), [button(math ? 'Pick another' : 'Levels', o.levels, 'btn ghost small')]),
     ),
   );
   root.append(modal);

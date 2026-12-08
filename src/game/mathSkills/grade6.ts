@@ -1,6 +1,6 @@
 // Grade 6 skills: ratios, rates, percents, dividing fractions, GCF and LCM, integers, expressions, one-step equations, area, statistics.
 
-import { choice, fracText, gcd, int, lcm, pick, show, simplify, tidy } from './num';
+import { choice, fracText, gcd, int, lcm, pick, plus, show, simplify, tidy } from './num';
 import type { MathSkill, Problem } from './types';
 
 const num = (value: number, steps: string[], text: string, big?: string, extra: Partial<Problem> = {}): Problem => ({ text, big, answer: { kind: 'num', value: tidy(value) }, steps, ...extra });
@@ -46,8 +46,9 @@ export const GRADE6: MathSkill[] = [
     id: 'g6-gcf', grade: '6', strand: 'Multiply and divide', title: 'GCF and LCM', sample: 'GCF of 18 and 24',
     gen: (r) => {
       const g = int(r, 2, 12);
-      const [a, b] = [g * int(r, 1, 6), g * int(r, 1, 6)];
-      if (a === b) return num(a, ['A number and itself share every factor.', `${a}`], `What is the greatest common factor of ${a} and ${b}?`);
+      const a = g * int(r, 1, 6);
+      let b = g * int(r, 1, 6);
+      if (a === b) b = a + g;
       return r() < 0.5
         ? num(gcd(a, b), [`List factors of each, find the biggest one in both.`, `${gcd(a, b)}`], `What is the greatest common factor of ${a} and ${b}?`)
         : num(lcm(a, b), [`List multiples of each, find the smallest one in both.`, `${lcm(a, b)}`], `What is the least common multiple of ${a} and ${b}?`);
@@ -56,7 +57,9 @@ export const GRADE6: MathSkill[] = [
   {
     id: 'g6-int-compare', grade: '6', strand: 'Integers', title: 'Compare integers', sample: '−7 ? −3',
     gen: (r) => {
-      const [a, b] = [int(r, -20, 20), int(r, -20, 20)];
+      let [a, b] = [int(r, -20, 20), int(r, -20, 20)];
+      // Comparing integers needs a negative in it.
+      if (a >= 0 && b >= 0) (a + b) % 2 ? (a = -a - 1) : (b = -b - 1);
       const sign = a > b ? '>' : a < b ? '<' : '=';
       return { text: 'Which sign goes in the box?', big: `${show(a)}  ☐  ${show(b)}`, answer: choice(r, sign, ['<', '>', '=']), steps: ['On a number line, numbers to the right are bigger.', `${show(a)} ${sign} ${show(b)}`] };
     },
@@ -64,7 +67,8 @@ export const GRADE6: MathSkill[] = [
   {
     id: 'g6-abs', grade: '6', strand: 'Integers', title: 'Absolute value', sample: '|−12|',
     gen: (r) => {
-      const n = int(r, -50, 50);
+      let n = int(r, -50, 50);
+      if (n > 0 && r() < 0.5) n = -n;
       return num(Math.abs(n), ['Absolute value is the distance from 0.', `${Math.abs(n)}`], 'Work it out.', `|${show(n)}|`);
     },
   },
@@ -91,7 +95,7 @@ export const GRADE6: MathSkill[] = [
       const [a, b] = [int(r, 2, 9), int(r, 1, 20)];
       if (lv === 2) {
         const y = int(r, 1, 6);
-        return num(a * x - y * b, [`Put in x = ${x}, y = ${y}.`, `${a} × ${x} − ${y} × ${b} = ${a * x} − ${y * b}`, `${a * x - y * b}`], `Find the value when x = ${x} and y = ${y}.`, `${a}x − ${b}y`, { answer: { kind: 'num', value: a * x - y * b, keys: ['-'] } });
+        return num(a * x - y * b, [`Put in x = ${x}, y = ${y}.`, `${a} × ${x} − ${y} × ${b} = ${a * x} − ${y * b}`, show(a * x - y * b)], `Find the value when x = ${x} and y = ${y}.`, `${a}x${plus(-b, 'y')}`, { answer: { kind: 'num', value: a * x - y * b, keys: ['-'] } });
       }
       return num(a * x + b, [`Put in x = ${x}.`, `${a} × ${x} + ${b} = ${a * x + b}`], `Find the value when x = ${x}.`, `${a}x + ${b}`);
     },

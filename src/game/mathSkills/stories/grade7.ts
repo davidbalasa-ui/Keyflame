@@ -22,7 +22,7 @@ export const STORIES7: Record<string, Story> = {
   'g7-int-add': (r, lv, c) => {
     const a = int(r, 2, lv ? 30 : 12);
     const b = int(r, a + 1, a + (lv ? 30 : 12));
-    return { text: `${c.Name} flies ${a} m above the lake, then dives down ${b} m.\nWhere is ${c.name} now? (Below the water is negative.)`, big: `${a} − ${b}`, visual: diveLine(a, a - b), answer: { kind: 'num', value: a - b, keys: ['-'] }, steps: [`Start at ${a}. Diving ${b} m is ${a} − ${b}.`, `${a} m gets back to the water (0). ${b - a} m more goes below.`, `${a - b} m`] };
+    return { text: `${c.Name} flies ${a} m above the lake, then dives down ${b} m.\nWhere is ${c.name} now? (Below the water is negative.)`, big: `${a} − ${b}`, visual: diveLine(a, a - b), answer: { kind: 'num', value: a - b, keys: ['-'] }, steps: [`Start at ${a}. Diving ${b} m is ${a} − ${b}.`, `${a} m gets back to the water (0). ${b - a} m more goes below.`, `${show(a - b)} m`] };
   },
   'g7-int-mult': framed(g7('g7-int-mult'), (c) => `${c.Name} climbs (positive) and dives (negative) the same number of meters each minute.`),
   'g7-rational': framed(g7('g7-rational'), (c) => `${c.Name}'s height changes as ${c.name} rises and dives (below the lake is negative).`),

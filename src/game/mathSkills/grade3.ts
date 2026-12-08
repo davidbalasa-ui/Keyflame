@@ -1,6 +1,6 @@
 // Grade 3 skills: times and sharing, rounding, fractions as parts, area and perimeter, time.
 
-import { choice, fracText, int, pick, show } from './num';
+import { choice, count, fracText, int, pick, show } from './num';
 import type { MathSkill, Problem } from './types';
 
 const num = (value: number, steps: string[], text: string, big?: string, extra: Partial<Problem> = {}): Problem => ({ text, big, answer: { kind: 'num', value }, steps, ...extra });
@@ -11,7 +11,7 @@ export const GRADE3: MathSkill[] = [
     gen: (r, lv) => {
       const a = int(r, lv ? 3 : 1, lv === 2 ? 12 : 10);
       const b = int(r, 2, 10);
-      return num(a * b, [`${a} groups of ${b}.`, `${a} × ${b} = ${a * b}`], 'Multiply.', `${a} × ${b}`);
+      return num(a * b, [`${count(a, 'group')} of ${b}.`, `${a} × ${b} = ${a * b}`], 'Multiply.', `${a} × ${b}`);
     },
   },
   {
@@ -83,7 +83,7 @@ export const GRADE3: MathSkill[] = [
     gen: (r) => {
       const d = pick(r, [2, 3, 4, 6, 8]);
       const n = int(r, 1, d - 1);
-      return { text: 'What fraction is at the dot? Type it like 1/4.', visual: { kind: 'numberLine', min: 0, max: 1, step: 1 / d, mark: n / d }, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: [`From 0 to 1 is cut into ${d} equal jumps.`, `The dot is ${n} jumps along: ${n}/${d}`] };
+      return { text: 'What fraction is at the dot? Type it like 1/4.', visual: { kind: 'numberLine', min: 0, max: 1, step: 1 / d, mark: n / d }, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: [`From 0 to 1 is cut into ${d} equal jumps.`, `The dot is ${count(n, 'jump')} along: ${n}/${d}`] };
     },
   },
   {
@@ -168,7 +168,7 @@ export const GRADE3: MathSkill[] = [
     gen: (r) => {
       const a = int(r, 3, 9);
       const b = int(r, 2, 9);
-      const c = int(r, 1, a * b - 1);
+      const c = int(r, 2, a * b - 1);
       return num(a * b - c, [`First: ${a} × ${b} = ${a * b}.`, `Then: ${a * b} − ${c} = ${a * b - c}`], `A dragon stacks ${a} piles of ${b} stones. ${c} stones roll away. How many are left?`);
     },
   },

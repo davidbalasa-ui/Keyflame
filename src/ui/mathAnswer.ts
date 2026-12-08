@@ -2,7 +2,7 @@
 // only when the problem needs them) or a few big choice buttons. Physical keys work too.
 
 import type { Problem } from '../game/mathSkills/types';
-import { checkTyped } from '../game/mathSkills/num';
+import { checkTyped, padAccepts } from '../game/mathSkills/num';
 import { h, svg } from './dom';
 import { visualSvg } from './mathVisual';
 import { tapPad } from './drillParts';
@@ -19,7 +19,6 @@ export function problemCard(p: Problem, cls = ''): HTMLElement {
   );
 }
 
-const MAX_LEN = 14;
 const pretty = (t: string): string => t.replace(/-/g, '−').replace(/,/g, ', ');
 
 export interface AnswerArea {
@@ -82,16 +81,8 @@ export function answerArea(p: Problem, onAnswer: (right: boolean, given: string)
     if (locked) return false;
     if (k === 'enter') submit();
     else if (k === 'back') typed = typed.slice(0, -1);
-    else if (/^\d$/.test(k) && typed.length < MAX_LEN) typed += k;
-    else if (extras.includes(k) && typed.length < MAX_LEN) {
-      // A minus only starts a number; one point and one bar per number; one comma.
-      const last = typed.split(',').pop() ?? '';
-      if (k === '-' && last !== '') return false;
-      if (k === '.' && (last.includes('.') || last.includes('/'))) return false;
-      if (k === '/' && (last === '' || last === '-' || last.includes('/') || last.includes('.'))) return false;
-      if (k === ',' && (typed.includes(',') || last === '' || last === '-')) return false;
-      typed += k;
-    } else return false;
+    else if (padAccepts(extras, typed, k)) typed += k;
+    else return false;
     if (k !== 'enter') sfx.key();
     draw();
     return true;

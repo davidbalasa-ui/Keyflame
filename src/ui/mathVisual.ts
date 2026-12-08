@@ -14,6 +14,13 @@ const txt = (x: number, y: number, s: string, size = 14, anchor = 'middle', fill
 const flame = (x: number, y: number, r: number, fill = '#ff922b'): string =>
   `<path d="M${x} ${y - r * 1.4} C${x + r} ${y - r * 0.4} ${x + r} ${y + r} ${x} ${y + r} C${x - r} ${y + r} ${x - r} ${y - r * 0.4} ${x} ${y - r * 1.4} Z" fill="${fill}" stroke="#7a2e00" stroke-width="0.8"/><circle cx="${x}" cy="${y + r * 0.3}" r="${r * 0.4}" fill="#ffe066"/>`;
 
+/** A small dragon head, drawn in the game's own shapes, that marks a point on a grid (its nose ring sits on the point). */
+const dragonMark = (x: number, y: number): string =>
+  `<g transform="translate(${x} ${y})"><path d="M-9 -3 L-13 -15 L-4 -9 Z M9 -3 L13 -15 L4 -9 Z" fill="#ffd43b" stroke="#5c3b0a" stroke-width="1.2" stroke-linejoin="round"/><path d="M0 -12 C8 -12 11 -6 10 0 C9 6 5 10 0 10 C-5 10 -9 6 -10 0 C-11 -6 -8 -12 0 -12 Z" fill="#ff6b3d" stroke="#7a1f0a" stroke-width="1.4"/><circle cx="-4" cy="-3" r="2" fill="#fff"/><circle cx="4" cy="-3" r="2" fill="#fff"/><circle cx="-4" cy="-3" r="0.9" fill="#1a1a2e"/><circle cx="4" cy="-3" r="0.9" fill="#1a1a2e"/><circle cx="0" cy="0" r="2.2" fill="#fff3bf" stroke="#1a1a2e" stroke-width="1"/></g>`;
+/** A treasure gem that marks a point on a grid. */
+const gemMark = (x: number, y: number): string =>
+  `<path d="M${x} ${y - 10} L${x + 9} ${y - 2} L${x} ${y + 10} L${x - 9} ${y - 2} Z" fill="#4dd4ff" stroke="#0b5a75" stroke-width="1.5" stroke-linejoin="round"/><path d="M${x - 9} ${y - 2} H${x + 9}" stroke="#0b5a75" stroke-width="1"/><circle cx="${x}" cy="${y}" r="1.8" fill="#fff"/>`;
+
 /** A pile of gems for the hoard: chests of 100, pouches of 10, single gems. Returns markup and width. */
 function pile(n: number, x0: number, faded: boolean): { s: string; w: number; h: number } {
   const hundreds = Math.floor(n / 100);
@@ -107,7 +114,7 @@ export function visualSvg(v: Visual): string {
       }
       const ax = v.centered ? 0 : lo;
       lines += `<line x1="${X(lo)}" y1="${Y(ax)}" x2="${X(lo + span)}" y2="${Y(ax)}" stroke="${INK}" stroke-width="2"/><line x1="${X(ax)}" y1="${Y(lo)}" x2="${X(ax)}" y2="${Y(lo + span)}" stroke="${INK}" stroke-width="2"/>`;
-      const pts = v.points.map((p) => (p.label === '•' ? `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="${FILL}"/>` : txt(X(p.x), Y(p.y) + 7, p.label ?? '●', 20))).join('');
+      const pts = v.points.map((p) => (p.label === '•' ? `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="${FILL}"/>` : p.label === 'dragon' ? dragonMark(X(p.x), Y(p.y)) : p.label === 'gem' ? gemMark(X(p.x), Y(p.y)) : txt(X(p.x), Y(p.y) + 7, p.label ?? '●', 20))).join('');
       return `<svg viewBox="0 0 250 235" role="img" aria-label="A coordinate grid">${lines}${pts}</svg>`;
     }
     case 'bars': {

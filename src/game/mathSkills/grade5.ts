@@ -150,7 +150,7 @@ export const GRADE5: MathSkill[] = [
     gen: (r) => {
       const x = int(r, 0, 10);
       const y = int(r, 0, 10);
-      return { text: 'Where is the dragon? Type x, then y, split by a comma (3,5).', visual: { kind: 'grid', points: [{ x, y, label: '🐉' }], size: 10 }, answer: { kind: 'pair', a: x, b: y }, steps: [`Go across first: ${x}. Then up: ${y}.`, `(${x}, ${y})`] };
+      return { text: 'Where is the dragon? Type x, then y, split by a comma (3,5).', visual: { kind: 'grid', points: [{ x, y, label: 'dragon' }], size: 10 }, answer: { kind: 'pair', a: x, b: y }, steps: [`Go across first: ${x}. Then up: ${y}.`, `(${x}, ${y})`] };
     },
   },
   {
