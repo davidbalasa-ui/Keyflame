@@ -7,11 +7,13 @@
 // - Any miss sends the word back to box 0 and onto My tricky words, where it stays until known.
 // Unscramble and Fix the mistake are practice: they pay points but never move a word up.
 
-import { NOT_MISSPELLINGS, SPELL_UNITS, type SpellUnit } from '../content/spellingWords';
+import { NOT_MISSPELLINGS, SCRAMBLE_REAL, SPELL_UNITS, type SpellUnit } from '../content/spellingWords';
+import { SPELL_SENTENCES } from '../content/spellSentences';
+import { WORDS } from '../content/words';
 import { hasBlockedRoot } from '../content/safety';
 import type { ReadingLevel } from '../content/facts';
 import { today, type DrillProgress, type OwnedDragon } from '../save/store';
-import { BOX_DAYS, KNOWN_BOX, addDays, isDue, levelStats, pickRound } from './drill';
+import { BOX_DAYS, KNOWN_BOX, addDays, isDue, levelStats, pickRound, type DrillItem } from './drill';
 
 export type RoundKind = 'hear' | 'look' | 'fix' | 'scramble';
 
@@ -32,6 +34,22 @@ export const TRICKY_MAX = 40;
 export const SCRAMBLE_MAX = 9;
 
 const ALL_WORDS = new Set(SPELL_UNITS.flatMap((u) => u.words));
+const UNIT_OF = new Map(SPELL_UNITS.flatMap((u) => u.words.map((x) => [x, u] as const)));
+/** The tower unit a word belongs to (for its tip), if any. */
+export const unitOfWord = (word: string): SpellUnit | undefined => UNIT_OF.get(word);
+
+// Every real word the game knows: the tower, the words in its sentences, the typing word list and
+// the reviewed list. A made-up mistake or a dealt row of tiles must never be one of these.
+let real: Set<string> | null = null;
+function realWords(): Set<string> {
+  if (!real) {
+    real = new Set([...ALL_WORDS, ...NOT_MISSPELLINGS, ...WORDS]);
+    for (const line of Object.values(SPELL_SENTENCES)) for (const t of line.toLowerCase().split(/[^a-z]+/)) if (t.length > 1) real.add(t);
+  }
+  return real;
+}
+/** True for a word the game knows is real (not every English word: the reviewed lists cover the rest). */
+export const isRealWord = (s: string): boolean => realWords().has(s);
 
 export const unitStats = (st: DrillProgress, u: SpellUnit): { seen: number; known: number } => levelStats(st.log, u.words);
 export const isMastered = (st: DrillProgress, u: SpellUnit): boolean => unitStats(st, u).known >= MASTERY;
@@ -48,6 +66,31 @@ export function suggestedUnit(st: DrillProgress, from = 1): SpellUnit {
 /** The floor the tower opens on: the one with the suggested unit. */
 export const currentFloor = (st: DrillProgress, from = 1): number => suggestedUnit(st, from).floor;
 
+// ---------- Smart Go ----------
+
+/** Tower words met before that are due again today (missed ones come first, then the lowest box). */
+export function dueWords(st: DrillProgress, day = today()): string[] {
+  return Object.keys(st.log)
+    .filter((x) => ALL_WORDS.has(x) && isDue(st.log[x], day))
+    .sort((a, b) => st.log[a].b - st.log[b].b || st.log[a].d.localeCompare(st.log[b].d));
+}
+
+/**
+ * What Go plays: the words due today from every unit met so far come first, and the unit the
+ * tower suggests fills the rest with new words. So a rider who only ever taps Go still comes back
+ * to old words on the right days (Hear it, Fix, Unscramble) and earns their runes.
+ */
+export function smartGo(st: DrillProgress, from = 1, size = 10, day = today()): { words: string[]; due: number; unit: SpellUnit | null } {
+  const due = dueWords(st, day).slice(0, size);
+  if (due.length >= size) return { words: due, due: due.length, unit: null };
+  const unit = suggestedUnit(st, from);
+  return { words: [...new Set([...due, ...unit.words])], due: due.length, unit };
+}
+
+/** True when a first-try right answer was real remembering: the word was met before and due today. */
+export const wasRemembered = (before: DrillItem | undefined, after: DrillItem | undefined, day = today()): boolean =>
+  !!before && before.b >= 1 && isDue(before, day) && !!after && after.b > before.b;
+
 // ---------- Making questions ----------
 
 function shuffle<T>(list: T[], rand: () => number): T[] {
@@ -59,19 +102,20 @@ function shuffle<T>(list: T[], rand: () => number): T[] {
   return a;
 }
 
-// Mistakes the dragon makes on purpose: the real slips kids make with each pattern.
-const SLIPS: Array<[RegExp, string]> = [
+// Mistakes the dragon makes on purpose: the real slips kids make with each pattern. A third
+// entry is the shortest word the slip is used on (plent for plant teaches nothing).
+const SLIPS: Array<[RegExp, string, number?]> = [
   [/([bcdfgklmnprstz])\1/, '$1'], // dropped double: hoping for hopping
   [/ie/, 'ei'],
   [/ei/, 'ie'],
   [/tion$/, 'sion'],
   [/sion$/, 'tion'],
-  [/able$/, 'ible'],
-  [/ible$/, 'able'],
+  [/able$/, 'ible', 6],
+  [/ible$/, 'able', 6],
   [/ance$/, 'ence'],
   [/ence$/, 'ance'],
-  [/ant$/, 'ent'],
-  [/ent$/, 'ant'],
+  [/ant$/, 'ent', 6],
+  [/ent$/, 'ant', 6],
   [/ous$/, 'us'],
   [/cial$/, 'tial'],
   [/tial$/, 'cial'],
@@ -85,7 +129,7 @@ const SLIPS: Array<[RegExp, string]> = [
   [/^kn/, 'n'],
   [/^wr/, 'r'],
   [/mb$/, 'm'],
-  [/gh/, ''],
+  [/ght/, 't'], // only in ght: ghost and laugh have no believable gh slip
   [/qu/, 'kw'],
   [/ai/, 'ay'],
   [/ay$/, 'ai'],
@@ -97,24 +141,56 @@ const SLIPS: Array<[RegExp, string]> = [
   [/ou/, 'ow'],
   [/ow/, 'ou'],
   [/([^aeiou])e$/, '$1'], // forgot the magic e
+  [/([aiou])([^aeiouy])e$/, '$1e$2'], // knew there was an e, put it in the wrong place: kiet
   [/([aeiou])([bdgmnpt])(ing|ed|er|est)$/, '$1$2$2$3'], // doubled when it shouldn't
-  [/([^aeiou])(ing|ed)$/, '$1e$2'], // kept the e
+  [/(.[aeiou][^aeiou])ing$/, '$1eing'], // kept the e: bakeing
+  [/(x|sh|ch)es$/, '$1s'], // boxs
+  [/^gh/, 'g'],
 ];
+/** The vowel a kid most often writes instead, when a longer word has no pattern slip. */
+const NEAR_VOWEL: Record<string, string> = { a: 'e', e: 'a', i: 'e', o: 'u', u: 'o' };
 
-const fine = (word: string, s: string): boolean => s !== word && s.length >= 2 && /^[a-z]+$/.test(s) && !ALL_WORDS.has(s) && !NOT_MISSPELLINGS.has(s) && !hasBlockedRoot(s);
+const fine = (word: string, s: string): boolean => s !== word && s.length >= 3 && /^[a-z]+$/.test(s) && !isRealWord(s) && !hasBlockedRoot(s);
+const uniq = (list: string[]): string[] => [...new Set(list)];
+
+/**
+ * Every wrong spelling the dragon may show for a word: its pattern slips; or, for a word with one
+ * vowel and no pattern (ship, frog), the wrong vowel; or, in a longer word, one vowel that sounds
+ * much the same (discuver). Never a real word the game knows.
+ */
+export function misspellings(word: string): string[] {
+  const slips = uniq(SLIPS.map(([re, to, min]) => (word.length >= (min ?? 0) && re.test(word) ? word.replace(re, to) : ''))).filter((s) => fine(word, s));
+  if (slips.length) return slips;
+  const vowels = [...word].filter((ch) => 'aeiou'.includes(ch));
+  if (vowels.length === 1 && !'aeiou'.includes(word[word.length - 1])) {
+    const at = word.indexOf(vowels[0]);
+    const swaps = [...'aeiou'].map((v) => word.slice(0, at) + v + word.slice(at + 1)).filter((s) => fine(word, s));
+    if (swaps.length) return swaps;
+  }
+  // A lone vowel inside a longer word (not in a vowel pair, not the first or last letter).
+  const out: string[] = [];
+  for (let i = 1; i < word.length - 1 && word.length >= 5; i++) {
+    const to = NEAR_VOWEL[word[i]];
+    if (to && !'aeiou'.includes(word[i - 1]) && !'aeiou'.includes(word[i + 1])) out.push(word.slice(0, i) + to + word.slice(i + 1));
+  }
+  return uniq(out).filter((s) => fine(word, s));
+}
 
 /** A believable wrong spelling for Fix the mistake, or null when none is safe. */
 export function misspell(word: string, rand: () => number = Math.random): string | null {
-  const options = SLIPS.map(([re, to]) => (re.test(word) ? word.replace(re, to) : '')).filter((s) => fine(word, s));
-  if (options.length) return options[Math.floor(rand() * options.length)];
-  // No pattern slip: swap two letters in the middle.
-  for (let n = 0; n < 8 && word.length >= 4; n++) {
-    const i = 1 + Math.floor(rand() * (word.length - 3));
-    const s = word.slice(0, i) + word[i + 1] + word[i] + word.slice(i + 2);
-    if (fine(word, s)) return s;
-  }
-  return null;
+  const options = misspellings(word);
+  return options.length ? options[Math.floor(rand() * options.length)] : null;
 }
+
+const sorted = (s: string): string => [...s].sort().join('');
+const BY_LETTERS = new Map<string, string[]>();
+for (const x of ALL_WORDS) BY_LETTERS.set(sorted(x), [...(BY_LETTERS.get(sorted(x)) ?? []), x]);
+
+/** The tower words these letters spell: the word itself and any other real one (from, form). */
+export const anagramsOf = (word: string): string[] => BY_LETTERS.get(sorted(word)) ?? [word];
+
+/** True when the tiles spell the word, or another kid-safe tower word made of the same letters. */
+export const unscrambled = (word: string, typed: string): boolean => typed === word || (anagramsOf(word).includes(typed) && !hasBlockedRoot(typed));
 
 /** The word's letters mixed up, never in the right order and never spelling something rude. */
 export function scramble(word: string, rand: () => number = Math.random): string[] | null {
@@ -122,8 +198,8 @@ export function scramble(word: string, rand: () => number = Math.random): string
   for (let n = 0; n < 30; n++) {
     const tiles = shuffle(word.split(''), rand);
     const s = tiles.join('');
-    // Not another real tower word either: "form" is not a jumbled "from".
-    if (s !== word && !ALL_WORDS.has(s) && !NOT_MISSPELLINGS.has(s) && !hasBlockedRoot(s)) return tiles;
+    // Never dealt already spelling a real word: "form" is not a jumbled "from", nor "god" a jumbled "dog".
+    if (s !== word && !isRealWord(s) && !SCRAMBLE_REAL.has(s) && !hasBlockedRoot(s)) return tiles;
   }
   return null;
 }
@@ -197,12 +273,36 @@ function addTricky(st: DrillProgress, word: string): void {
   st.tricky = list.slice(0, TRICKY_MAX);
 }
 
+/** One letter added, dropped, changed or swapped with its neighbour. */
+function oneEditApart(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const rest = (x: number, y: number): boolean => a.slice(i + x) === b.slice(i + y);
+  return rest(1, 1) || rest(1, 0) || rest(0, 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && rest(2, 2));
+}
+
+/**
+ * The tower word a typed word is probably meant to be ("necesary": necessary), so a rider does
+ * not practice their own misspelling. Null for real words the game knows and for short words,
+ * where one letter apart is usually just another word (bat, cat).
+ */
+export function didYouMean(raw: string): string | null {
+  const word = raw.trim().toLowerCase();
+  if (word.length < 5 || isRealWord(word)) return null;
+  for (const t of ALL_WORDS) if (t.length >= 5 && oneEditApart(word, t)) return t;
+  return null;
+}
+
+/** Longest word My tricky words takes (the input box allows no more). */
+export const MY_WORD_MAX = 16;
+
 /** Why a word typed into My tricky words was not added, or null when it was. */
 export function addMyWord(st: DrillProgress, raw: string): 'empty' | 'letters' | 'long' | 'unsafe' | 'have' | null {
   const word = raw.trim().toLowerCase();
   if (!word) return 'empty';
   if (!/^[a-z]+$/.test(word)) return 'letters';
-  if (word.length > 16 || word.length < 2) return 'long';
+  if (word.length > MY_WORD_MAX || word.length < 2) return 'long';
   if (hasBlockedRoot(word) && !ALL_WORDS.has(word)) return 'unsafe';
   if ((st.tricky ?? []).includes(word)) return 'have';
   addTricky(st, word);
@@ -222,8 +322,8 @@ export interface SpellList {
 }
 
 /**
- * Extra lists a rider can practice. Today only My tricky words; phase 4 adds the teacher's own
- * lists here (from the class), so the round screen and planRound need no change.
+ * Extra lists a rider can practice: My tricky words, then the wing's own lists (from the teacher
+ * or a grown-up).
  */
 export function extraLists(st: DrillProgress, classLists: SpellList[] = []): SpellList[] {
   const tricky = st.tricky ?? [];
