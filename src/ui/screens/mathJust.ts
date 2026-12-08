@@ -137,9 +137,10 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
     const x = save();
     sfx.fanfare();
     main.className = 'drill-home math-home warm-done';
-    main.replaceChildren(h('h1', { class: 'drill-title' }, 'Start here'), h('div', { class: 'wd-badge' }, climbBadge(x).el), playPicks());
+    main.replaceChildren(h('h1', { class: 'drill-title', tabindex: '-1' }, 'Start here'), h('div', { class: 'wd-badge' }, climbBadge(x).el), playPicks());
     document.body.classList.remove('drill-fit');
-    (main.querySelector('.pick-meteor') as HTMLElement | null)?.focus({ preventScroll: true });
+    // Focus the title, not Meteor Defense: an Enter still on its way from the last answer must not start a game.
+    (main.querySelector('h1') as HTMLElement | null)?.focus({ preventScroll: true });
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {

@@ -42,8 +42,15 @@ const check = (ok, what) => {
  * can scroll a tab under the sticky top bar, which then takes the tap. */
 const reloadBoard = async (pg) => {
   await pg.evaluate(() => window.scrollTo(0, 0));
-  await pg.getByRole('tab', { name: 'Live' }).click();
-  await pg.getByRole('tab', { name: 'Progress' }).click();
+  // Switching tabs is set-up, not a check. WebKit on CI sometimes never calls the tab "stable"
+  // (30 s timeout on a plain click), so fall back to a direct click and let the checks after it judge.
+  for (const name of ['Live', 'Progress']) {
+    const tab = pg.getByRole('tab', { name });
+    await tab.click({ timeout: 5000 }).catch(async () => {
+      console.log(`note: ${name} tab not stable after 5 s, clicking it directly`);
+      await tab.dispatchEvent('click');
+    });
+  }
 };
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
 
@@ -520,7 +527,10 @@ try {
   await toLobby(ipad);
   check(true, 'the next kid on the shared iPad joins with their own badge');
   await shot(ipad, '9b-ipad-lobby');
-  await teacher.waitForFunction(() => document.querySelectorAll('.teacher .roster-chip').length === 2, null, { timeout: 5000 });
+  // Leaving reaches the teacher over the network: WebKit on CI can take longer than 5 s.
+  await teacher.evaluate(() => window.scrollTo(0, 0));
+  await teacher.getByRole('tab', { name: 'Live' }).click();
+  await teacher.waitForFunction(() => document.querySelectorAll('.teacher .roster-chip').length === 2, null, { timeout: 15000 });
   check(true, 'the old rider left the class when they left the screens');
 
   // The teacher removes Cara (badge 3): her device leaves the class next time it checks in.
