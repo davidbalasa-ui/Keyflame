@@ -78,8 +78,6 @@
 .cel-skip { transition: opacity 0.3s; }
 .celebrate.done .cel-skip { opacity: 0; }
 .celebrate .fact-card { text-align: left; }
-.cel-swoop { position: fixed; z-index: 4; top: 12%; left: 0; width: clamp(140px, 36vw, 240px); pointer-events: none; animation: swoop 2s 0.1s cubic-bezier(0.45, 0, 0.3, 1) both; }
-.cel-swoop svg { width: 100%; display: block; }
 .celebrate.calm, .celebrate.calm * { animation: none !important; transition: none !important; }
 
 @media (max-width: 600px) {
@@ -181,3 +179,19 @@
   body.hub-fit .icon-btn.trophy .icon-glyph { width: 56px; height: 56px; font-size: 1.7rem; }
 }
 
+
+/* Results: my dragon reacts on the card, with the trophy small beside it. Transform only. */
+.cel-dragon { position: relative; width: clamp(120px, 34vw, 190px); animation: celUp 0.5s 0.3s both; }
+.cel-dragon-art { transform-origin: 55% 75%; }
+.cel-dragon-art svg { width: 100%; display: block; }
+.cel-dragon .cel-trophy { position: absolute; right: -10%; bottom: -8%; width: 40%; }
+.react-win .cel-dragon-art { animation: celWin 1.2s ease-in-out 0.6s infinite; }
+.react-nod .cel-dragon-art { animation: celNod 1.3s ease-in-out 0.7s 3; }
+.react-shake .cel-dragon-art { animation: celShake 1s ease-in-out 0.7s 2; }
+@keyframes celWin { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-10%) rotate(-5deg); } 60% { transform: translateY(0) rotate(3deg); } }
+@keyframes celNod { 0%, 100% { transform: rotate(0); } 35% { transform: rotate(7deg) translateY(3%); } 60% { transform: rotate(-2deg); } }
+@keyframes celShake { 0%, 100% { transform: none; } 12% { transform: rotate(-5deg); } 24% { transform: rotate(5deg); } 36% { transform: rotate(-4deg); } 48% { transform: rotate(3deg); } 75% { transform: scale(1.07); } }
+.cel-gap { display: block; color: var(--gold); font-weight: 600; }
+.cel-rival { color: var(--muted); margin: 2px 0 6px; font-size: 0.95rem; animation: celUp 0.4s 0.9s both; }
+.cel-rival strong { color: var(--text); font-weight: 600; }
+.cel-rewards .cel-more { align-self: center; justify-self: center; min-height: 44px; }

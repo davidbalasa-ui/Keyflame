@@ -16,6 +16,8 @@ export interface TypingViewOptions {
   relaxed?: boolean;
   /** Starglint's special: no glowing next key and no finger hint, only the text. */
   hideHints?: boolean;
+  /** Races: leave out the "Next: l with your right ring finger" sentence (the glowing key stays). */
+  quietHint?: boolean;
   /** Show the finger picture for these keys ('all' for every key), for kids who can't read yet. */
   coach?: string[] | 'all';
   /** When false, keys are ignored (for example during a countdown). */
@@ -284,6 +286,8 @@ export function createTypingView(opts: TypingViewOptions): TypingView {
       const finger = fingerFor(next);
       hint.textContent = capsLock
         ? 'Caps Lock is on. Press Caps Lock to turn it off.'
+        : opts.quietHint
+        ? ''
         : touch
         ? `Next: “${name}” with ${thumbFor(next)}${upper ? ' (tap ⇧ first)' : ''}`
         : `Next: “${name}” with ${finger === 'thumb' ? 'either thumb' : `your ${FINGER_LABEL[finger]}`}${upper ? ' (hold Shift with the other hand)' : ''}`;

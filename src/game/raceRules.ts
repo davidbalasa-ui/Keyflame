@@ -148,3 +148,84 @@ export function stepPlaces(tr: PlaceTracker, me: number, others: number[]): Plac
 
 const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 export const ordinal = (place: number): string => ORDINALS[place - 1] ?? `${place}th`;
+
+// ---- The rival's surge ----
+
+/** The rival's mid-race surge: between these shares of its own flight it pulls ahead, then eases back. */
+export const SURGE_FROM = 0.45;
+export const SURGE_TO = 0.7;
+/** The most the surge ever moves the rival, as a share of the course. */
+export const SURGE_SIZE = 0.025;
+
+/**
+ * Extra distance (share of the course) the rival shows at `base` progress. It is a single
+ * smooth bump that is zero before SURGE_FROM and zero again from SURGE_TO on, so the rival
+ * crosses the line at exactly the time its speed says. It is drama, never an advantage.
+ */
+export function surgeAt(base: number): number {
+  if (base <= SURGE_FROM || base >= SURGE_TO) return 0;
+  const u = (base - SURGE_FROM) / (SURGE_TO - SURGE_FROM);
+  return SURGE_SIZE * Math.sin(Math.PI * u) ** 2;
+}
+
+/** Where the rival is drawn `ms` into the race, surge included. */
+export function rivalProgress(wpm: number, ms: number, length: number): number {
+  const base = Math.min(1, ms / finishTime(wpm, length));
+  return Math.min(1, base + surgeAt(base));
+}
+
+// ---- A close finish ----
+
+/** A finish this close (share of my race time) is a photo finish. */
+export const PHOTO_FINISH = 0.03;
+
+export interface CloseFinish {
+  name: string;
+  /** True when I crossed the line first. */
+  won: boolean;
+  /** The gap in words, such as "by a wingtip". */
+  words: string;
+}
+
+/** The nearest other racer at the line, when the gap is small enough to call it a photo finish. */
+export function closeFinish(myMs: number, others: Array<{ name: string; ms: number }>): CloseFinish | null {
+  let best: CloseFinish | null = null;
+  let bestGap = PHOTO_FINISH;
+  for (const o of others) {
+    const gap = Math.abs(o.ms - myMs) / Math.max(1, myMs);
+    if (gap > bestGap) continue;
+    bestGap = gap;
+    best = { name: o.name, won: myMs <= o.ms, words: gap < 0.008 ? 'by a whisker' : gap < 0.018 ? 'by a wingtip' : 'by a tail' };
+  }
+  return best;
+}
+
+// ---- The one line on the results ----
+
+export interface RaceStory {
+  /** Dragons passed in the last stretch, and over the whole race. */
+  latePasses: number;
+  passes: number;
+  /** Longest run of right keys. */
+  bestStreak: number;
+  /** Flame dashes lit by clean typing. */
+  dashes: number;
+  /** True when bonus distance carried the rider over the line with letters left. */
+  early: boolean;
+}
+
+const many = (n: number, one: string, more = `${one}s`): string => `${n} ${n === 1 ? one : more}`;
+
+/**
+ * One short, true line about what the rider DID in this race (see praise.ts: name the
+ * doing, never the kid). Always the most exciting true thing, never a lecture.
+ */
+export function raceLine(s: RaceStory): string {
+  if (s.latePasses >= 1) return `You passed ${many(s.latePasses, 'dragon')} in the last stretch.`;
+  if (s.bestStreak >= 25) return `Clean for ${s.bestStreak} keys in a row.`;
+  if (s.dashes >= 1 && s.early) return `${many(s.dashes, 'flame dash', 'flame dashes')} flew you over the line early.`;
+  if (s.passes >= 1) return `You passed ${many(s.passes, 'dragon')} on the way.`;
+  if (s.dashes >= 1) return `Clean typing lit ${many(s.dashes, 'flame dash', 'flame dashes')}.`;
+  if (s.bestStreak >= 10) return `Clean for ${s.bestStreak} keys in a row.`;
+  return 'You flew the whole course. That is how speed grows.';
+}
