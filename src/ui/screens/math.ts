@@ -4,6 +4,7 @@
 // Just Play (top button): tap a grade, a 10-question warm-up, then a mix that keeps climbing.
 
 import { factsSky } from '../factsSky';
+import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { MATH_LEVELS, factById, factText, isRight, levelProgress, mathLevel, suggestedMathLevel } from '../../game/math';
 import { noteAnswer, pickRound } from '../../game/drill';
 import { drillPoints, recordDrill } from '../../game/progress';
@@ -318,6 +319,9 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
   const dots = roundDots(ids.length);
   const meter = growthMeter(p, 'math');
   const sky = factsSky(p, ids.length);
+  // What the kid did this round, for the finish card's praise line.
+  const tally = newTally();
+  const run = { now: 0, lastMiss: false };
   const question = h('span', { class: 'mq-text' });
   const answer = h('span', { class: 'mq-answer', 'aria-live': 'polite' });
   const card = h('div', { class: 'drill-card math-card' }, question, h('span', { class: 'mq-eq', 'aria-hidden': 'true' }, '='), answer);
@@ -353,6 +357,7 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
     if (waiting || !typed) return;
     const f = fact();
     tries++;
+    tallyAnswer(tally, isRight(f, typed), false, run);
     if (isRight(f, typed)) {
       waiting = true;
       const first = tries === 1;
@@ -403,7 +408,7 @@ export const mathRound = (levelId: string) => (root: HTMLElement): (() => void) 
     const reward = recordDrill(p, { mode: 'math', firstTry, retry, durationMs: Date.now() - started });
     persist();
     refreshEmbers();
-    drillResult(root, p, 'math', { title: firstTry >= ids.length - 1 ? 'Sparkling!' : 'Round done!', firstTry, total: ids.length, reward, again: () => go(mathRound(level.id)), levels: () => go(mathHome) });
+    drillResult(root, p, 'math', { title: firstTry >= ids.length - 1 ? 'Sparkling!' : 'Round done!', firstTry, total: ids.length, reward, again: () => go(mathRound(level.id)), levels: () => go(mathHome), praise: praiseLine(tally) });
   };
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal-backdrop')) return;
