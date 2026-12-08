@@ -58,6 +58,8 @@ export interface CelebrationInfo {
   dragonArt?: string;
   /** Anything else to show under the rewards, such as the fun fact card. */
   extra?: HTMLElement | null;
+  /** A live status line (a class race waiting for its teacher), right under the headline lines. */
+  status?: HTMLElement | null;
   actions: HTMLElement;
   reducedMotion: boolean;
 }
@@ -256,6 +258,7 @@ export function celebration(info: CelebrationInfo): HTMLElement {
     sub,
     h('div', { class: 'cel-hero' }, hero, dialWrap),
     ...info.lines.slice(0, 1).map((l) => h('p', { class: 'cel-line' }, l)),
+    info.status ?? null,
     info.rivalLine ? h('p', { class: 'cel-rival' }, h('strong', {}, `${info.rivalLine.name}: `), `“${info.rivalLine.text}”`) : null,
     cards.length ? h('div', { class: 'cel-rewards' }, ...shownCards.map((c) => c.card), moreBtn) : null,
     info.extra ?? null,

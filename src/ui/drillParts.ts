@@ -9,7 +9,7 @@ import type { DrillProgress, Profile } from '../save/store';
 import { button, h, svg, type Child } from './dom';
 import { finishBar } from './finishBar';
 import { sfx } from './sound';
-import { crestDragon } from './spellFx';
+import { crestDragon, waitingEgg } from './spellFx';
 import type { MathPath } from '../game/mathPaths';
 
 /** Questions in one round: short enough for a 7-year-old, about two minutes. */
@@ -130,7 +130,7 @@ export function growthMeter(p: Profile, mode: DrillMode): { el: HTMLElement; upd
   const el = h(
     'div',
     { class: `growth-meter gm-${mode}` },
-    d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), 'gm-dragon') : h('span', { class: 'gm-egg', 'aria-hidden': 'true' }, '🐉'),
+    d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), 'gm-dragon') : h('span', { class: 'gm-egg', 'aria-hidden': 'true' }, waitingEgg()),
     h('span', { class: 'gm-bar', 'aria-hidden': 'true' }, fill),
     label,
   );

@@ -56,6 +56,7 @@
 .live-results li.flying { color: var(--muted); }
 .rematch-wait { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; color: var(--good); font-weight: 600; }
 .rematch-wait[hidden] { display: none; }
+.celebrate .rematch-wait { justify-content: center; margin: 4px 0 8px; }
 .rematch-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--good); animation: rematch-pulse 1.2s ease-in-out infinite; }
 @keyframes rematch-pulse { 50% { opacity: 0.25; transform: scale(0.7); } }
 @media (prefers-reduced-motion: reduce) { .rematch-dot { animation: none; } }

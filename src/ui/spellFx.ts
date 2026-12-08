@@ -2,11 +2,12 @@
 // breath or a bolt from its mouth when it celebrates. Drawn as two SVG layers in the dragon's
 // own viewBox around the normal dragon art, so every tribe and stage gets them.
 
-import { dragonSvg, stageFor } from '../game/dragons';
+import { dragonSvg, eggSvg, stageFor } from '../game/dragons';
 import { runeIndex } from '../game/runeTower';
 import { boltOf, hasPower } from '../game/spellPowers';
 import type { OwnedDragon } from '../save/store';
 import { h, svg } from './dom';
+import { hasProfile, profile } from './app';
 
 const VIEW = '-26 -12 266 162';
 /** Quest crests: a row of glowing gems that floats under the tail (clear of every tribe's legs and wings). */
@@ -70,6 +71,12 @@ export function runeCarveSvg(id: string | number, cls = 'rune rune-carve'): stri
   return `<svg class="${cls}" style="--strokes:${strokes.length}" viewBox="-8 -10 16 20" aria-hidden="true">${groove}${cut}</svg>`;
 }
 
+/** A rider with no dragon yet sees their own egg (the one in their nest), not a system emoji. */
+export function waitingEgg(cls = 'wait-egg'): HTMLElement {
+  const nest = hasProfile() ? profile().nest : null;
+  return svg(eggSvg(nest?.tribe ?? 'emberback', 0, nest?.seed ?? 1), cls);
+}
+
 export interface PowerDragon {
   el: HTMLElement;
   /** Breathes (and throws its bolt once it has one). Big = a rune storm. */
@@ -80,7 +87,7 @@ let fxId = 0;
 
 /** The dragon with its powers. With no dragon, an egg waits. */
 export function powerDragon(d: OwnedDragon | null, cls = '', extraClass = 'flap'): PowerDragon {
-  if (!d) return { el: h('div', { class: `pd pd-egg ${cls}`, 'aria-hidden': 'true' }, '🐉'), blast: () => undefined };
+  if (!d) return { el: h('div', { class: `pd pd-egg ${cls}`, 'aria-hidden': 'true' }, waitingEgg()), blast: () => undefined };
   const id = `pf${++fxId}`;
   const big = hasPower(d, 'big-breath');
   const bolt = hasPower(d, 'bolt');

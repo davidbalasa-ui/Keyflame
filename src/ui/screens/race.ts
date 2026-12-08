@@ -50,6 +50,8 @@ export interface LiveRace {
   finish(ms: number, sum: SessionSummary, place: number, input: InputMode): void;
   /** A list of finishers that keeps filling in as classmates cross the line. */
   results(): HTMLElement;
+  /** "Waiting for your teacher…", shown near the top of the results card while it applies. */
+  waitLine?(): HTMLElement;
   back(): void;
   leave(): void;
 }
@@ -611,6 +613,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       rivalLine: live ? null : { name: r.name, text: r.lines.after },
       dragonArt: dragonSvg(myTribe, me?.palette ?? 0, myStage, 'flap', me?.skin, me?.marking),
       extra: live ? h('div', {}, live.results(), factCard) : factCard,
+      status: live?.waitLine?.() ?? null,
       reducedMotion: p.settings.reducedMotion,
       actions: live
         ? finishBar(button('🐉 Back to wing', () => live.back()), [], { nestGlow: !!reward.newEgg, keepPrimary: true })
