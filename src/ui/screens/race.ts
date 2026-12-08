@@ -3,6 +3,7 @@ import { eggMeter } from '../eggMeter';
 import { playLaunch } from '../launch';
 import { COURSES, courseById, todaySky, type Course } from '../../game/courses';
 import { TRIBES, dragonSvg, eggSvg, stageFor, type Stage, type TribeId } from '../../game/dragons';
+import type { Mood } from '../../game/art/cel';
 import { RIVAL_BONUS, activeDragon, capitalsKnown, hidesHints, perkText, perkTribe, eggProgress, courseUnlocked, factsUnlocked, ghostProgress, ghostSpeeds, isTouch, keysToHatch, raceLetters, recordFact, recordRace, rivalSpeed } from '../../game/progress';
 import { FACTS, READING_LEVEL_LABEL, TOPIC_LABEL, factById, pickFact, type ReadingLevel } from '../../content/facts';
 import { computeWpm, weakKeys } from '../../engine/typing';
@@ -223,8 +224,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
 
   const lanes = h('div', { class: 'lanes' });
   const trailOf = new Map<HTMLElement, string[]>();
-  const makeLane = (name: string, tribe: TribeId, palette: number, stage: Stage, cls = '', skin?: 'starglint', marking = 0, stars = 0): HTMLElement => {
-    const racer = h('div', { class: `racer ${cls}` }, svg(dragonSvg(tribe, palette, stage, 'flap', skin, marking, stars, true), 'racer-art'), h('span', { class: 'racer-name' }, name));
+  const makeLane = (name: string, tribe: TribeId, palette: number, stage: Stage, cls = '', skin?: 'starglint', marking = 0, stars = 0, faces = false): HTMLElement => {
+    const racer = h('div', { class: `racer ${cls}` }, svg(dragonSvg(tribe, palette, stage, 'flap', skin, marking, stars, true, faces ? { faces: true } : {}), 'racer-art'), h('span', { class: 'racer-name' }, name));
     lanes.append(h('div', { class: 'lane' }, racer));
     trailOf.set(racer, skin === 'starglint' ? STARGLINT_LOOKS[STARGLINT_LOOK].trail : TRAIL_COLORS[tribe]);
     return racer;
@@ -245,7 +246,19 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   }));
   const myStage: Stage = me ? stageFor(me.xp) : 'hatchling';
   const myTribe: TribeId = me?.tribe ?? 'emberback';
-  const meEl = makeLane(me ? me.name : 'You', myTribe, me?.palette ?? 0, myStage, 'you', me?.skin, me?.marking, me?.stars);
+  const meEl = makeLane(me ? me.name : 'You', myTribe, me?.palette ?? 0, myStage, 'you', me?.skin, me?.marking, me?.stars, true);
+  // My dragon's face tells the race: jaw set on the start line and while someone is ahead,
+  // a grin for a moment after a pass and at a win. Only a class changes, and only when the mood does.
+  const meSvg = meEl.querySelector('svg.dragon');
+  let myMood: Mood = 'calm';
+  let grinUntil = 0;
+  const setMood = (m: Mood): void => {
+    if (m === myMood || !meSvg) return;
+    myMood = m;
+    meSvg.classList.remove('mood-happy', 'mood-determined');
+    if (m !== 'calm') meSvg.classList.add(`mood-${m}`);
+  };
+  setMood('determined');
   // "Your best" is a faint marker gliding along my own lane: something to chase, not a racer.
   // (It used to be a fifth full-size dragon, which made dragons overlap on an upright iPad.)
   const bestMark = best > 0 && !live ? h('div', { class: 'racer best-mark', 'aria-hidden': 'true' }, h('span', { class: 'best-flag' }, 'Best')) : null;
@@ -418,6 +431,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       sfx.passed();
     }
     showPlace(ch.place, !first);
+    if (ch.passed.length) grinUntil = now + 1200;
+    setMood(now < grinUntil ? 'happy' : ch.place > 1 ? 'determined' : 'calm');
   };
 
   const frame = (now: number): void => {
@@ -494,6 +509,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       sfx.roar(myStage, myTribe);
       stopLaunch();
       started = true;
+      if (!placed) setMood('calm');
       raceStart = performance.now();
       setTimeout(() => countdown.remove(), 600);
     }
@@ -517,6 +533,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     const beatRival = !live && !ahead.some((g) => g.rival);
     // The header now shows the finish: the same place and the same speed, rounded the same way, as the results.
     showPlace(placeNum, false);
+    setMood(placeNum === 1 ? 'happy' : 'calm');
     statsText.textContent = `${Math.round(sum.wpm)} WPM · ${pct(sum.accuracy)} accuracy`;
     // A tap keyboard race switches to 'keyboard' if real keys were used, so records stay fair.
     const typedWith = view.input;

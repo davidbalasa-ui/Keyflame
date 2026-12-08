@@ -7,6 +7,7 @@ import type { OwnedDragon } from '../save/store';
 import { hasProfile, profile } from './app';
 import { h } from './dom';
 import { chirp, voiceFollows, type Voice } from './dragonVoice';
+import { sfx } from './sound';
 
 voiceFollows(() => !hasProfile() || profile().settings.sound !== false);
 
@@ -50,6 +51,8 @@ export function pet(box: HTMLElement, art: HTMLElement, voice: Voice, stage: Sta
   again(art, loop ? 'pet-loop' : 'pet-squish', ['pet-loop', 'pet-squish']);
   puffs(box, loop ? 5 : 3);
   chirp(voice, stage, n);
+  // Keep petting and it settles into a low purr under the chirp (not on the loop: that one is a whoop).
+  if (n > 1 && !loop) sfx.purr(stage, voice);
 }
 
 /** Wraps a dragon drawing in a real button that pets it. */

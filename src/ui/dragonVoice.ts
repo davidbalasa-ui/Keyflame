@@ -1,12 +1,12 @@
 // Dragon voices: a short soft chirp when a dragon is petted or hatches. Each tribe has its own
 // call shape, and age sets the pitch: hatchlings squeak high, adults rumble low.
 //
-// Sounds here are made the same way as in sound.ts (a few oscillators, no files) but on their own
-// small audio context, because the game's mixer is private to sound.ts. They follow the same
-// Sound setting (see voiceFollows).
+// Sounds here are made the same way as in sound.ts (a few oscillators, no files) and play on the
+// game's one audio context (sharedAudio): Safari on iPad allows only a few contexts. They follow
+// the same Sound setting (see voiceFollows).
 
 import type { Stage, TribeId } from '../game/dragons';
-import { MAX_VOICE_GAIN } from './sound';
+import { MAX_VOICE_GAIN, sharedAudio } from './sound';
 
 export type Voice = TribeId | 'starglint';
 
@@ -88,9 +88,6 @@ export function renderChirp(c: BaseAudioContext, plan: Chirp, at = c.currentTime
   }
 }
 
-let ctx: AudioContext | null = null;
-let wired = false;
-
 let setting: () => boolean = () => true;
 /** Tells the voice where to read the game's Sound setting (dragonPet.ts wires it to the rider's settings). */
 export function voiceFollows(soundSetting: () => boolean): void {
@@ -105,44 +102,20 @@ function soundOn(): boolean {
   }
 }
 
-function live(): AudioContext | null {
-  if (ctx) return ctx;
-  type Ctor = typeof AudioContext;
-  const w = globalThis as unknown as { AudioContext?: Ctor; webkitAudioContext?: Ctor };
-  const C = w.AudioContext ?? w.webkitAudioContext;
-  if (!C) return null;
-  try {
-    ctx = new C();
-  } catch {
-    return null;
-  }
-  if (!wired && typeof document !== 'undefined') {
-    wired = true;
-    // Rest while the game is hidden, like the main mixer.
-    document.addEventListener('visibilitychange', () => {
-      if (ctx && document.hidden) void ctx.suspend().catch(() => {});
-    });
-  }
-  return ctx;
-}
-
 /**
  * Wakes the voice from inside a tap, so a chirp a moment later (the hatch) may play: iPads only
  * let sound start from a tap.
  */
 export function wakeVoice(): void {
-  if (!soundOn()) return;
-  const c = live();
-  if (c && c.state !== 'running') void c.resume().catch(() => {});
+  if (soundOn()) sharedAudio();
 }
 
 /** Plays a dragon's chirp. Silent when sound is off or the browser blocks audio. */
 export function chirp(voice: Voice, stage: Stage, n = 0): void {
   if (!soundOn()) return;
   try {
-    const c = live();
+    const c = sharedAudio();
     if (!c) return;
-    if (c.state !== 'running') void c.resume().catch(() => {});
     renderChirp(c, chirpPlan(voice, stage, n));
   } catch {
     // Audio blocked or unsupported; stay silent.

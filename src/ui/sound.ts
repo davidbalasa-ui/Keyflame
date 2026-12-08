@@ -433,6 +433,17 @@ export function unlockAudio(): void {
   }
 }
 
+/**
+ * The game's one audio context, awake, for other sound makers (the dragon voices). Null when
+ * sound is off or blocked. Safari on iPad allows only a few contexts, so everything shares this one.
+ */
+export function sharedAudio(): AudioContext | null {
+  if (!enabled) return null;
+  const c = liveCtx();
+  if (c && c.state !== 'running') void c.resume().catch(() => {});
+  return c;
+}
+
 function play(name: SoundName, n?: number, tribe?: string): void {
   if (!enabled) return;
   try {
