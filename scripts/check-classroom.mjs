@@ -202,10 +202,15 @@ try {
   await shot(phone, '2c-phone-wing');
   await toLobby(phone);
   check(true, 'a kid can join from the home screen’s Join a wing button');
-  await teacher.waitForFunction(() => document.querySelectorAll('.teacher .roster-chip').length === 2, null, { timeout: 5000 });
+  await teacher.waitForFunction(() => document.querySelectorAll('.teacher .roster-chip:not(.absent)').length === 2, null, { timeout: 5000 });
   check(true, 'teacher sees both riders');
+  // Real names come from the teacher's own list, by badge number; kids' devices never get them.
+  const liveNames = await teacher.locator('.teacher .roster-chip .roster-name').allTextContents();
+  check(liveNames.join(',') === 'Ava,Ben,Cara' || liveNames.join(',') === 'Ben,Ava,Cara', `the teacher's Live chips show the students' names (${liveNames.join(', ')})`);
+  check((await teacher.locator('.teacher .roster-chip.absent').count()) === 1 && /2 of 3 here/.test(await teacher.locator('.tab-live .lobby-race').textContent()), 'Live says 2 of 3 here and greys out Cara');
   await ipad.waitForFunction(() => document.querySelectorAll('.class-lobby .roster-chip').length === 2, null, { timeout: 5000 });
   check(true, 'the iPad sees the phone rider in the lobby');
+  check(!/Ava|Ben|Cara/.test(await ipad.locator('.class-lobby').textContent()), 'kids’ lobbies show only preset rider names');
   await shot(phone, '3-phone-lobby');
 
   // Riders start a race themselves.
@@ -246,6 +251,11 @@ try {
   check(true, 'teacher sees the race finish');
   await teacher.waitForFunction(() => document.querySelectorAll('.class-board li').length === 2, null, { timeout: 5000 });
   check(true, 'class board has both riders');
+  const boardNames = (await teacher.locator('.class-board .cb-name').allTextContents()).sort().join(',');
+  check(boardNames === 'Ava,Ben', `the teacher's board shows the students' names (${boardNames})`);
+  await phone.waitForFunction(() => document.querySelectorAll('.class-board li').length === 2, null, { timeout: 8000 }).catch(() => undefined);
+  check(!/Ava|Ben/.test((await phone.locator('.class-board').allTextContents()).join(' ')), 'a kid’s board shows only preset rider names');
+  check(await phone.locator('.rematch-wait').isHidden(), 'no "Waiting for your teacher" after a race kids started themselves');
   await shot(teacher, '8-teacher-board');
 
   // The teacher's Progress tab follows each student over time.
@@ -330,8 +340,8 @@ try {
   await phone.click('text=Back to wing');
   await ipad.waitForSelector('.race-classmates');
   await phone.waitForSelector('.race-classmates');
-  await teacher.waitForFunction(() => [...document.querySelectorAll('.teacher .roster-status')].every((e) => e.textContent === 'Here'), null, { timeout: 5000 });
-  await teacher.click('text=Start a race for everyone');
+  await teacher.waitForFunction(() => [...document.querySelectorAll('.teacher .roster-chip:not(.absent) .roster-status')].every((e) => e.textContent === 'Here'), null, { timeout: 5000 });
+  await teacher.click('.tab-live .race-classmates');
   await Promise.all([ipad.waitForSelector('.type-text', { timeout: 5000 }), phone.waitForSelector('.type-text', { timeout: 5000 })]);
   check(true, 'teacher’s Race everyone starts a race on both devices');
   await ipad.waitForTimeout(3000);
@@ -343,6 +353,26 @@ try {
   await phone.click('header.top-bar > .btn:first-child >> nth=0');
   await phone.waitForSelector('.race-classmates');
   check(true, 'leaving a race goes back to the class lobby');
+
+  // Rematch: the iPad waits on its results, and the teacher's Race again starts the next race in place.
+  await ipad.waitForSelector('.rematch-wait:not([hidden])');
+  check(true, 'after a teacher race the rider sees "Waiting for your teacher"');
+  await teacher.waitForSelector('.watch.over');
+  await teacher.waitForFunction(() => /Race again/.test(document.querySelector('.tab-live .race-classmates')?.textContent ?? ''));
+  check(true, 'the teacher’s button becomes Race again');
+  await shot(teacher, '8b-teacher-race-again');
+  await shot(ipad, '8c-ipad-waiting');
+  await teacher.click('.tab-live .race-classmates');
+  await Promise.all([ipad.waitForSelector('.type-text', { timeout: 5000 }), phone.waitForSelector('.type-text', { timeout: 5000 })]);
+  check(!(await ipad.locator('.cel-banner').count()), 'Race again takes the rider from the results straight into the next race');
+  check((await teacher.locator('.watch').count()) === 1, 'the finished race folds away when the next one starts');
+  await ipad.waitForTimeout(3000);
+  await keyType(ipad, await raceText(ipad), 20);
+  await ipad.waitForSelector('.cel-banner', { timeout: 10000 });
+  await phone.click('header.top-bar > .btn:first-child >> nth=0');
+  await phone.waitForSelector('.race-classmates');
+  await teacher.waitForSelector('.watch.over');
+  check(true, 'the rematch finishes');
 
   // The phone's rider opens Math: the teacher's skill waits on its own tab.
   const mathTab = phone;
@@ -520,7 +550,7 @@ try {
   await toLobby(ipad);
   check(true, 'the next kid on the shared iPad joins with their own badge');
   await shot(ipad, '9b-ipad-lobby');
-  await teacher.waitForFunction(() => document.querySelectorAll('.teacher .roster-chip').length === 2, null, { timeout: 5000 });
+  await teacher.waitForFunction(() => document.querySelectorAll('.teacher .roster-chip:not(.absent)').length === 2, null, { timeout: 5000 });
   check(true, 'the old rider left the class when they left the screens');
 
   // The teacher removes Cara (badge 3): her device leaves the class next time it checks in.
@@ -534,7 +564,7 @@ try {
   await rowCount(teacher, 2, 2);
   check(true, 'teacher deleted Cara and her badge');
   await ipad.click('header.top-bar > .btn:first-child >> nth=0');
-  await ipad.click('.class-card');
+  await ipad.click('text=🏁 Wing race');
   await ipad.waitForSelector('text=Scan your card again, or type it in.', { timeout: 5000 });
   check(true, 'the removed badge’s device is asked to join again');
 
@@ -567,7 +597,7 @@ try {
   await rowCount(teacher, 3, 2);
   check(true, 'a new class code keeps every student');
   await phone.click('header.top-bar > .btn:first-child >> nth=0');
-  await phone.click('.class-card');
+  await phone.click('text=🏁 Wing race');
   await phone.waitForSelector('text=That code has changed', { timeout: 5000 });
   check(true, 'a rider on the old code is asked for the new one');
   await teacher.waitForSelector('text=✓ Student list backed up');
@@ -681,6 +711,21 @@ try {
   await openClassroom(kidPad);
   await kidPad.waitForSelector('text=Kids play on this device');
   check(true, 'once a kid plays there, the restored class needs the password again');
+
+  // Leaving from the lobby is a grown-up's job too: the same question and Leave / Stay box as My wing.
+  await kidPad.goto(`http://localhost:${PORT}/`);
+  await guestHome(kidPad);
+  await kidPad.click('.class-chip');
+  await toLobby(kidPad);
+  let native = false;
+  kidPad.once('dialog', (d) => ((native = true), d.dismiss()));
+  await kidPad.click('.class-lobby .leave-wing');
+  await kidPad.waitForSelector('.gate-input');
+  check(!native && (await kidPad.locator('.class-lobby .leave-confirm').isHidden()), 'Leave wing in the lobby asks the grown-up question first, with no browser pop-up');
+  await passGate(kidPad);
+  await kidPad.click('.class-lobby .leave-yes');
+  await kidPad.waitForSelector('text=Left the wing. The dragons are safe.');
+  check(true, 'a grown-up can take the rider out of the wing from the lobby');
 } catch (e) {
   const where = String(e.stack ?? '').split('\n').find((l) => l.includes('check-classroom')) ?? '';
   check(false, `${String(e.message ?? e).split('\n')[0]} ${where.trim()}`);
