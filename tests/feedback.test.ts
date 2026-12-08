@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildConfig } from '../src/config';
 import { MAX_FEEDBACK_LENGTH, canSendToday, describeDevice, scrubFeedback } from '../src/game/feedback';
 
 describe('feedback', () => {
@@ -23,5 +24,14 @@ describe('feedback', () => {
     expect(canSendToday(null, '2026-10-27')).toBe(true);
     expect(canSendToday({ date: '2026-10-27', count: 5 }, '2026-10-27')).toBe(false);
     expect(canSendToday({ date: '2026-10-26', count: 5 }, '2026-10-27')).toBe(true);
+  });
+
+  it('posts to the same backend as everything else', () => {
+    const live = buildConfig({});
+    expect(live.feedbackUrl).toBe(`${live.supabaseUrl}/rest/v1/feedback`);
+    expect(live.supabaseUrl).toMatch(/^https:\/\/[a-z]+\.supabase\.co$/);
+    // A test build pointed at a stand-in backend must not send reports to the real one.
+    expect(buildConfig({ VITE_SUPABASE_URL: 'http://localhost:4410' }).feedbackUrl).toBe('http://localhost:4410/rest/v1/feedback');
+    expect(buildConfig({ VITE_SUPABASE_URL: 'http://localhost:4410', VITE_FEEDBACK_URL: 'http://localhost:9/f' }).feedbackUrl).toBe('http://localhost:9/f');
   });
 });
