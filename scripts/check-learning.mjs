@@ -394,8 +394,13 @@ for (const size of SIZES) {
   for (let r = 0; r < 2; r++) {
     await page.goto(`${URL}spelling/`);
     await page.waitForSelector('.spell-home');
+    // Smart Go: the words missed in round 1 are due, so Go says so and plays them first.
+    if (r === 1 && !(await visible(page, '.drill-go .rt-ready'))) failures.push(`${label}: Go shows no "words ready" chip after a round with misses`);
     await page.click('.drill-go');
     if (await playSpelling(page, label, `Rune Tower round ${r + 1}`)) rounds++;
+    // The finish card has one big button and at most three number tiles.
+    const tiles = await page.locator('.rt-result .lr-card').count();
+    if (tiles > 3) failures.push(`${label}: spelling finish card shows ${tiles} tiles, more than 3`);
     log(`${label} spelling round ${r + 1}`);
   }
   // My tricky words opens and can add a word.
