@@ -364,7 +364,8 @@ try {
   await shot(ipad, '8c-ipad-waiting');
   await teacher.click('.tab-live .race-classmates');
   await Promise.all([ipad.waitForSelector('.type-text', { timeout: 5000 }), phone.waitForSelector('.type-text', { timeout: 5000 })]);
-  check(!(await ipad.locator('.cel-banner').count()), 'Race again takes the rider from the results straight into the next race');
+  await ipad.waitForSelector('.cel-banner', { state: 'detached', timeout: 5000 });
+  check(true, 'Race again takes the rider from the results straight into the next race');
   check((await teacher.locator('.watch').count()) === 1, 'the finished race folds away when the next one starts');
   await ipad.waitForTimeout(3000);
   await keyType(ipad, await raceText(ipad), 20);

@@ -54,9 +54,9 @@
 .live-results li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
 .live-results li.me { color: var(--gold); font-weight: 600; }
 .live-results li.flying { color: var(--muted); }
-.rematch-wait { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); color: var(--gold); font-weight: 600; }
+.rematch-wait { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; color: var(--good); font-weight: 600; }
 .rematch-wait[hidden] { display: none; }
-.rematch-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); animation: rematch-pulse 1.2s ease-in-out infinite; }
+.rematch-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--good); animation: rematch-pulse 1.2s ease-in-out infinite; }
 @keyframes rematch-pulse { 50% { opacity: 0.25; transform: scale(0.7); } }
 @media (prefers-reduced-motion: reduce) { .rematch-dot { animation: none; } }
 .teacher-steps { text-align: left; display: inline-block; margin: 0 0 8px; }

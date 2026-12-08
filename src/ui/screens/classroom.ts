@@ -256,7 +256,7 @@ function liveFor(s: Session, race: RaceStart): LiveRace {
       renderResults();
       reportToClass(profile(), { kind: 'class', wpm: sum.wpm, accuracy: sum.accuracy, place, racers: race.racers.length, touch: isTouch(input) });
     },
-    results: () => (renderResults(), h('div', { class: 'live-results-card' }, h('strong', {}, 'Wing race'), list, wait)),
+    results: () => (renderResults(), h('div', { class: 'live-results-card' }, h('strong', {}, 'Wing race'), wait, list)),
     back: () => go(classLobby(s.code)),
     leave() {
       offMembers();
