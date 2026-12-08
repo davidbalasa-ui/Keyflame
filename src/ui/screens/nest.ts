@@ -18,6 +18,7 @@ import { CONFETTI, TRAIL_COLORS, attachField } from '../particles';
 import { claimNewAchievements, earnedIds } from '../../game/achievements';
 import { medalSvg } from './achievementsPage';
 import { hub, icon, refreshEmbers, topBar } from './hub';
+import { offerKeepAfterHatch } from './riders';
 import { EGG_ICON, EMBER_ICON } from '../../game/art/icons';
 import { dragonTabs, withTabs } from '../tabBar';
 import { race, raceMap } from './race';
@@ -487,7 +488,11 @@ function hatchSequence(root: HTMLElement): void {
       const first = art.getBoundingClientRect();
       art.classList.remove('reveal-art');
       const codexBtn = d && button('See it in Codex', () => go(isSeasonPalette(d.palette) ? codex : codexLook(d.tribe, d.palette, d.marking ?? 0)), 'btn ghost');
-      panel.append(art, ...(d ? dragonDetails(d, looksBefore) : embersDetails(egg.tribe)), ...extras(), h('div', { class: 'row' }, codexBtn, button('Done', () => go(nest), 'btn glow-btn')));
+      panel.append(art, ...(d ? dragonDetails(d, looksBefore) : embersDetails(egg.tribe)), ...extras(), h('div', { class: 'row' }, codexBtn, button('Done', () => {
+        go(nest);
+        // A guest's new dragon would be gone when the tab closes: offer to keep it, once, here.
+        if (d) offerKeepAfterHatch(d.name, () => go(nest));
+      }, 'btn glow-btn')));
       reveal.replaceWith(panel);
       panel.querySelector<HTMLElement>('.row .glow-btn')?.focus();
       const last = art.getBoundingClientRect();
