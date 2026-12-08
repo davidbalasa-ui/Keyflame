@@ -131,6 +131,23 @@ export function teacherRacers(members: Member[]): Member[] {
   return members.filter((m) => m.role === 'rider' && m.status !== 'racing' && m.status !== 'done');
 }
 
+/** "Race again": the same, plus riders still looking at the last race's results. */
+export function rematchRacers(members: Member[]): Member[] {
+  return members.filter((m) => m.role === 'rider' && m.status !== 'racing');
+}
+
+/**
+ * The teacher's list against who is online: "N of M here", and the badges not here yet.
+ * A badge online on two devices counts once; a rider with no badge on the list still counts.
+ */
+export function attendance(rosterBadges: number[], members: Member[]): { here: number; total: number; absent: number[] } {
+  const riders = members.filter((m) => m.role === 'rider');
+  const present = new Set(riders.map((m) => m.badge).filter((b): b is number => !!b));
+  const unlisted = riders.filter((m) => !m.badge).length + [...present].filter((b) => !rosterBadges.includes(b)).length;
+  const absent = rosterBadges.filter((b) => !present.has(b)).sort((a, b) => a - b);
+  return { here: rosterBadges.length - absent.length + unlisted, total: rosterBadges.length + unlisted, absent };
+}
+
 /** Your place: one more than the classmates who finished in less time. */
 export function placeFor(myMs: number, othersMs: Array<number | null>): number {
   return 1 + othersMs.filter((ms) => ms !== null && ms < myMs).length;

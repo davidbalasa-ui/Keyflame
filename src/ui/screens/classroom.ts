@@ -7,9 +7,9 @@ import { withTabs } from '../tabBar';
 import { activeDragon, capitalsKnown, factsUnlocked, isTouch, knownLetters } from '../../game/progress';
 import {
   GATHER_MS, MAX_LANES, classRiderName, parseStudentList, classRaceText, estimateProgress, isClassCode, newRace, normalizeCode, quickRacers, raceHost, spacedCode,
-  teacherRacers, tickEvery, waitingRiders, type Member, type RaceStart, type Tick,
+  attendance, rematchRacers, teacherRacers, tickEvery, waitingRiders, type Member, type RaceStart, type Tick,
 } from '../../game/classroom';
-import { classBoard, classRaceOk, clearClassBoard, startClassRace, createClass, joinBadge, setWingKind, newClassCode, type BoardRow, type TeacherClass } from '../../net/classApi';
+import { classBoard, classRaceOk, clearClassBoard, startClassRace, teacherBoard, createClass, joinBadge, setWingKind, newClassCode, type BoardRow, type TeacherClass } from '../../net/classApi';
 import { reportToClass, riderSeat, setRiderSeat } from '../classTrack';
 import { badgeCards, classSheet, progressPanel, readBackupFile, readRetired, readRoster, saveBackupFile, writeRetired, writeRoster, type Roster } from './teacherDashboard';
 import { classroomScene, teacherBackdropSvg } from '../teacherArt';
@@ -61,6 +61,8 @@ function riderMember(): Member {
     status: 'lobby',
     touch: isTouch(inputMode()),
     since: Date.now(),
+    // A number, never a name: only the teacher's device knows whose badge it is.
+    ...(p.classBadge ? { badge: p.classBadge } : {}),
   };
 }
 
@@ -71,18 +73,31 @@ function memberArt(m: Member, cls: string): HTMLElement {
 
 const STATUS_LABEL: Record<Member['status'], string> = { lobby: 'Here', waiting: 'Ready!', racing: 'Racing', done: 'Finished' };
 
-function rosterChip(m: Member, me = false): HTMLElement {
+/** `name` is only passed on the teacher's device, from the teacher's own list. */
+function rosterChip(m: Member, me = false, name = m.name): HTMLElement {
   return h(
     'li',
     { class: `roster-chip status-${m.status}${me ? ' me' : ''}` },
     memberArt(m, 'roster-art'),
-    h('span', { class: 'roster-name' }, me ? `${m.name} (you)` : m.name),
+    h('span', { class: 'roster-name' }, me ? `${name} (you)` : name),
     h('small', { class: 'roster-status' }, STATUS_LABEL[m.status]),
   );
 }
 
-function boardTable(rows: BoardRow[], highlight?: string): HTMLElement {
-  if (!rows.length) return h('p', { class: 'fine board-empty' }, 'No wing races yet.');
+/** A student on the teacher's list who isn't online: greyed, with their badge number. */
+function absentChip(badge: number, name: string): HTMLElement {
+  return h('li', { class: 'roster-chip absent' }, h('span', { class: 'badge-num', 'aria-hidden': 'true' }, String(badge)), h('span', { class: 'roster-name' }, name), h('small', { class: 'roster-status' }, 'Not here'));
+}
+
+interface BoardOpts {
+  /** Teacher's device only: the board with badge numbers, and the names from the teacher's list. */
+  load?: () => Promise<Array<BoardRow & { badge?: number | null }>>;
+  name?: (r: BoardRow & { badge?: number | null }) => string;
+  empty?: string;
+}
+
+function boardTable(rows: Array<BoardRow & { badge?: number | null }>, highlight?: string, opts: BoardOpts = {}): HTMLElement {
+  if (!rows.length) return h('p', { class: 'fine board-empty' }, opts.empty ?? 'No wing races yet.');
   return h(
     'ol',
     { class: 'class-board' },
@@ -91,7 +106,7 @@ function boardTable(rows: BoardRow[], highlight?: string): HTMLElement {
         'li',
         { class: r.rider === highlight ? 'me' : '' },
         h('span', { class: 'cb-place' }, i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1)),
-        h('span', { class: 'cb-name' }, classRiderName(r.rider)),
+        h('span', { class: 'cb-name' }, opts.name?.(r) ?? classRiderName(r.rider)),
         h('span', { class: 'cb-wpm' }, h('strong', {}, String(Math.round(r.best_wpm))), ' WPM'),
         h('span', { class: 'cb-meta', title: r.touch ? 'Best race on a touch screen' : 'Best race on a keyboard' }, r.touch ? '📱' : '⌨️', ` ${r.wins}🏆`),
       ),
@@ -100,11 +115,12 @@ function boardTable(rows: BoardRow[], highlight?: string): HTMLElement {
 }
 
 /** A board panel that loads itself and has a refresh button. */
-function boardPanel(code: string, highlight?: string, extra: HTMLElement | null = null, heading = '🏆 Wing board'): { el: HTMLElement; refresh: () => void } {
+function boardPanel(code: string, highlight?: string, extra: HTMLElement | null = null, heading = '🏆 Wing board', opts: BoardOpts = {}): { el: HTMLElement; refresh: () => void } {
   const body = h('div', {}, h('p', { class: 'fine' }, 'Loading…'));
   const refresh = (): void => {
-    classBoard(code)
-      .then((rows) => body.replaceChildren(boardTable(rows, highlight)))
+    // The teacher's board falls back to the plain one, which every server has.
+    (opts.load ? opts.load().catch(() => classBoard(code)) : classBoard(code))
+      .then((rows) => body.replaceChildren(boardTable(rows, highlight, opts)))
       .catch(() => body.replaceChildren(h('p', { class: 'fine' }, 'The class board needs internet.')));
   };
   refresh();
@@ -131,6 +147,8 @@ interface Session {
   link: ClassLink;
   /** The screen that is showing the class right now, if any. */
   here: 'lobby' | 'race' | null;
+  /** The race on screen. A rematch replaces it without a trip through the lobby. */
+  raceId?: string;
 }
 
 let session: Session | null = null;
@@ -147,11 +165,14 @@ async function startSession(code: string): Promise<Session> {
   const s: Session = { code, link, here: null };
   link.onRace((race) => {
     // A race only pulls in riders who are looking at the class lobby.
-    if (s.here !== 'lobby' || !race.racers.includes(link.me.id)) return;
+    // "Race again" from the teacher also pulls in riders still looking at their results.
+    const rematch = (): boolean => s.here === 'race' && link.me.status === 'done' && !!race.byTeacher;
+    if ((s.here !== 'lobby' && !rematch()) || !race.racers.includes(link.me.id)) return;
     const begin = (): void => {
-      if (s.here !== 'lobby' || session !== s) return;
+      if ((s.here !== 'lobby' && !rematch()) || session !== s) return;
+      const live = liveFor(s, race);
       link.setStatus('racing');
-      go(liveRace(race.courseId, liveFor(s, race)));
+      go(liveRace(race.courseId, live));
     };
     // A rider who tapped Race joins a classmate's race at once. Anyone else is only pulled
     // in by the teacher, and the server must confirm the teacher really started it (KF-06).
@@ -180,6 +201,8 @@ function liveFor(s: Session, race: RaceStart): LiveRace {
   const done = new Map<string, { ms: number; wpm: number }>();
   let mine: { ms: number; wpm: number } | null = null;
   const list = h('ol', { class: 'live-results' });
+  // After a teacher's race, riders wait here: "Race again" starts the next one in place.
+  const wait = h('p', { class: 'rematch-wait', role: 'status', hidden: true }, h('span', { class: 'rematch-dot', 'aria-hidden': 'true' }), 'Waiting for your teacher…');
 
   // Places go by who crossed the line first, as the finishes arrive. Each device starts its
   // own race clock when the start reaches it, so race times can't be compared across devices.
@@ -192,6 +215,7 @@ function liveFor(s: Session, race: RaceStart): LiveRace {
     const flying = others.filter((id) => !done.has(id) && stillRacing.has(id)).length;
     list.replaceChildren(...rows.map((r, i) => h('li', { class: r.id === me.id ? 'me' : '' }, h('span', {}, `${i + 1}. ${r.name}`), h('strong', {}, `${Math.round(r.wpm)} WPM`))));
     if (flying) list.append(h('li', { class: 'flying' }, `${flying} still flying…`));
+    wait.hidden = !(mine && race.byTeacher && link.members().some((m) => m.role === 'teacher'));
   };
 
   const room = link.joinRace(race.raceId, {
@@ -207,6 +231,7 @@ function liveFor(s: Session, race: RaceStart): LiveRace {
   const every = tickEvery(race.racers.length);
   let lastSent = -Infinity;
   s.here = 'race';
+  s.raceId = race.raceId;
 
   const p = profile();
   const typed = classRaceText(race, knownLetters(p), factsUnlocked(p), capitalsKnown(p));
@@ -231,11 +256,13 @@ function liveFor(s: Session, race: RaceStart): LiveRace {
       renderResults();
       reportToClass(profile(), { kind: 'class', wpm: sum.wpm, accuracy: sum.accuracy, place, racers: race.racers.length, touch: isTouch(input) });
     },
-    results: () => (renderResults(), h('div', { class: 'live-results-card' }, h('strong', {}, 'Wing race'), list)),
+    results: () => (renderResults(), h('div', { class: 'live-results-card' }, h('strong', {}, 'Wing race'), list, wait)),
     back: () => go(classLobby(s.code)),
     leave() {
       offMembers();
       room.leave();
+      // A rematch already took this rider into the next race.
+      if (s.raceId !== race.raceId) return;
       link.setStatus('lobby');
       leftClass(s);
     },
@@ -472,6 +499,10 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
   const main = h('main', { class: 'teacher' });
   root.append(svg(teacherBackdropSvg(), 'tm-backdrop-wrap'), back, main);
 
+  // Family wings say wing, kids and grown-up; classes say class, students and teacher.
+  const wingW = fam ? 'wing' : 'class';
+  const listW = fam ? 'Kids list' : 'Student list';
+  const pwW = fam ? 'grown-up' : 'teacher';
   // The locked backup follows every change to the student list.
   const backupNote = h('p', { class: 'fine backup-note', role: 'status' });
   let syncTimer: number | undefined;
@@ -479,15 +510,15 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
   const syncNow = async (): Promise<boolean> => {
     const t = readTeacher();
     if (!t?.vault) {
-      backupNote.textContent = 'No teacher password yet, so the student list is only on this device.';
+      backupNote.textContent = `No ${pwW} password yet, so the ${listW.toLowerCase()} is only on this device.`;
       return false;
     }
     try {
       if (!(await pushVault(t, t.vault, readRoster(), readRetired()))) throw new Error('refused');
-      backupNote.textContent = `✓ Student list backed up (${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})`;
+      backupNote.textContent = `✓ ${listW} backed up (${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})`;
       return true;
     } catch {
-      backupNote.textContent = 'Student list not backed up yet. It will try again after your next change. Check the Wi-Fi.';
+      backupNote.textContent = `${listW} not backed up yet. It will try again after your next change. Check the Wi-Fi.`;
       return false;
     }
   };
@@ -497,7 +528,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
   };
 
   const makeClass = async (names: string[], password: string): Promise<void> => {
-    main.replaceChildren(h('p', { class: 'fine' }, 'Making your class…'));
+    main.replaceChildren(h('p', { class: 'fine' }, `Making your ${wingW}…`));
     try {
       const made = await createClass(fam ? 'family' : 'class');
       const vault = await deriveKeys(password, newSalt());
@@ -591,7 +622,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
       if (!f) return;
       void f.text().then((text) => {
         const b = readBackupFile(text);
-        if (!b) return void (msg2.textContent = 'That isn’t a Keyflame class backup file.');
+        if (!b) return void (msg2.textContent = `That isn’t a Keyflame ${wingW} backup file.`);
         // A backup file opens the class locked with a password, like every other way in.
         passwordForm({ code: b.code, key: b.key, ...(fam ? { kind: 'family' as const } : {}) }, () => {
           writeRoster(b.roster);
@@ -680,7 +711,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
         'section',
         { class: 'tm-card tm-unlock' },
         h('h2', {}, fam ? 'Family wing' : 'Classroom'),
-        h('p', { class: 'fine' }, 'Pick a password to lock your class. Use it to open the class on any device.'),
+        h('p', { class: 'fine' }, `Pick a password to lock your ${wingW}. Use it to open the ${wingW} on any device.`),
         field(fam ? 'Grown-up password' : 'Teacher password', pw),
         msg,
         h('div', { class: 'tm-actions' }, button('Open', () => void save(), 'btn tm-primary')),
@@ -738,10 +769,17 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
     const l = link;
     const roster = h('ul', { class: 'roster' });
     const count = h('span', { class: 'fine' });
+    // Names from this device's own list, by badge number. They are never sent anywhere.
+    const realName = (badge: number | null | undefined): string | undefined => (badge ? readRoster()[badge] || undefined : undefined);
+    const nameOf = (m: Member): string => realName(m.badge) ?? m.name;
+    /** True once a race has finished here: the button then offers the next one. */
+    let raced = false;
+    const racersNow = (): Member[] => (raced ? rematchRacers(l.members()) : teacherRacers(l.members()));
     const raceBtn = button('Start a race for everyone', () => {
-      const racers = teacherRacers(l.members());
+      const racers = racersNow();
       if (racers.length < 1) return;
       sfx.click();
+      for (const old of races.querySelectorAll('.watch.over')) old.remove();
       const race = { ...newRace(racers), byTeacher: true };
       raceBtn.disabled = true;
       // Recorded on the server first, so kids' devices can check it came from the teacher.
@@ -752,22 +790,37 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
     }, 'btn race-classmates');
     const races = h('div', { class: 'teacher-races' });
     const clearBtn = button('Clear', () => {
-      if (!confirm('Clear every race from the class board?')) return;
+      if (!confirm(`Clear every race from the ${wingW} board?`)) return;
       void clearClassBoard(t).then(() => board.refresh());
     }, 'btn ghost small');
-    const board = boardPanel(t.code, undefined, clearBtn, fam ? 'Wing board' : 'Class board');
+    const board = boardPanel(t.code, undefined, clearBtn, fam ? 'Wing board' : 'Class board', {
+      load: () => teacherBoard(t),
+      name: (r) => realName(r.badge) ?? classRiderName(r.rider),
+      empty: 'No races yet. Start one above.',
+    });
 
     const render = (): void => {
       const riders = l.members().filter((m) => m.role === 'rider');
-      roster.replaceChildren(...riders.map((m) => rosterChip(m)));
-      count.textContent = riders.length === 1 ? '1 rider here' : `${riders.length} riders here`;
-      raceBtn.disabled = teacherRacers(l.members()).length < 1;
+      const list = readRoster();
+      const att = attendance(Object.keys(list).map(Number).filter((b) => list[b]), l.members());
+      roster.replaceChildren(...riders.map((m) => rosterChip(m, false, nameOf(m))), ...att.absent.map((b) => absentChip(b, list[b])));
+      count.textContent = att.absent.length || att.total > riders.length ? `${att.here} of ${att.total} here` : riders.length === 1 ? '1 rider here' : `${riders.length} riders here`;
+      raceBtn.textContent = raced ? '🏁 Race again' : 'Start a race for everyone';
+      raceBtn.disabled = racersNow().length < 1;
     };
 
-    l.onRace((race) => races.prepend(watchRace(l, race, () => board.refresh())));
+    l.onRace((race) =>
+      races.prepend(
+        watchRace(l, race, nameOf, () => {
+          board.refresh();
+          raced = true;
+          render();
+        }),
+      ),
+    );
 
     const newCode = async (): Promise<void> => {
-      if (!confirm('Give this class a new code? The old code stops working, so print new badge cards. Kids type the new code once; their badge numbers and words stay the same, and so does their progress.')) return;
+      if (!confirm(`Give this ${wingW} a new code? The old code stops working, so print new badge cards. Kids type the new code once; their badge numbers and words stay the same, and so does their progress.`)) return;
       const code = await newClassCode(t).catch(() => null);
       if (!code) return alert('Can’t change the code right now. Check the Wi-Fi.');
       const next = { ...t, code };
@@ -791,7 +844,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
       const msg = h('p', { class: 'fine', role: 'status' });
       const box = h('div', { class: 'modal-backdrop' }, h('div', { class: 'modal' },
         h('h2', {}, 'Teacher password'),
-        h('p', {}, 'Locks your student list and backs it up, so you can open this class on any device with the code and this password.'),
+        h('p', {}, `Locks your ${listW.toLowerCase()} and backs it up, so you can open this ${wingW} on any device with the code and this password.`),
         pw, msg,
         h('div', { class: 'row center' }, button('Cancel', () => box.remove(), 'btn ghost'), button('Save', () => {
           if (pw.value.length < MIN_PASSWORD) return void (msg.textContent = `At least ${MIN_PASSWORD} characters.`);
@@ -822,7 +875,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
     const manage = h(
       'section',
       { class: 'board-panel manage' },
-      h('h2', {}, 'Class'),
+      h('h2', {}, fam ? 'Wing' : 'Class'),
       backupNote,
       h('div', { class: 'row center' },
         button('Badge cards', () => badgeCards(t, readRoster()), 'btn ghost small'),
@@ -831,10 +884,10 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
         passwordBtn,
       ),
       h('div', { class: 'row center' }, button(fam ? 'New wing code' : 'New class code', () => void newCode(), 'btn ghost small'), button(fam ? 'Clear wing board' : 'Clear class board', () => clearBtn.click(), 'btn ghost small')),
-      h('p', { class: 'fine' }, 'A new code keeps every student, badge number and their progress. Use it if the code got out.'),
+      h('p', { class: 'fine' }, `A new code keeps every ${fam ? 'kid' : 'student'}, badge number and their progress. Use it if the code got out.`),
       h('p', { class: 'fine' }, HOME_SCREEN_TIP),
       h('p', { class: 'fine center' }, button(fam ? 'Make a new wing' : 'Make a new class', () => {
-        if (confirm('Make a brand new class? To come back to this one later, use its code and your teacher password.')) {
+        if (confirm(`Make a brand new ${wingW}? To come back to this one later, use its code and your ${pwW} password.`)) {
           progress?.stop();
           link?.close();
           startForm();
@@ -860,7 +913,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
         h(
           'div',
           { class: 'teacher-code' },
-          h('div', {}, h('small', {}, 'Class code'), h('strong', {}, spacedCode(t.code))),
+          h('div', {}, h('small', {}, fam ? 'Wing code' : 'Class code'), h('strong', {}, spacedCode(t.code))),
           h('p', { class: 'tm-sub' }, fam ? 'Kids scan their badge card to join.' : 'Students scan their badge card to join.'),
         ),
       ),
@@ -893,7 +946,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
 };
 
 /** The teacher's view of one race: a bar per rider and the finish order. */
-function watchRace(link: ClassLink, race: RaceStart, finished: () => void): HTMLElement {
+function watchRace(link: ClassLink, race: RaceStart, nameOf: (m: Member) => string, finished: () => void): HTMLElement {
   const byId = new Map(link.members().map((m) => [m.id, m]));
   const ticks = new Map<string, Tick>();
   const done = new Map<string, { ms: number; wpm: number }>();
@@ -904,7 +957,7 @@ function watchRace(link: ClassLink, race: RaceStart, finished: () => void): HTML
     const bar = h('span', { class: 'wb-fill' });
     const tag = h('small', { class: 'wb-tag' });
     rows.set(id, { bar, tag });
-    list.append(h('li', {}, m ? memberArt(m, 'wb-art') : null, h('span', { class: 'wb-name' }, m?.name ?? 'Classmate'), h('span', { class: 'wb-track' }, bar), tag));
+    list.append(h('li', {}, m ? memberArt(m, 'wb-art') : null, h('span', { class: 'wb-name' }, m ? nameOf(m) : 'Classmate'), h('span', { class: 'wb-track' }, bar), tag));
   }
   const el = h('section', { class: 'watch' }, h('h2', {}, 'Live race'), list) as HTMLElement & { step?: () => void };
   const room = link.joinRace(race.raceId, {
@@ -934,6 +987,7 @@ function watchRace(link: ClassLink, race: RaceStart, finished: () => void): HTML
     list.append(...[...done.keys()].map((who) => rows.get(who)!.tag.closest('li')!));
     room.leave();
     el.querySelector('h2')!.textContent = 'Race finished';
+    el.classList.add('over');
     window.setTimeout(finished, 1500);
   };
   const offMembers = link.onChange(checkOver);

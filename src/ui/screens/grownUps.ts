@@ -10,7 +10,7 @@ import { weakKeys } from '../../engine/typing';
 import { today, type Profile } from '../../save/store';
 import { weekLine, weekSummary } from '../../game/weekSummary';
 import { skillById } from '../../game/mathSkills/catalog';
-import { go, profile, saveData } from '../app';
+import { allRiders, go, profile, saveData } from '../app';
 import { lineChart } from '../charts';
 import { button, h, pct, svg } from '../dom';
 import { sfx } from '../sound';
@@ -62,7 +62,8 @@ const card = (glyph: string, label: string, sub: string, onClick: () => void, cl
 
 export const grownUps = (root: HTMLElement): (() => void) => {
   const p = profile();
-  const riders = saveData().profiles.length;
+  // A guest who is playing counts: "0 riders" beside a kid mid-game reads wrong.
+  const riders = allRiders().length;
   root.append(
     topBar(() => go(hub), 'Home'),
     h(

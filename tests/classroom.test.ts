@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CODE_LETTERS, MAX_QUICK_RACERS, classRaceText, classRiderName, estimateProgress, isClassCode, newRace, normalizeCode, placeFor, quickRacers, raceHost, spacedCode,
-  teacherRacers, tickEvery, waitingRiders, type Member,
+  teacherRacers, tickEvery, waitingRiders, type Member, attendance, rematchRacers,
 } from '../src/game/classroom';
 import { isSafeText } from '../src/content/safety';
 import { typableOnTouch } from '../src/content/keyboard';
@@ -110,5 +110,20 @@ describe('class race text for each rider', () => {
     // 30 racers send about every 15 s; the dragon keeps moving instead of stopping at 3 s.
     expect(estimateProgress(tick, 12000, false, tickEvery(30))).toBeGreaterThan(estimateProgress(tick, 3000, false, tickEvery(30)));
     expect(estimateProgress(tick, 12000, false, 1000)).toBeCloseTo(estimateProgress(tick, 3000, false, 1000));
+  });
+});
+
+describe('teacher live view', () => {
+  const m = (id: string, status: Member['status'], badge?: number, role: Member['role'] = 'rider'): Member => ({ id, name: 'Brave Comet', look: null, role, status, touch: false, since: 1, ...(badge ? { badge } : {}) });
+  it('counts who is here against the list', () => {
+    const members = [m('t', 'lobby', undefined, 'teacher'), m('a', 'lobby', 2), m('b', 'lobby', 2), m('c', 'waiting', 5)];
+    expect(attendance([1, 2, 3, 5], members)).toEqual({ here: 2, total: 4, absent: [1, 3] });
+    // Riders who aren't on the list (no badge sent, or a badge with no name) still count.
+    expect(attendance([1], [m('a', 'lobby', 9), m('b', 'lobby')])).toEqual({ here: 2, total: 3, absent: [1] });
+    expect(attendance([], [m('a', 'lobby', 1)])).toEqual({ here: 1, total: 1, absent: [] });
+  });
+  it('takes riders on the results screen into a rematch', () => {
+    const members = [m('t', 'lobby', undefined, 'teacher'), m('a', 'done', 1), m('b', 'lobby', 2), m('c', 'racing', 3)];
+    expect(rematchRacers(members).map((x) => x.id)).toEqual(['a', 'b']);
   });
 });
