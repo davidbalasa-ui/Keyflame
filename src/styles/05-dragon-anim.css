@@ -34,9 +34,10 @@
    a mood class on the svg shows one (see faceOverlay in cel.ts). */
 .dragon .face-happy, .dragon .face-det { display: none; }
 .dragon.mood-happy .face-happy, .dragon.mood-determined .face-det { display: inline; }
-/* Sitting: a slow tail flick and a small nod, nothing else. */
-.sit .tail { animation: sitTail 3.6s ease-in-out infinite; }
-.sit .head { animation: sitNod 4.8s ease-in-out infinite; }
+/* Sitting: a slow tail flick and a small nod, nothing else, and only where the art asks with "idle"
+   (the Codex draws dozens of sitting dragons that stay still). */
+.sit.idle .tail { animation: sitTail 3.6s ease-in-out infinite; }
+.sit.idle .head { animation: sitNod 4.8s ease-in-out infinite; }
 @keyframes sitTail { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(3deg); } }
 @keyframes sitNod { 0%, 70%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-5deg); } 90% { transform: rotate(2deg); } }
 /* Home greeting: the dragon looks up once, then goes back to its nod. */

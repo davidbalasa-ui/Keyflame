@@ -222,7 +222,7 @@ export const nest = (root: HTMLElement): (() => void) => {
                 h(
                   'div',
                   { class: 'dragon-card' + (active?.id === d.id ? ' active' : '') },
-                  petButton(svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars, 'full', { pose: 'sit' }), 'card-dragon'), d),
+                  petButton(svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'idle', d.skin, d.marking, d.stars, 'full', { pose: 'sit' }), 'card-dragon'), d),
                   isStarglint(d)
                     ? h('strong', {}, d.name)
                     : button(h('span', { class: 'dc-name-wrap' }, h('span', { class: 'dc-name' }, d.name), d.stars ? h('span', { class: 'stars dc-stars', 'aria-label': `${d.stars} evolution stars` }, '★'.repeat(d.stars)) : null), () => (sfx.click(), renameSheet(d)), 'dc-rename', { 'aria-label': `Rename ${d.name}` }),
@@ -447,7 +447,7 @@ function hatchSequence(root: HTMLElement): void {
     const baby = !!d && !result.evolved;
     const art = d
       ? baby
-        ? svg(dragonSvg(d.tribe, d.palette, 'hatchling', '', undefined, d.marking, 0, 'portrait', { pose: 'sit', mood: 'happy' }), 'hatch-dragon reveal-art baby')
+        ? svg(dragonSvg(d.tribe, d.palette, 'hatchling', 'idle', undefined, d.marking, 0, 'portrait', { pose: 'sit', mood: 'happy' }), 'hatch-dragon reveal-art baby')
         : svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'flap bob', d.skin, d.marking, stars, 'portrait'), 'hatch-dragon reveal-art')
       : h('div', { class: 'reveal-art reveal-embers', html: EMBER_ICON });
     const palette = d ? paletteFor(d.tribe, d.palette) : null;
