@@ -47,5 +47,8 @@ export async function installApp(): Promise<void> {
 }
 
 export function onInstallChange(fn: () => boolean | void): void {
+  // Drop the listeners of screens that are gone first. Install news is rare, so without
+  // this every visit to Settings kept its whole screen in memory until the tab closed.
+  notify();
   listeners.add(fn);
 }
