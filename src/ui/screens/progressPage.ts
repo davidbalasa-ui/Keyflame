@@ -117,7 +117,7 @@ export const progressPage = (root: HTMLElement): (() => void) => {
         stat(acc === null ? '–' : pct(acc), 'Accuracy', 'Last 10'),
         stat(`${lessons.passed}/${lessons.total}`, 'Lessons'),
         stat(String(best.streak), 'Day streak', best.bestStreak > best.streak ? `Best ${best.bestStreak}` : ''),
-        stat(String(p.totals.races), 'Races', best.wins ? `${best.wins} wins` : ''),
+        stat(String(p.totals.races), 'Races', best.wins ? `${best.wins} ${best.wins === 1 ? 'win' : 'wins'}` : ''),
         stat(String(Math.round(p.totals.minutes)), 'Minutes'),
       ),
       button(

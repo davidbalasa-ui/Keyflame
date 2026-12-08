@@ -26,3 +26,11 @@ export const DRAGON_ICON = wrap(
     '<ellipse cx="12.6" cy="10.6" rx="2.2" ry="2.5" fill="#fffdf6" stroke="#3a1d05" stroke-width="1"/><ellipse cx="13.2" cy="10.9" rx="0.9" ry="1.5" fill="#120c22"/>' +
     '<circle cx="20" cy="11.6" r="0.7" fill="#3a1d05"/>',
 );
+
+/** An open book: the Codex. */
+export const BOOK_ICON = wrap(
+  '<path d="M12 6.4 C9.6 4.6 6 4.2 2.6 5 L2.6 18.6 C6 17.8 9.6 18.2 12 20 C14.4 18.2 18 17.8 21.4 18.6 L21.4 5 C18 4.2 14.4 4.6 12 6.4Z" fill="#fff3d6" stroke="#3a1d05" stroke-width="1.7" stroke-linejoin="round"/>' +
+    '<path d="M12 6.4 L12 20" stroke="#3a1d05" stroke-width="1.5"/>' +
+    '<path d="M2.6 16 C6 15.2 9.6 15.6 12 17.4 C14.4 15.6 18 15.2 21.4 16 L21.4 18.6 C18 17.8 14.4 18.2 12 20 C9.6 18.2 6 17.8 2.6 18.6Z" fill="#e8c98a"/>' +
+    '<path d="M5.2 8.6 C6.8 8.4 8.4 8.6 9.8 9.2 M5.2 11.6 C6.8 11.4 8.4 11.6 9.8 12.2 M14.2 9.2 C15.6 8.6 17.2 8.4 18.8 8.6 M14.2 12.2 C15.6 11.6 17.2 11.4 18.8 11.6" stroke="#ff922b" stroke-width="1.3" fill="none" stroke-linecap="round"/>',
+);

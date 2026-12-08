@@ -13,6 +13,7 @@ import { progressPage } from './screens/progressPage';
 import { settings } from './screens/settings';
 import { button, h } from './dom';
 import { sfx } from './sound';
+import { BOOK_ICON, EGG_ICON } from '../game/art/icons';
 
 export type Tab = 'home' | 'progress' | 'dragons' | 'grownups' | 'settings';
 
@@ -84,11 +85,12 @@ export function withTabs(root: HTMLElement, active: Tab | null): () => void {
 
 /** Nest and Codex live behind the big dragon button, as two tabs of one screen. */
 export function dragonTabs(active: 'nest' | 'codex', eggReady = false): HTMLElement {
+  // The same hand-drawn icons as the home screen, not system emoji (which vanish on the orange tab).
   const t = (id: 'nest' | 'codex', label: string): HTMLElement =>
-    button(label, () => {
+    button(h('span', { class: 'seg-in' }, h('span', { class: 'kf-icon', 'aria-hidden': 'true', html: id === 'nest' ? EGG_ICON : BOOK_ICON }), label), () => {
       if (id === active) return;
       sfx.click();
       go(id === 'nest' ? nest : codex);
     }, `seg${id === active ? ' on' : ''}${id === 'nest' && eggReady && active !== 'nest' ? ' ping' : ''}`, { role: 'tab', 'aria-selected': id === active ? 'true' : 'false' });
-  return h('div', { class: 'seg-tabs', role: 'tablist', 'aria-label': 'Nest and Codex' }, t('nest', '🥚 Nest'), t('codex', '📖 Codex'));
+  return h('div', { class: 'seg-tabs', role: 'tablist', 'aria-label': 'Nest and Codex' }, t('nest', 'Nest'), t('codex', 'Codex'));
 }

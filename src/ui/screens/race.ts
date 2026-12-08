@@ -172,7 +172,7 @@ export function liveRace(courseId: string, live: LiveRace) {
 }
 
 /** A perk as a small icon chip. Its full sentence opens on tap and closes by itself. */
-function perkChip(text: string): { chip: HTMLElement; full: HTMLElement } {
+function perkChip(text: string): { chip: HTMLElement; full: HTMLElement; close: () => void } {
   const full = h('p', { class: 'perk-full fine', hidden: true }, text);
   let timer = 0;
   const chip = h('button', { type: 'button', class: 'perk-chip', 'aria-label': text, 'aria-expanded': 'false', tabindex: -1 }, '✨');
@@ -185,7 +185,14 @@ function perkChip(text: string): { chip: HTMLElement; full: HTMLElement } {
     clearTimeout(timer);
     if (!full.hidden) timer = window.setTimeout(() => ((full.hidden = true), chip.setAttribute('aria-expanded', 'false')), 5000);
   });
-  return { chip, full };
+  // The sentence hangs over the top lane, so the first key of the race puts it away.
+  const close = (): void => {
+    if (full.hidden) return;
+    clearTimeout(timer);
+    full.hidden = true;
+    chip.setAttribute('aria-expanded', 'false');
+  };
+  return { chip, full, close };
 }
 
 /** Results buttons beyond the main three sit behind one "More" chip. */
@@ -341,6 +348,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     quietHint: true,
     enabled: () => started && !finished,
     onKey: (res) => {
+      perk?.close();
       const dashed = applyRaceKey(st, res, tune, myProgress());
       if (!res.correct) {
         const t = tailOf(meEl);
