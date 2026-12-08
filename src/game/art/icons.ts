@@ -1,0 +1,28 @@
+// Small icons drawn in the game's own style (dark outline, two-tone fill), used where a system
+// emoji used to sit right beside the cel-shaded dragons.
+
+const wrap = (inner: string): string => `<svg class="kf-icon-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner}</svg>`;
+
+/** An ember: the game's coin. */
+export const EMBER_ICON = wrap(
+  '<path d="M12 1.6 C13.4 7 19 9 19 15 C19 19.2 15.9 22.4 12 22.4 C8.1 22.4 5 19.2 5 15 C5 11.6 7.4 10 8.2 7 C9.9 8.2 10.2 10 10.2 11.2 C11.6 9 12.6 5.4 12 1.6Z" fill="#ff922b" stroke="#5c1f00" stroke-width="1.7" stroke-linejoin="round"/>' +
+    '<path d="M12 12.4 C12.8 14.8 15.4 15.6 15.4 18 C15.4 19.8 13.8 21 12 21 C10.2 21 8.6 19.8 8.6 18 C8.6 16 11.2 15 12 12.4Z" fill="#ffe066"/>' +
+    '<path d="M7.4 14.6 C7.4 12.8 8.4 11.8 9 10.6" stroke="#ffd0a0" stroke-width="1.2" fill="none" stroke-linecap="round" opacity="0.8"/>',
+);
+
+/** A speckled egg. */
+export const EGG_ICON = wrap(
+  '<path d="M12 2 C16.4 2 19.6 9 19.6 14 C19.6 18.8 16.4 22 12 22 C7.6 22 4.4 18.8 4.4 14 C4.4 9 7.6 2 12 2Z" fill="#fff3d6" stroke="#5c3a12" stroke-width="1.7" stroke-linejoin="round"/>' +
+    '<path d="M5.6 16 C7 19.6 10 20.8 12 20.8 C14.6 20.8 17.4 19.4 18.6 15.4 C17 18 14.4 19 12 19 C9.4 19 7 18 5.6 16Z" fill="#e8c98a"/>' +
+    '<circle cx="9" cy="10" r="1.5" fill="#ff922b"/><circle cx="14.6" cy="13.4" r="1.8" fill="#ff922b"/><circle cx="10.4" cy="15.6" r="1.1" fill="#ffb35c"/>' +
+    '<path d="M8.6 6.4 C9.4 4.8 10.6 3.8 11.8 3.6" stroke="#fff" stroke-width="1.3" fill="none" stroke-linecap="round"/>',
+);
+
+/** A little dragon head, facing right. */
+export const DRAGON_ICON = wrap(
+  '<path d="M6.4 8.6 L3 3.4 L9.6 6.4Z M11 6 L10.6 1.6 L14.6 5.6Z" fill="#ffd8a8" stroke="#3a1d05" stroke-width="1.4" stroke-linejoin="round"/>' +
+    '<path d="M4 13 C3.6 8.4 8 5.4 13 6 C16.4 6.4 19.4 8.4 21.6 10.4 C23 11.8 22.8 14 21.4 15 C19.6 16.4 16.4 16.8 13.6 17.4 C11 18 9.6 20.8 6.8 20.4 C5 20 4.2 16.6 4 13Z" fill="#ff6b3d" stroke="#3a1d05" stroke-width="1.7" stroke-linejoin="round"/>' +
+    '<path d="M5.2 15.4 C8.6 16 14.6 15.2 21.6 13.4 C20.8 15.6 17 16.4 13.6 17.2 C11 17.8 9.6 20.2 7 19.8 C5.8 19.4 5.4 17.4 5.2 15.4Z" fill="#c9401c"/>' +
+    '<ellipse cx="12.6" cy="10.6" rx="2.2" ry="2.5" fill="#fffdf6" stroke="#3a1d05" stroke-width="1"/><ellipse cx="13.2" cy="10.9" rx="0.9" ry="1.5" fill="#120c22"/>' +
+    '<circle cx="20" cy="11.6" r="0.7" fill="#3a1d05"/>',
+);

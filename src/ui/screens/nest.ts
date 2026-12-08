@@ -12,10 +12,12 @@ import { button, h, pct, svg, tapHand } from '../dom';
 import { nestStage } from '../eggNest';
 import { diceButton, randomOf, wordPicker } from '../picker';
 import { sfx } from '../sound';
+import { petButton } from '../dragonPet';
 import { CONFETTI, TRAIL_COLORS, attachField } from '../particles';
 import { claimNewAchievements, earnedIds } from '../../game/achievements';
 import { medalSvg } from './achievementsPage';
-import { hub, refreshEmbers, topBar } from './hub';
+import { hub, icon, refreshEmbers, topBar } from './hub';
+import { EGG_ICON, EMBER_ICON } from '../../game/art/icons';
 import { dragonTabs, withTabs } from '../tabBar';
 import { race, raceMap } from './race';
 import { COURSES } from '../../game/courses';
@@ -95,11 +97,22 @@ function emptyNest(): HTMLElement {
     short ? h('p', { class: 'nest-keys' }, `Need ${EGG_PRICE - p.embers} more 🔥`) : null,
     short ? h('div', { class: 'row center' }, button('▶ Race for embers', () => go(raceMap), 'btn big glow-btn')) : null,
     // No tribe to buy yet: eggs come from the goals further down.
-    shop.length ? null : button('🥚 How to earn eggs ↓', () => document.getElementById('egg-goals')?.scrollIntoView({ behavior: 'smooth' }), 'btn big glow-btn'),
+    shop.length ? null : button(h('span', {}, icon(EGG_ICON), ' How to earn eggs'), () => showEggGoals(true), 'btn big glow-btn'),
   );
 }
 
 /** "Race to hatch" starts a race right away, on the newest course this rider has opened. */
+/** Opens (or folds) the list of ways to earn eggs, which waits behind its button so the dragons come first. */
+function showEggGoals(scroll = false): void {
+  const list = document.getElementById('egg-goals-list');
+  const btn = document.getElementById('egg-goals-btn');
+  if (!list || !btn) return;
+  const open = scroll || list.hidden;
+  list.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  if (scroll) btn.scrollIntoView({ behavior: document.body.classList.contains('reduced-motion') ? 'auto' : 'smooth' });
+}
+
 function nextHatchRace() {
   const p = profile();
   const open = COURSES.filter((c) => courseUnlocked(p, c.id));
@@ -125,10 +138,10 @@ export const nest = (root: HTMLElement): (() => void) => {
     ? h(
         'section',
         { class: 'nest-panel nest-hero', style: `--egg-glow:${TRIBES[egg.tribe].palettes[0].accent}` },
+        bought ? h('p', { class: 'egg-landed', role: 'status' }, icon(EGG_ICON), ' Egg in your nest!') : null,
         prog >= 1
           ? h('button', { class: 'nest-egg-tap', type: 'button', 'aria-label': `Tap to open the ${TRIBES[egg.tribe].name} egg`, onclick: () => hatchSequence(root) }, h('span', { class: 'ready-ring', 'aria-hidden': 'true' }), nestStage(svg(eggSvg(egg.tribe, prog, egg.seed), 'nest-egg ready'), { seed: egg.seed, warm: prog }), tapHand())
           : nestStage(svg(eggSvg(egg.tribe, prog, egg.seed), 'nest-egg wobble'), { seed: egg.seed, warm: prog }),
-        bought ? h('p', { class: 'egg-landed', role: 'status' }, '🥚 Egg in your nest!') : null,
         h('h2', {}, `${TRIBES[egg.tribe].name} egg`),
         h('div', { class: 'warmth' + (prog >= 1 ? ' full' : ''), role: 'img', 'aria-label': `${pct(prog)} warm` }, h('span', { class: 'warmth-fill', style: `width:${pct(prog)}` }), h('b', { class: 'warmth-label', 'aria-hidden': 'true' }, prog >= 1 ? 'Ready!' : pct(prog))),
         prog >= 1
@@ -208,7 +221,7 @@ export const nest = (root: HTMLElement): (() => void) => {
                 h(
                   'div',
                   { class: 'dragon-card' + (active?.id === d.id ? ' active' : '') },
-                  svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'flap', d.skin, d.marking, d.stars), 'card-dragon'),
+                  petButton(svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars, 'full', { pose: 'sit' }), 'card-dragon'), d),
                   isStarglint(d)
                     ? h('strong', {}, d.name)
                     : button(h('span', { class: 'dc-name-wrap' }, h('span', { class: 'dc-name' }, d.name), d.stars ? h('span', { class: 'stars dc-stars', 'aria-label': `${d.stars} evolution stars` }, '★'.repeat(d.stars)) : null), () => (sfx.click(), renameSheet(d)), 'dc-rename', { 'aria-label': `Rename ${d.name}` }),
@@ -233,10 +246,10 @@ export const nest = (root: HTMLElement): (() => void) => {
       h(
         'section',
         { id: 'egg-goals' },
-        h('h2', {}, 'How to earn eggs'),
+        h('h2', { class: 'fold-head' }, button(h('span', {}, icon(EGG_ICON), ' How to earn eggs'), () => (sfx.click(), showEggGoals()), 'btn ghost fold-btn', { id: 'egg-goals-btn', 'aria-expanded': 'false', 'aria-controls': 'egg-goals-list' })),
         h(
           'ul',
-          { class: 'egg-goals' },
+          { class: 'egg-goals', id: 'egg-goals-list', hidden: true },
           ...goals.map((g) => h('li', { class: g.done ? 'done' : '' }, svg(eggSvg(g.tribe, 0, 9), 'mini-egg'), h('span', {}, h('strong', {}, TRIBES[g.tribe].name), ` · ${g.label}`), g.done ? h('span', { class: 'check' }, '✓') : null)),
         ),
       ),
@@ -415,7 +428,7 @@ function hatchSequence(root: HTMLElement): void {
     const stars = result.evolved && d ? (d.stars ?? 1) - 1 : 0;
     const art = d
       ? svg(dragonSvg(d.tribe, d.palette, result.evolved ? stageFor(d.xp) : 'hatchling', 'flap bob', result.evolved ? d.skin : undefined, d.marking, stars, 'portrait'), 'hatch-dragon reveal-art')
-      : h('div', { class: 'reveal-art reveal-embers' }, '🔥');
+      : h('div', { class: 'reveal-art reveal-embers', html: EMBER_ICON });
     const palette = d ? paletteFor(d.tribe, d.palette) : null;
     const season = d ? isSeasonPalette(d.palette) : false;
     const headline = !d

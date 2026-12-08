@@ -39,6 +39,34 @@
 .sit .head { animation: sitNod 4.8s ease-in-out infinite; }
 @keyframes sitTail { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(3deg); } }
 @keyframes sitNod { 0%, 70%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-5deg); } 90% { transform: rotate(2deg); } }
+/* Home greeting: the dragon looks up once, then goes back to its nod. */
+.sit.notice .head { animation: lookUp 1.9s ease-in-out 1, sitNod 4.8s ease-in-out 1.9s infinite; }
+@keyframes lookUp { 0%, 100% { transform: rotate(0deg); } 22%, 78% { transform: rotate(-11deg); } }
+
+/* Petting (src/ui/dragonPet.ts): a squish, a loop every few taps, and a few puffs. Transform and opacity only. */
+.pet-btn { position: relative; display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 16px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.pet-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.pet-btn > .art { transform-origin: 50% 92%; }
+.pet-btn > .art.pet-squish { animation: petSquish 0.44s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.pet-btn > .art.pet-loop { transform-origin: 50% 55%; animation: petLoop 0.95s ease-in-out; }
+.pet-puff { position: absolute; top: 6%; z-index: 5; width: 22px; height: 22px; margin-left: -11px; pointer-events: none; opacity: 0; animation: petPuff 0.9s ease-out both; }
+.pet-puff svg { display: block; width: 100%; height: 100%; }
+@keyframes petSquish { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.1, 0.86); } 62% { transform: scale(0.95, 1.07); } }
+@keyframes petLoop {
+  0% { transform: translateY(0) rotate(0deg); }
+  20% { transform: translateY(-20%) rotate(-50deg); }
+  50% { transform: translateY(-30%) rotate(-180deg); }
+  80% { transform: translateY(-20%) rotate(-310deg); }
+  100% { transform: translateY(0) rotate(-360deg); }
+}
+@keyframes petPuff {
+  0% { opacity: 0; transform: translate(0, 10px) scale(0.4); }
+  20% { opacity: 1; transform: translate(calc(var(--dx, 0px) * 0.3), -6px) scale(1.1) rotate(var(--turn, 0deg)); }
+  100% { opacity: 0; transform: translate(var(--dx, 0px), -54px) scale(0.9) rotate(var(--turn, 0deg)); }
+}
+/* Small icons in the game's style (src/game/art/icons.ts). */
+.kf-icon { display: inline-block; flex: none; width: 1.15em; height: 1.15em; vertical-align: -0.22em; }
+.kf-icon svg { display: block; width: 100%; height: 100%; }
 
 @keyframes flapFront {
   0%, 100% { transform: rotate(-8deg) scaleY(1); }
