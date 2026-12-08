@@ -90,7 +90,26 @@
 @keyframes dash { 0% { transform: translateX(0); filter: drop-shadow(-20px 0 10px #ff7a1a); } 40% { transform: translateX(18px); filter: drop-shadow(-30px 0 14px #ffd43b); } 100% { transform: translateX(0); } }
 @keyframes wobble { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-10deg) translateY(4px); } }
 
-body.reduced-motion *, body.reduced-motion *::before { animation: none !important; transition: none !important; }
+/* Less motion (the setting, or the device's own "reduce motion"). Calm, not dead:
+   - nothing loops, slides, shakes, bobs, spins or grows: every animation is off, and transitions
+     may only ease opacity and colour (so a press, a filled bar or a picked chip still answers);
+   - the few things that appear or leave get a short opacity fade instead, listed below. */
+body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::after {
+  animation: none !important;
+  transition-property: opacity, color, background-color, border-color, outline-color, fill, stroke, box-shadow !important;
+}
+@keyframes calmIn { from { opacity: 0; } }
+@keyframes calmOut { to { opacity: 0; } }
+@keyframes calmSay { 0% { opacity: 0; } 5%, 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes calmPuff { 0% { opacity: 0; } 25%, 60% { opacity: 1; } 100% { opacity: 0; } }
+body.reduced-motion .modal, body.reduced-motion .modal-backdrop, body.reduced-motion .picker-backdrop, body.reduced-motion .picker-sheet, body.reduced-motion .pop-in,
+body.reduced-motion .hatch-screen, body.reduced-motion .hatch-peek, body.reduced-motion .reveal-art, body.reduced-motion .reveal-title,
+body.reduced-motion .reveal-sub, body.reduced-motion .evo-stars, body.reduced-motion .egg-landed { animation: calmIn 0.18s ease-out both !important; }
+body.reduced-motion .hatch-shell.fly-top, body.reduced-motion .hatch-shell.fly-bottom,
+body.reduced-motion .nest-stage.opened .nest-layer, body.reduced-motion .nest-stage.opened .nest-stage-glow { animation: calmOut 0.18s ease-out both !important; }
+body.reduced-motion .hero-bubble { animation: calmSay 4.2s linear both !important; }
+/* A pet still answers: the happy face shows, and the hearts fade in and out where they are. */
+body.reduced-motion .pet-puff { animation: calmPuff 0.8s linear both !important; }
 
 @media (max-width: 600px) {
   h1 { font-size: 1.6rem; }

@@ -90,7 +90,7 @@ function emptyNest(): HTMLElement {
               },
               svg(eggSvg(t, 0, 7), 'mini-egg'),
               h('strong', {}, TRIBES[t].name),
-              h('span', { class: 'shop-price' }, `🔥 ${EGG_PRICE}`),
+              h('span', { class: 'shop-price' }, icon(EMBER_ICON), ` ${EGG_PRICE}`),
             );
           }),
         )
@@ -154,7 +154,7 @@ export const nest = (root: HTMLElement): (() => void) => {
               'div',
               { class: 'row center' },
               button('▶ Race to hatch', () => go(nextHatchRace()), 'btn big glow-btn'),
-              button(`🔥 +${Math.round(WARM_SHARE * 100)}% warmth · ${WARM_PRICE}`, () => {
+              button(h('span', {}, icon(EMBER_ICON), ` +${Math.round(WARM_SHARE * 100)}% warmth · ${WARM_PRICE}`), () => {
                 if (!warmWithEmbers(p)) return;
                 sfx.coin();
                 persist();
@@ -272,7 +272,7 @@ export const nest = (root: HTMLElement): (() => void) => {
                   h('strong', {}, item.name),
                   owned
                     ? h('span', { class: 'shop-tag' }, '✓ Placed')
-                    : button(`🔥 ${item.cost}`, () => {
+                    : button(h('span', {}, icon(EMBER_ICON), ` ${item.cost}`), () => {
                         if (buyDecor(p, item.id)) {
                           sfx.win();
                           persist();
