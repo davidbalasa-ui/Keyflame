@@ -70,12 +70,24 @@ export function createTypingView(opts: TypingViewOptions): TypingView {
   let shiftOn = false;
   let capsLock = false;
 
+  let wordLen = 0;
+  let wordClean = true;
   const press = (key: string): void => {
     if (opts.enabled && !opts.enabled()) return;
     const r = session.type(key);
     if (!r) return;
-    if (r.correct) sfx.key();
-    else {
+    if (r.correct) {
+      // The combo: the key tune climbs with the clean streak, every 10 clean keys sparkle,
+      // and a word finished with no slips gets a tiny pop. A miss only resets it, quietly.
+      sfx.key(r.streak);
+      if (r.streak % 10 === 0) sfx.sparkle();
+      if (r.expected === ' ' || r.finished) {
+        if (wordClean && wordLen > 0) sfx.word();
+        wordLen = 0;
+        wordClean = true;
+      } else wordLen++;
+    } else {
+      wordClean = false;
       sfx.miss();
       replay(textEl, 'shake');
     }

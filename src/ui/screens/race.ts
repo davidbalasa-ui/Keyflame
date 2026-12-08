@@ -6,7 +6,7 @@ import { TRIBES, dragonSvg, eggSvg, stageFor, type Stage, type TribeId } from '.
 import { RIVAL_BONUS, activeDragon, capitalsKnown, hidesHints, perkText, perkTribe, eggProgress, courseUnlocked, factsUnlocked, ghostProgress, ghostSpeeds, isTouch, keysToHatch, raceLetters, recordFact, recordRace, rivalSpeed } from '../../game/progress';
 import { FACTS, READING_LEVEL_LABEL, TOPIC_LABEL, factById, pickFact, type ReadingLevel } from '../../content/facts';
 import { computeWpm, weakKeys } from '../../engine/typing';
-import { applyRaceKey, finishTime, flapFor, newRaceState, perkTuning } from '../../game/raceRules';
+import { applyRaceKey, finishTime, flapFor, newPlaceTracker, newRaceState, ordinal, perkTuning, stepPlaces } from '../../game/raceRules';
 import { UNITS } from '../../content/lessons';
 import { go, inputMode, persist, profile } from '../app';
 import { button, h, pct, replay, svg } from '../dom';
@@ -236,7 +236,10 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   const meter = h('div', { class: 'flame-meter' }, h('span', {}));
   // Class races leave the egg out: the class track already crowds the head.
   const egg = live ? eggMeter(null) : eggMeter(p);
-  const stats = h('div', { class: 'live-stats' });
+  // My place right now, then speed and accuracy. Each part is written only when it changes.
+  const placeChip = h('span', { class: 'place-chip wait' }, '1st');
+  const statsText = h('span', {});
+  const stats = h('div', { class: 'live-stats' }, placeChip, statsText);
   const track = h('div', { class: 'track' }, sky, countdown);
   // On computers the track takes the height the typing panel leaves and shares it between the lanes (class races can have many).
   track.style.setProperty('--lanes', String(lanes.children.length));
@@ -322,6 +325,42 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     if (el.style.transform !== move) el.style.transform = move;
   };
 
+  // Live places: who is ahead of me, looked at once a frame. In a class race the chip shows
+  // only when every classmate has a lane, so it can never disagree with the results.
+  const rivals = ghosts.filter((g) => !g.pacer);
+  const placed = live ? (live.racers === classmates.length + 1 ? classmates.length : 0) : rivals.length;
+  const places = newPlaceTracker(placed);
+  const others: number[] = new Array(placed).fill(0);
+  /** The race settles for a moment before places are called, so the standing start is quiet. */
+  const PLACES_FROM_MS = 1500;
+  let shownPlace = 0;
+  let lastPassSound = 0;
+  let lastPassedSound = 0;
+  const showPlace = (n: number, pop = true): void => {
+    if (n === shownPlace || !placed) return;
+    shownPlace = n;
+    placeChip.textContent = ordinal(n);
+    placeChip.classList.remove('wait');
+    placeChip.classList.toggle('lead', n === 1);
+    if (pop) replay(placeChip, 'flip');
+  };
+  const lookAtPlaces = (now: number, mine: number): void => {
+    const first = shownPlace === 0;
+    const ch = stepPlaces(places, mine, others);
+    if (ch.passed.length) {
+      const t = tailOf(meEl);
+      fx.emit(t.x + t.w * 0.85, t.y - t.h * 0.15, { count: 18, colors: ['#fff3bf', '#ffd43b', '#ffffff'], kind: 'spark', vx: 80, spread: 220, size: 5, life: 0.6 });
+      if (now - lastPassSound > 250) {
+        lastPassSound = now;
+        sfx.pass();
+      }
+    } else if (ch.passedBy.length && now - lastPassedSound > 1500) {
+      lastPassedSound = now;
+      sfx.passed();
+    }
+    showPlace(ch.place, !first);
+  };
+
   const frame = (now: number): void => {
     const dt = now - lastFrame;
     lastFrame = now;
@@ -331,10 +370,21 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     measure();
     if (started && !finished) {
       const t = now - raceStart;
-      for (const g of ghosts) place(g.el, Math.min(1, ghostProgress(g.wpm, t, len) + 0.004 * Math.sin(t / 900 + g.phase)), dt);
-      for (const c of classmates) place(c.el, live!.progress(c.id, now), dt);
-      place(meEl, myProgress(), dt);
-      live?.report(myProgress(), t);
+      const mine = myProgress();
+      let k = 0;
+      for (const g of ghosts) {
+        const at = Math.min(1, ghostProgress(g.wpm, t, len) + 0.004 * Math.sin(t / 900 + g.phase));
+        if (!g.pacer && k < placed) others[k++] = at;
+        place(g.el, at, dt);
+      }
+      for (const c of classmates) {
+        const at = live!.progress(c.id, now);
+        if (k < placed) others[k++] = at;
+        place(c.el, at, dt);
+      }
+      place(meEl, mine, dt);
+      live?.report(mine, t);
+      if (placed && t > PLACES_FROM_MS) lookAtPlaces(now, mine);
       // Wings beat faster the faster you type.
       // A few steps only: each change restyles every shape of the dragon, so a smooth
       // change (a new value nearly every frame) made the browser redo it constantly.
@@ -342,7 +392,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       if (flap !== shownFlap) meEl.style.setProperty('--flap', (shownFlap = flap));
       egg.update(view.session.correct);
       const line = `${Math.round(raceWpm(now))} WPM · ${pct(view.session.accuracy())} accuracy`;
-      if (stats.textContent !== line) stats.textContent = line;
+      if (statsText.textContent !== line) statsText.textContent = line;
       bgOffset += (0.02 + view.session.rollingWpm(now) / 600) * dt;
       const bg = `${(-bgOffset).toFixed(1)}px`;
       for (const m of movers) m.style.setProperty('--bg', bg);
@@ -398,6 +448,9 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     const ahead = racers.filter((g) => finishTime(g.wpm, len) < myMs);
     const placeNum = live ? live.place(myMs) : ahead.length + 1;
     const beatRival = !live && !ahead.some((g) => g.rival);
+    // The header now shows the finish: the same place and the same speed, rounded the same way, as the results.
+    showPlace(placeNum, false);
+    statsText.textContent = `${Math.round(sum.wpm)} WPM · ${pct(sum.accuracy)} accuracy`;
     // A tap keyboard race switches to 'keyboard' if real keys were used, so records stay fair.
     const typedWith = view.input;
     const prevBest = isTouch(typedWith) ? p.totals.bestTouchWpm : p.totals.bestWpm;

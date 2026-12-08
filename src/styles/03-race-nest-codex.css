@@ -127,3 +127,13 @@
 .modal-egg { width: 90px; margin: 0 auto; }
 .codex-paid { background: linear-gradient(135deg, rgba(255, 212, 59, 0.25), rgba(255, 122, 26, 0.2)); border: 2px solid var(--gold); border-radius: var(--radius); padding: 10px 14px; margin: 0; font-weight: 600; }
 
+
+/* Race feel: live place chip. Transform and opacity only (the race once froze Safari). */
+.place-chip {
+  display: inline-block; min-width: 2.6em; margin-right: 8px; padding: 0 8px; border-radius: 999px; text-align: center;
+  background: var(--bg-2); color: var(--text, #fff); font-weight: 700; border: 1px solid var(--line);
+}
+.place-chip.lead { background: var(--gold); color: #1b1536; border-color: var(--gold); }
+.place-chip.wait { visibility: hidden; }
+.place-chip.flip { animation: placeFlip 0.35s ease-out; }
+@keyframes placeFlip { 0% { transform: rotateX(90deg) scale(1); } 60% { transform: rotateX(0) scale(1.25); } 100% { transform: none; } }
