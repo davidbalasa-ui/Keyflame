@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { NOT_MISSPELLINGS, SPELL_UNITS, unitById } from '../src/content/spellingWords';
+import { NOT_MISSPELLINGS, SCRAMBLE_REAL, SPELL_UNITS, unitById } from '../src/content/spellingWords';
+import { SPELL_SENTENCES } from '../src/content/spellSentences';
 import { hasBlockedRoot } from '../src/content/safety';
-import { addMyWord, extraLists, isMastered, misspell, noteRunes, noteSpell, planRound, scramble, startFloor, suggestedUnit } from '../src/game/runeTower';
+import { addMyWord, anagramsOf, didYouMean, dueWords, extraLists, isMastered, isRealWord, misspell, misspellings, noteRunes, noteSpell, planRound, scramble, smartGo, startFloor, suggestedUnit, unscrambled, wasRemembered } from '../src/game/runeTower';
 import { BOLTS, hasPower, powerList, powersBetween } from '../src/game/spellPowers';
 import { pointsFor } from '../src/game/dragonGrowth';
 import type { DrillProgress, OwnedDragon } from '../src/save/store';
@@ -158,7 +159,7 @@ describe('My tricky words', () => {
     expect(extraLists(st)[0]).toEqual({ id: 'tricky', label: 'My tricky words', words: ['rhythm', 'necessary'] });
   });
 
-  it('leaves room for a teacher list (phase 4)', () => {
+  it('puts the wing list after My tricky words', () => {
     const lists = extraLists(fresh(), [{ id: 'class-1', label: 'Week 3', words: ['island'] }]);
     expect(lists.map((l) => l.id)).toEqual(['class-1']);
   });
@@ -192,5 +193,146 @@ describe('Fix the mistake never shows a real word', () => {
       }
     }
     expect(misspell('from', () => 0)).not.toBe('form');
+  });
+});
+
+describe('Fix the mistake, every word swept', () => {
+  const sentenceWords = new Set(Object.values(SPELL_SENTENCES).flatMap((t) => t.toLowerCase().split(/[^a-z]+/)));
+  it('never shows a real word the game knows, a tower word, or anything unsafe', () => {
+    for (const w of all) {
+      for (const m of misspellings(w)) {
+        expect(m, w).not.toBe(w);
+        expect(all, `${w} > ${m}`).not.toContain(m);
+        expect(NOT_MISSPELLINGS.has(m), `${w} > ${m}`).toBe(false);
+        expect(sentenceWords.has(m), `${w} > ${m}`).toBe(false);
+        expect(isRealWord(m), `${w} > ${m}`).toBe(false);
+        expect(hasBlockedRoot(m), `${w} > ${m}`).toBe(false);
+        expect(m.length, `${w} > ${m}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+  it('keeps the slips believable', () => {
+    // quit is a real word; the gh slip is only for ght; short words skip the ant and able slips.
+    expect(misspellings('quite')).not.toContain('quit');
+    expect(misspellings('ghost')).toEqual(['gost']);
+    expect(misspellings('laugh')).toEqual([]);
+    expect(misspellings('thought')).toContain('thout');
+    expect(misspellings('table')).not.toContain('tible');
+    expect(misspellings('plant')).not.toContain('plent');
+    expect(misspellings('elegant')).toContain('elegent');
+    // One-vowel words get the wrong vowel, never shuffled letters.
+    expect(misspellings('ship')).toEqual(['shap', 'shep', 'shup']);
+    for (const w of unitById('f1-short')!.words) for (const m of misspellings(w)) expect([...m].filter((ch, i) => ch !== w[i]).length, `${w} > ${m}`).toBe(1);
+    // No mistake is two letters swapped at random any more.
+    for (const w of all) for (const m of misspellings(w)) if (m.length === w.length && [...m].sort().join('') === [...w].sort().join('')) expect(m, w).toMatch(/ie|ei|el$|[aiou]e[^aeiou]$/);
+  });
+});
+
+describe('Unscramble', () => {
+  it('takes another real tower word made of the same letters', () => {
+    expect(anagramsOf('from').sort()).toEqual(['from']);
+    expect(anagramsOf('could').sort()).toEqual(['cloud', 'could']);
+    expect(unscrambled('could', 'cloud')).toBe(true);
+    expect(unscrambled('quiet', 'quite')).toBe(true);
+    expect(unscrambled('quiet', 'quiet')).toBe(true);
+    expect(unscrambled('quiet', 'quiet'.split('').reverse().join(''))).toBe(false);
+    expect(unscrambled('dog', 'god')).toBe(false);
+  });
+  it('never deals the tiles already spelling a real word', () => {
+    expect(SCRAMBLE_REAL.has('god')).toBe(true);
+    for (const w of all.filter((x) => x.length <= 9)) {
+      for (let k = 1; k < 80; k++) {
+        let s = k / 81;
+        const t = scramble(w, () => (s = (s * 9301 + 49297) % 233280 / 233280))?.join('');
+        if (!t) continue;
+        expect(all, `${w} > ${t}`).not.toContain(t);
+        expect(SCRAMBLE_REAL.has(t), `${w} > ${t}`).toBe(false);
+        expect(isRealWord(t), `${w} > ${t}`).toBe(false);
+      }
+    }
+    // dog has six orders: dog itself and god are out, the rest are fine.
+    const seen = new Set<string>();
+    for (let k = 0; k < 200; k++) seen.add(scramble('dog')!.join(''));
+    expect([...seen].sort()).toEqual(['dgo', 'gdo', 'odg', 'ogd']);
+  });
+});
+
+describe('Smart Go', () => {
+  const unit = unitById('f1-short')!;
+  it('plays the suggested unit for a new rider', () => {
+    const go = smartGo(fresh(), 1, 10, DAY);
+    expect(go.due).toBe(0);
+    expect(go.unit?.id).toBe('f1-short');
+    expect(go.words).toEqual(unit.words);
+  });
+  it('comes back to due words from every unit met, before new ones', () => {
+    const st = fresh();
+    // Yesterday: the whole first unit right once, so the tower now suggests the next unit.
+    for (const w of unit.words) noteSpell(st, w, 'look', true, '2026-12-01');
+    expect(suggestedUnit(st).id).toBe('f1-digraph');
+    expect(dueWords(st, '2026-12-01')).toEqual([]);
+    expect(dueWords(st, DAY).sort()).toEqual([...unit.words].sort());
+    const go = smartGo(st, 1, 10, DAY);
+    expect(go.due).toBe(10);
+    expect(go.unit).toBeNull();
+    const qs = planRound(st, go.words, 10, { speak: true, day: DAY, rand: seq(0.11, 0.52, 0.93, 0.34) });
+    expect(qs.every((q) => unit.words.includes(q.word))).toBe(true);
+    expect(qs.filter((q) => q.kind === 'hear').length).toBeGreaterThanOrEqual(6);
+    expect(qs.some((q) => q.kind === 'scramble')).toBe(true);
+    // Spelling them right today makes them known: the rune is carved without ever opening the door.
+    for (const w of unit.words) noteSpell(st, w, 'hear', true, DAY);
+    expect(isMastered(st, unit)).toBe(true);
+    expect(dueWords(st, DAY)).toEqual([]);
+  });
+  it('mixes a few due words with the next unit, missed words first', () => {
+    const st = fresh();
+    noteSpell(st, 'cat', 'look', true, '2026-12-01');
+    noteSpell(st, 'dog', 'look', true, '2026-12-01');
+    noteSpell(st, 'ship', 'hear', false, DAY);
+    expect(dueWords(st, DAY)).toEqual(['ship', 'cat', 'dog']);
+    const go = smartGo(st, 1, 10, DAY);
+    expect(go.due).toBe(3);
+    expect(go.unit?.id).toBe('f1-short');
+    const qs = planRound(st, go.words, 10, { speak: true, day: DAY });
+    for (const w of ['ship', 'cat', 'dog']) expect(qs.map((q) => q.word)).toContain(w);
+  });
+  it('leaves out words that are not from the tower', () => {
+    const st = fresh();
+    st.log.zebra = { b: 1, d: '2026-12-01' };
+    expect(dueWords(st, DAY)).toEqual([]);
+  });
+});
+
+describe('Remembered today', () => {
+  it('counts only a word that was met before and due, never a brand-new one', () => {
+    const st = fresh();
+    noteSpell(st, 'cat', 'look', true, '2026-12-01');
+    expect(wasRemembered(undefined, st.log.cat, '2026-12-01')).toBe(false);
+    const before = { ...st.log.cat };
+    // Not due yet on the same day: nothing moves.
+    noteSpell(st, 'cat', 'hear', true, '2026-12-01');
+    expect(wasRemembered(before, st.log.cat, '2026-12-01')).toBe(false);
+    noteSpell(st, 'cat', 'hear', true, DAY);
+    expect(wasRemembered(before, st.log.cat, DAY)).toBe(true);
+    // A missed word (box 0) spelled right again is practice, not remembering.
+    noteSpell(st, 'dog', 'hear', false, DAY);
+    const missed = { ...st.log.dog };
+    noteSpell(st, 'dog', 'look', true, DAY);
+    expect(wasRemembered(missed, st.log.dog, DAY)).toBe(false);
+  });
+});
+
+describe('Did you mean', () => {
+  it('offers the tower word one letter away from a typed misspelling', () => {
+    expect(didYouMean('necesary')).toBe('necessary');
+    expect(didYouMean('freind')).toBe('friend');
+    expect(didYouMean('beleive')).toBe('believe');
+    expect(didYouMean('Tommorow')).toBeNull();
+  });
+  it('leaves real and short words alone', () => {
+    expect(didYouMean('necessary')).toBeNull();
+    expect(didYouMean('bat')).toBeNull();
+    expect(didYouMean('zebra')).toBeNull();
+    expect(didYouMean('there')).toBeNull();
   });
 });

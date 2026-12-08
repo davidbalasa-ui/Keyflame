@@ -84,11 +84,35 @@ export const SPELL_UNITS: SpellUnit[] = [
 ];
 
 /**
- * Real English words the dragon's made-up mistakes must never be, reviewed by hand from a full
- * English word list run over every slip the game can make (so Fix the mistake never shows a
- * real word as the wrong one).
+ * What the dragon's made-up mistakes must never be: real English words (so Fix the mistake never
+ * shows a real word as the wrong one), and a few made-up ones that read as rude or teach a wrong
+ * pattern. Reviewed by hand over every mistake the game can make for every tower word; run the
+ * sweep in tests/runeTower.test.ts and read its list again after adding words or slips.
  */
-export const NOT_MISSPELLINGS = new Set(w('carb form went cub kit tun shin slid glob bot cot sop bran planed siting ridding shinning thou lam mic loves claves confidant nee'));
+export const NOT_MISSPELLINGS = new Set(
+  w(`carb form went cub kit tun shin slid glob bot cot sop bran planed siting ridding shinning thou lam mic loves claves confidant nee
+  quit reck quean limb firm stir bard perk pork born cord curd parch perch spurt carl trap slap slop spat spit clip clop crib flog dram
+  swam swum stomp stump chap wash mach mech both beth thus dosh wont vary pat pet pit leg lug dug dag hit hut het peg pug cap cop cep
+  mop fax bis bos bas hon han jim nit nat wag mad med mid mod fen fin set sot hip hap hep cit bon inly math than then ship shop chip
+  bad bid bod bud brung brang setting minuet suer woman helves calender spirt hern tho
+  hun wog wus fux thot meth frag frig shart fark ferk firk furk plent`),
+);
+
+/**
+ * Real words that are another tower word's letters in a different order (dog: god, was: saw).
+ * Unscramble never deals its tiles in one of these orders. Reviewed by hand for every tower word
+ * of up to nine letters.
+ */
+export const SCRAMBLE_REAL = new Set(
+  w(`god act deb amp pam sub ten its tis hips inch hint hops posh baht hits tamps lips lisp pans naps span stop pots post tops opts
+  pets pest skis pills dais aids saw eth evil vile veil tup ewer pore repo tike leak kale miles limes slime notes tones onset idles
+  sidle sneak heaps phase taco owns sown flea lance aloft prays raspy inapt pinta genre armed feats fates nails slain drib rats arts
+  tars tsar ports strop runes rifts hissed niches finder dose odes cone myna nay throe cared cedar files tired udon unite doer rode
+  heater filler player pearly parley teller winder reader dearer icon oils silo pinto piton south minuet canoe aide user ruse keen
+  writs grown balm silent tinsel enlist inlets cleats bleat lanced impels cation anoint lamina manila eighth cleric filed fiche
+  wider wired fiber fibre pointer therein taverns stunted entrap unlit license integral relating altering alerting saviour quester
+  onanism gip`),
+);
 
 export const unitById = (id: string): SpellUnit | undefined => SPELL_UNITS.find((u) => u.id === id);
 
