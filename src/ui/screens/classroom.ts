@@ -22,7 +22,7 @@ import { button, h, svg } from '../dom';
 import { sfx } from '../sound';
 import { hub, topBar } from './hub';
 import { liveRace, raceMap, type LiveRace } from './race';
-import { wing, wingScreen } from './wing';
+import { leaveWingParts, wing, wingScreen } from './wing';
 import { badgeWord } from '../../game/badgeWord';
 
 export const LAST_CODE_KEY = 'keyflame-class-code';
@@ -351,6 +351,12 @@ export function classLobby(code: string) {
         }
       };
 
+      // The same grown-up question and Leave / Stay box as the My wing page.
+      const leave = leaveWingParts(root, profile(), () => {
+        writeStore(LAST_CODE_KEY, null);
+        endSession();
+        go(wingScreen({ note: 'Left the wing. The dragons are safe.', quiet: true }));
+      });
       main.replaceChildren(
         linkBanner(link),
         h('div', { class: 'lobby-head' }, h('h1', {}, '🏁 Wing race'), h('span', { class: 'lobby-chips' }, h('span', { class: 'class-code-chip' }, spacedCode(code)), h('span', { class: 'my-badge pop-in', 'aria-label': `Your badge ${profile().classBadge ?? ''}` }, `#${profile().classBadge ?? '?'}`))),
@@ -358,13 +364,8 @@ export function classLobby(code: string) {
         h('h2', {}, 'Here now'),
         roster,
         board.el,
-        h('p', { class: 'fine center' }, button('Leave wing', () => {
-          if (!confirm('Leave this wing? You’ll need your badge card to join again.')) return;
-          writeStore(LAST_CODE_KEY, null);
-          setRiderSeat(profile(), null, null);
-          endSession();
-          go(raceMap);
-        }, 'link')),
+        h('p', { class: 'fine center' }, leave.link),
+        leave.box,
       );
       render();
       off = link.onChange(render);
