@@ -141,20 +141,52 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
 .meteor.hit { animation: md-hit 0.6s ease-out forwards; }
 @keyframes md-boom { 0% { filter: brightness(2) saturate(2); } 100% { transform: translateX(-50%) scale(1.8); opacity: 0; filter: brightness(3); } }
 @keyframes md-hit { 30% { filter: hue-rotate(-30deg) brightness(1.6); } 100% { transform: translateX(-50%) scale(0.6); opacity: 0; } }
-.fire-beam {
-  position: absolute; height: 12px; margin-top: -6px; transform-origin: 0 50%; border-radius: 6px; pointer-events: none; z-index: 2;
-  background: linear-gradient(90deg, #fff3bf, #ffd43b 30%, #ff922b 80%, #ff6b6b00); box-shadow: 0 0 12px #ff922b;
+.fire-beam { position: absolute; height: 12px; margin-top: -6px; transform-origin: 0 50%; pointer-events: none; z-index: 2; }
+.fire-beam::before {
+  content: ''; position: absolute; inset: 0; border-radius: 6px; transform-origin: 0 50%;
+  background: linear-gradient(90deg, #fff3bf00, #ffd43b 30%, #ff922b 80%, #fff3bf); box-shadow: 0 0 12px #ff922b;
 }
+/* The head of the shot: it runs up the beam and flares where it lands. */
+.fire-beam::after { content: ''; position: absolute; left: -9px; top: -3px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #ffe066 45%, #ff922b00 72%); opacity: 0; }
 .fire-beam[hidden] { display: none; }
-.fire-beam.fire { animation: md-fire 0.4s ease-out forwards; }
-@keyframes md-fire { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+.fire-beam.fire::before { animation: md-trail 0.4s ease-out forwards; }
+.fire-beam.fire::after { animation: md-shot 0.4s ease-out forwards; }
+@keyframes md-trail { 0% { opacity: 1; transform: scaleX(0.05); } 35% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes md-shot { 0% { opacity: 1; transform: translateX(0) scale(1); } 35% { opacity: 1; transform: translateX(var(--len, 100px)) scale(1.3); } 70%, 100% { opacity: 0; transform: translateX(var(--len, 100px)) scale(2.4); } }
+/* Sparks where the meteor breaks, and the points that float up. */
+.md-burst, .md-pop { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.md-burst i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 3px; background: #ffd43b; box-shadow: 0 0 6px #ff922b; opacity: 0; }
+.md-burst i:nth-child(odd) { background: #b08968; border-radius: 50%; }
+.md-burst.go i { animation: md-spark 0.55s ease-out forwards; }
+@keyframes md-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(6px) scale(1); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(64px) scale(0.3); } }
+.md-pop { width: auto; height: auto; font-weight: 800; font-size: 1.15rem; color: #ffe066; text-shadow: 0 1px 3px #000; white-space: nowrap; opacity: 0; transform: translate(-50%, -50%); }
+.md-pop.go { animation: md-pop 0.8s ease-out forwards; }
+@keyframes md-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 20% { opacity: 1; transform: translate(-50%, -110%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -230%) scale(1); } }
+/* The big one: the last meteor of a wave, three right answers to break it. */
+.meteor.boss { width: clamp(78px, min(24vw, 28vh), 140px); filter: hue-rotate(-28deg) saturate(1.35); }
+.boss-pips { position: absolute; left: 0; right: 0; bottom: -4px; display: flex; justify-content: center; gap: 4px; }
+.boss-pips[hidden] { display: none; }
+.boss-pips i { width: 11px; height: 11px; border-radius: 50%; background: #ffd43b; border: 2px solid #fff3bf; box-shadow: 0 0 5px #ff922b; transition: opacity 0.2s, transform 0.2s; }
+.boss-pips i.off { opacity: 0.25; transform: scale(0.7); box-shadow: none; }
+.meteor.crack .meteor-rock { animation: md-crack 0.4s ease-out; }
+@keyframes md-crack { 0% { transform: scale(1); opacity: 1; } 30% { transform: scale(0.82) rotate(-8deg); opacity: 0.6; } 60% { transform: scale(1.08) rotate(5deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+.md-boss-tag { position: absolute; left: 50%; top: 60%; padding: 4px 14px; border-radius: 999px; background: #3b2a6bdd; border: 2px solid #ffd43b; color: #ffe066; font-weight: 800; white-space: nowrap; opacity: 0; transform: translate(-50%, -50%); pointer-events: none; z-index: 4; }
+.md-boss-tag.show { animation: md-boss-tag 1.8s ease-out forwards; }
+@keyframes md-boss-tag { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 12%, 75% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
 .md-shield { position: absolute; top: 6px; right: 8px; font-size: 1.1rem; letter-spacing: 2px; color: #a5d8d0; z-index: 3; }
 .md-shield.shake { animation: mp-shake 0.35s; }
 .md-hud { position: absolute; top: 6px; left: 8px; display: flex; gap: 10px; font-weight: 700; font-size: 0.95rem; color: #fff; text-shadow: 0 1px 2px #000; z-index: 3; }
-.md-combo { color: #ffd43b; }
+.md-combo { color: #ffd43b; display: inline-block; transform-origin: 50% 60%; }
+.md-combo:empty { display: none; }
+.md-combo.c3 { color: #ffa94d; }
+.md-combo.c5 { color: #ff8787; text-shadow: 0 0 8px #ff922b, 0 1px 2px #000; }
+.md-combo.pop { animation: md-combo 0.35s ease-out; }
+@keyframes md-combo { 0% { transform: scale(1); } 40% { transform: scale(1.6) rotate(-6deg); } 100% { transform: scale(1); } }
 .md-calm[aria-pressed='true'] { border-color: #96f2d7; color: #96f2d7; }
 .md-sky.still .md-stars { animation: none; }
-.md-sky.still .meteor.boom, .md-sky.still .meteor.hit, .md-sky.still .fire-beam.fire { animation-duration: 0.01s; }
+.md-sky.still .meteor.boom, .md-sky.still .meteor.hit, .md-sky.still .fire-beam.fire::before, .md-sky.still .fire-beam.fire::after { animation-duration: 0.01s; }
+.md-sky.still .md-burst.go i, .md-sky.still .md-combo.pop, .md-sky.still .meteor.crack .meteor-rock { animation: none; }
+.md-sky.still .md-pop.go, .md-sky.still .md-boss-tag.show { animation-timing-function: step-end; }
 .meteor-play .mp-stage { flex: 0 1 auto; max-height: 36%; }
 .meteor-play .mp-host { padding: 6px 10px; gap: 4px; flex-direction: row; flex-wrap: wrap; }
 .meteor-play .mp-text { font-size: 1rem; }
@@ -165,7 +197,8 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
 .md-result-line { margin: 0 0 8px; text-align: center; font-weight: 700; color: #ffd43b; }
 @media (prefers-reduced-motion: reduce) {
   .md-stars { animation: none; }
-  .meteor.boom, .meteor.hit, .fire-beam.fire, .smartscore.pop, .mp-host.shake { animation-duration: 0.01s; }
+  .meteor.boom, .meteor.hit, .fire-beam.fire::before, .fire-beam.fire::after, .smartscore.pop, .mp-host.shake { animation-duration: 0.01s; }
+  .md-burst.go i, .md-combo.pop, .meteor.crack .meteor-rock { animation: none; }
 }
 
 /* Short screens (phones on their side, small laptops): the problem on the left, the pad on the right. */

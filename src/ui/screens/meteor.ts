@@ -24,6 +24,8 @@ import { feedFor, gradeUp } from '../mathFeed';
 
 export const WAVE = 10;
 export const SHIELDS = 3;
+/** The last meteor of a wave is a big one: it takes this many right answers. */
+export const BOSS_HITS = 3;
 
 /** What fits on the rock itself: a short math line, else a question mark. */
 const rockLabel = (p: Problem): string => (p.big && p.big.length <= 12 && !p.big.includes('\n') ? p.big : '?');
@@ -45,6 +47,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
   let blasted = 0;
   let shields = SHIELDS;
   let combo = 0;
+  let bossHp = 0;
   let best = 0;
   let waveScore = 0;
   let recorded = false;
@@ -64,13 +67,19 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
   let timer = 0;
 
   const meter = growthMeter(p, 'math');
-  const rock = h('div', { class: 'meteor' }, svg(ROCK, 'meteor-rock'), h('span', { class: 'meteor-label' }));
+  const pips = h('span', { class: 'boss-pips', hidden: true }, ...Array.from({ length: BOSS_HITS }, () => h('i', {})));
+  const rock = h('div', { class: 'meteor' }, svg(ROCK, 'meteor-rock'), h('span', { class: 'meteor-label' }), pips);
   const label = rock.querySelector('.meteor-label') as HTMLElement;
   const beam = h('div', { class: 'fire-beam', hidden: true });
   const shieldEl = h('div', { class: 'md-shield', role: 'status' });
   const hud = h('div', { class: 'md-hud' });
+  const comboEl = h('span', { class: 'md-combo' });
+  // Sparks where a meteor breaks, the points that float up from it, and the call for the big one.
+  const burst = h('div', { class: 'md-burst', 'aria-hidden': 'true' }, ...Array.from({ length: 8 }, (_, i) => h('i', { style: `--a:${i * 45 + 10}deg` })));
+  const pop = h('div', { class: 'md-pop', 'aria-hidden': 'true' });
+  const bossTag = h('div', { class: 'md-boss-tag', role: 'status' });
   const dragonEl = h('div', { class: 'md-dragon' }, svg(d ? dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars) : dragonSvg('emberback', 0, 'young', ''), 'md-dragon-art'));
-  const sky = h('div', { class: `md-sky${reduced ? ' still' : ''}` }, h('div', { class: 'md-stars', 'aria-hidden': 'true' }), rock, beam, h('div', { class: 'md-ground', 'aria-hidden': 'true' }), dragonEl, shieldEl, hud);
+  const sky = h('div', { class: `md-sky${reduced ? ' still' : ''}` }, h('div', { class: 'md-stars', 'aria-hidden': 'true' }), rock, beam, burst, pop, h('div', { class: 'md-ground', 'aria-hidden': 'true' }), dragonEl, bossTag, shieldEl, hud);
   const cardHost = h('div', { class: 'mp-host md-card' });
   const padHost = h('div', { class: 'mp-pad-host' });
   const howTo = h('div', { class: 'mp-howto', hidden: true, 'aria-live': 'polite' });
@@ -79,7 +88,19 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
   const drawHud = (): void => {
     shieldEl.textContent = '🛡️'.repeat(shields) + '·'.repeat(SHIELDS - shields);
     shieldEl.setAttribute('aria-label', `${shields} shields left`);
-    hud.replaceChildren(h('span', {}, `☄️ ${blasted}/${WAVE}`), combo > 1 ? h('span', { class: 'md-combo' }, `🔥 ×${combo}`) : '', h('span', {}, `⭐ ${waveScore}`));
+    comboEl.textContent = combo > 1 ? `🔥 ×${combo}` : '';
+    comboEl.className = `md-combo${combo >= 5 ? ' c5' : combo >= 3 ? ' c3' : ''}`;
+    hud.replaceChildren(h('span', {}, `☄️ ${blasted}/${WAVE}`), comboEl, h('span', {}, `⭐ ${waveScore}`));
+    pips.hidden = bossHp <= 0;
+    pips.setAttribute('aria-label', `${bossHp} hits to go`);
+    Array.from(pips.children).forEach((c, i) => c.classList.toggle('off', i >= bossHp));
+  };
+  /** Puts a spark burst or a points pop where the meteor is now. */
+  const atRock = (el: HTMLElement): void => {
+    const s = sky.getBoundingClientRect();
+    const r = rock.getBoundingClientRect();
+    el.style.left = `${r.left + r.width / 2 - s.left}px`;
+    el.style.top = `${r.top + r.height / 2 - s.top}px`;
   };
   const drawCalm = (): void => {
     calmBtn.textContent = calm ? '🐢 Wait for me: on' : '🐢 Wait for me: off';
@@ -100,6 +121,25 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     howTo.hidden = true;
     paused = false;
     afterSteps = false;
+    // The last meteor is the big one. After it lands on the shield it comes back with the hits it has left.
+    const boss = blasted >= WAVE - 1;
+    if (boss && bossHp <= 0) {
+      bossHp = BOSS_HITS;
+      bossTag.textContent = `Big one! ${BOSS_HITS} hits`;
+      replay(bossTag, 'show');
+      sfx.dash();
+    }
+    load();
+    if (boss) fall *= 1.3;
+    rock.style.left = boss ? '50%' : `${18 + Math.random() * 54}%`;
+    rock.classList.remove('boom', 'hit', 'crack');
+    rock.classList.toggle('boss', boss);
+    y = 0;
+    place();
+    drawHud();
+  };
+  /** A fresh problem onto the meteor that is in the sky. */
+  const load = (): void => {
     const n = feed.next();
     problem = n.problem;
     fall = fallSeconds(problem, n.level);
@@ -108,10 +148,6 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     padHost.style.minHeight = '';
     padHost.replaceChildren(area.pad);
     label.textContent = rockLabel(problem);
-    rock.style.left = `${18 + Math.random() * 54}%`;
-    rock.classList.remove('boom', 'hit');
-    y = 0;
-    place();
   };
   /** A wrong answer swaps in a new problem on the same rock, like practice does. */
   const swapProblem = (): void => {
@@ -141,6 +177,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     beam.style.left = `${x1}px`;
     beam.style.top = `${y1}px`;
     beam.style.width = `${Math.hypot(x2 - x1, y2 - y1)}px`;
+    beam.style.setProperty('--len', `${Math.hypot(x2 - x1, y2 - y1)}px`);
     beam.style.transform = `rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
     beam.hidden = false;
     replay(beam, 'fire');
@@ -162,20 +199,44 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     persist();
     if (ok) {
       right++;
-      blasted++;
       combo++;
       best = Math.max(best, combo);
-      waveScore += 100 + 20 * (combo - 1);
+      const wasBoss = bossHp > 0;
+      const gain = (wasBoss ? 150 : 100) + 20 * (combo - 1);
+      waveScore += gain;
       meter.update(drillPoints(right, 0));
       if (res.masteredNow) masteredNow = true;
+      const ends = masteredNow && !feed.just;
+      if (wasBoss) bossHp--;
+      // The big one is still in the sky: it cracks, jumps back up and brings its next problem.
+      const cracked = wasBoss && bossHp > 0 && !ends;
+      if (!cracked) blasted++;
       sfx.dash();
       breathe();
+      // The combo and the points show with the shot, not after the rock breaks.
+      drawHud();
+      if (combo > 1) replay(comboEl, 'pop');
+      pop.textContent = `+${gain}`;
+      atRock(pop);
+      replay(pop, 'go');
       timer = window.setTimeout(() => {
-        rock.classList.add('boom');
+        atRock(burst);
+        replay(burst, 'go');
         sfx.crack();
+        if (cracked) {
+          replay(rock, 'crack');
+          y = Math.max(0, y - 0.35);
+          place();
+          load();
+          paused = false;
+          keepFocus(cardHost);
+          return;
+        }
+        bossHp = 0;
+        rock.classList.add('boom');
         drawHud();
-        timer = window.setTimeout(() => (blasted >= WAVE || (masteredNow && !feed.just) ? endWave() : launch()), reduced ? 250 : 550);
-      }, reduced ? 50 : 300);
+        timer = window.setTimeout(() => (blasted >= WAVE || ends ? endWave() : launch()), reduced ? 250 : 550);
+      }, reduced ? 50 : 170);
       return;
     }
     combo = 0;
