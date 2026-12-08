@@ -34,6 +34,8 @@ const rgb = (h: string): number[] => {
   const n = parseInt(h.slice(1, 7), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
+import { faceOverlay, happyMouth, rigFrame, type DragonLook } from './art/cel';
+
 const mix = (a: string, b: string, t: number): string => {
   const x = rgb(a);
   const y = rgb(b);
@@ -112,6 +114,8 @@ export interface StarglintExtras {
   head?: string;
   /** Race size: leaves out the star dots, scales and outer sparks, which are too small to see there. */
   lite?: boolean;
+  /** Face and pose, as for the tribe dragons. */
+  look?: DragonLook;
 }
 
 /** The supporter dragon as an SVG string, in the same frame and rig as dragonSvg. */
@@ -121,6 +125,8 @@ export function starglintSvg(stage: Stage = 'adult', extraClass = '', look: Star
   const A = AGE[stage];
   const r = rnd(11);
   const lite = !!extras.lite;
+  const mood = extras.look?.mood ?? 'calm';
+  const sit = extras.look?.pose === 'sit';
   const line = look === 'neon' ? '#00d5e6' : dk(V.body, 0.7);
   const shade = mix(dk(V.body, 0.3), '#3a1f7a', 0.28);
   const light = lt(V.body, 0.32);
@@ -325,6 +331,7 @@ export function starglintSvg(stage: Stage = 'adult', extraClass = '', look: Star
   head += star4(201, 39.4, eyeR * 0.4, '#fff');
   head += `<circle cx="196.4" cy="${f(43 + eyeR * 0.45)}" r="${f(eyeR * 0.12)}" fill="#fff" opacity="0.9"/>`;
   head += `<ellipse class="lid" cx="197" cy="42" rx="${f(eyeR + 1)}" ry="${f(eyeR + 1.5)}" fill="${V.body}" stroke="${line}" stroke-width="1.2"/>`;
+  if (!lite) head += faceOverlay(197, 42, eyeR, V.body, line, mood) + happyMouth([215, 56, -6], line, mood);
   head += `<path d="M188 ${f(40 - eyeR)} C194 ${f(36 - eyeR)} 201 ${f(36 - eyeR)} 207 ${f(39 - eyeR)}" stroke="${line}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
   if (look === 'lightning') head += glowLine('M184 26 L188 20 L186 18 L192 12 L190 10 L196 4', V.glow, 1.1) + glowLine('M192 28 L198 24 L196 22 L202 18', V.glow2, 0.8);
   if (look === 'plasma') head += `<circle cx="200" cy="${f(28 - eyeR)}" r="3.6" fill="${V.glow}" opacity="0.4"/><path d="M200 ${f(24.6 - eyeR)} l2.6 3.4 l-2.6 3.4 l-2.6 -3.4z" fill="#ffd6fb" stroke="${dk(V.glow, 0.4)}" stroke-width="0.6"/>`;
@@ -357,15 +364,9 @@ export function starglintSvg(stage: Stage = 'adult', extraClass = '', look: Star
   let sparks = '';
   for (let i = 0; i < 40; i++) sparks += `<circle cx="${f(-10 + r() * 250)}" cy="${f(-8 + r() * 156)}" r="${f(0.6 + r() * 1)}" fill="${i % 3 ? '#fff' : V.glow}" opacity="0.85"/>`;
 
-  const sc = A.scale;
-  return `<svg class="dragon starglint ${extraClass}" viewBox="-26 -12 266 162" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  const hatchlingSit = sit && stage === 'hatchling';
+  const R = hatchlingSit ? { ...A, head: f(A.head * 1.1), wing: f(A.wing * 0.85) } : A;
+  return `<svg class="dragon starglint ${extraClass}${sit ? ' sit' : ''}${mood === 'calm' ? '' : ` mood-${mood}`}" viewBox="-26 -12 266 162" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>${defs}</defs>${aura}${extras.behind ?? ''}
-<g transform="translate(${f(120 - 120 * sc)} ${f(78 - 78 * sc)}) scale(${sc})"><g class="rig">
-<g transform="translate(122 68) scale(${f(A.wing * 0.86)})"><g class="wing wing-back">${wing(true)}</g></g>
-<path d="${FARLEG}" fill="${dk(V.body, 0.3)}" stroke="${line}" stroke-width="${SW * 0.8}" stroke-linejoin="round"/>
-<g transform="translate(84 92)"><g class="tail">${tail}</g></g>
-${spines}${body}${legs}
-<g transform="translate(184 52) scale(${A.head})"><g class="head"><g transform="translate(-184 -52)">${head}</g></g></g>
-<g transform="translate(132 70) scale(${A.wing})"><g class="wing wing-front">${wing(false)}</g></g>
-</g></g>${lite ? '' : `${outer}<g class="sf-sparks">${sparks}</g>`}${extras.front ?? ''}</svg>`;
+${rigFrame(R, sit, { wing, behind: `<path d="${FARLEG}" fill="${dk(V.body, 0.3)}" stroke="${line}" stroke-width="${SW * 0.8}" stroke-linejoin="round"/>`, tail, mid: `${spines}${body}${legs}`, head: `<g class="head"><g transform="translate(-184 -52)">${head}</g></g>`, paint: { body: V.body, line, shade, light, far: dk(V.body, 0.3) } })}${lite ? '' : `${outer}<g class="sf-sparks">${sparks}</g>`}${extras.front ?? ''}</svg>`;
 }

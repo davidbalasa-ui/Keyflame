@@ -30,6 +30,44 @@
 .sleepy .wing-front { transform: rotate(-12deg) scale(0.9, 0.3); }
 .sleepy .wing-back { transform: rotate(-16deg) scale(0.9, 0.28); }
 .sleepy .lid { transform: scaleY(1); animation: none; }
+/* Faces: the happy and determined eyes and the open smile are drawn into every dragon and hidden;
+   a mood class on the svg shows one (see faceOverlay in cel.ts). */
+.dragon .face-happy, .dragon .face-det { display: none; }
+.dragon.mood-happy .face-happy, .dragon.mood-determined .face-det { display: inline; }
+/* Sitting: a slow tail flick and a small nod, nothing else, and only where the art asks with "idle"
+   (the Codex draws dozens of sitting dragons that stay still). */
+.sit.idle .tail { animation: sitTail 3.6s ease-in-out infinite; }
+.sit.idle .head { animation: sitNod 4.8s ease-in-out infinite; }
+@keyframes sitTail { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(3deg); } }
+@keyframes sitNod { 0%, 70%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-5deg); } 90% { transform: rotate(2deg); } }
+/* Home greeting: the dragon looks up once, then goes back to its nod. */
+.sit.notice .head { animation: lookUp 1.9s ease-in-out 1, sitNod 4.8s ease-in-out 1.9s infinite; }
+@keyframes lookUp { 0%, 100% { transform: rotate(0deg); } 22%, 78% { transform: rotate(-11deg); } }
+
+/* Petting (src/ui/dragonPet.ts): a squish, a loop every few taps, and a few puffs. Transform and opacity only. */
+.pet-btn { position: relative; display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 16px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.pet-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.pet-btn > .art { transform-origin: 50% 92%; }
+.pet-btn > .art.pet-squish { animation: petSquish 0.44s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.pet-btn > .art.pet-loop { transform-origin: 50% 55%; animation: petLoop 0.95s ease-in-out; }
+.pet-puff { position: absolute; top: 6%; z-index: 5; width: 22px; height: 22px; margin-left: -11px; pointer-events: none; opacity: 0; animation: petPuff 0.9s ease-out both; }
+.pet-puff svg { display: block; width: 100%; height: 100%; }
+@keyframes petSquish { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.1, 0.86); } 62% { transform: scale(0.95, 1.07); } }
+@keyframes petLoop {
+  0% { transform: translateY(0) rotate(0deg); }
+  20% { transform: translateY(-20%) rotate(-50deg); }
+  50% { transform: translateY(-30%) rotate(-180deg); }
+  80% { transform: translateY(-20%) rotate(-310deg); }
+  100% { transform: translateY(0) rotate(-360deg); }
+}
+@keyframes petPuff {
+  0% { opacity: 0; transform: translate(0, 10px) scale(0.4); }
+  20% { opacity: 1; transform: translate(calc(var(--dx, 0px) * 0.3), -6px) scale(1.1) rotate(var(--turn, 0deg)); }
+  100% { opacity: 0; transform: translate(var(--dx, 0px), -54px) scale(0.9) rotate(var(--turn, 0deg)); }
+}
+/* Small icons in the game's style (src/game/art/icons.ts). */
+.kf-icon { display: inline-block; flex: none; width: 1.15em; height: 1.15em; vertical-align: -0.22em; }
+.kf-icon svg { display: block; width: 100%; height: 100%; }
 
 @keyframes flapFront {
   0%, 100% { transform: rotate(-8deg) scaleY(1); }
@@ -52,7 +90,26 @@
 @keyframes dash { 0% { transform: translateX(0); filter: drop-shadow(-20px 0 10px #ff7a1a); } 40% { transform: translateX(18px); filter: drop-shadow(-30px 0 14px #ffd43b); } 100% { transform: translateX(0); } }
 @keyframes wobble { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-10deg) translateY(4px); } }
 
-body.reduced-motion *, body.reduced-motion *::before { animation: none !important; transition: none !important; }
+/* Less motion (the setting, or the device's own "reduce motion"). Calm, not dead:
+   - nothing loops, slides, shakes, bobs, spins or grows: every animation is off, and transitions
+     may only ease opacity and colour (so a press, a filled bar or a picked chip still answers);
+   - the few things that appear or leave get a short opacity fade instead, listed below. */
+body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::after {
+  animation: none !important;
+  transition-property: opacity, color, background-color, border-color, outline-color, fill, stroke, box-shadow !important;
+}
+@keyframes calmIn { from { opacity: 0; } }
+@keyframes calmOut { to { opacity: 0; } }
+@keyframes calmSay { 0% { opacity: 0; } 5%, 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes calmPuff { 0% { opacity: 0; } 25%, 60% { opacity: 1; } 100% { opacity: 0; } }
+body.reduced-motion .modal, body.reduced-motion .modal-backdrop, body.reduced-motion .picker-backdrop, body.reduced-motion .picker-sheet, body.reduced-motion .pop-in,
+body.reduced-motion .hatch-screen, body.reduced-motion .hatch-peek, body.reduced-motion .reveal-art, body.reduced-motion .reveal-title,
+body.reduced-motion .reveal-sub, body.reduced-motion .evo-stars, body.reduced-motion .egg-landed { animation: calmIn 0.18s ease-out both !important; }
+body.reduced-motion .hatch-shell.fly-top, body.reduced-motion .hatch-shell.fly-bottom,
+body.reduced-motion .nest-stage.opened .nest-layer, body.reduced-motion .nest-stage.opened .nest-stage-glow { animation: calmOut 0.18s ease-out both !important; }
+body.reduced-motion .hero-bubble { animation: calmSay 4.2s linear both !important; }
+/* A pet still answers: the happy face shows, and the hearts fade in and out where they are. */
+body.reduced-motion .pet-puff { animation: calmPuff 0.8s linear both !important; }
 
 @media (max-width: 600px) {
   h1 { font-size: 1.6rem; }

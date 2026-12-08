@@ -80,8 +80,20 @@ body.reduced-motion .evo-flash.boom { animation: none !important; opacity: 0; }
 @keyframes hatchFadeIn { from { opacity: 0; } }
 @keyframes spinRays { to { transform: rotate(360deg); } }
 @keyframes knock { 0% { transform: scale(1) rotate(0); } 25% { transform: scale(0.93, 1.05) rotate(-7deg); } 60% { transform: scale(1.04, 0.97) rotate(5deg); } 100% { transform: scale(1) rotate(0); } }
-@keyframes flyTop { to { transform: translate(-18%, -70%) rotate(-28deg); opacity: 0; } }
-@keyframes flyBottom { to { transform: translate(10%, 45%) rotate(14deg); opacity: 0; } }
+/* The two shell halves fall away: the top pops up and tumbles off to the left, the bottom tips and drops. */
+@keyframes flyTop { 30% { transform: translate(-12%, -34%) rotate(-22deg); opacity: 1; } 100% { transform: translate(-48%, 62%) rotate(-95deg); opacity: 0; } }
+@keyframes flyBottom { 25% { transform: translate(4%, -4%) rotate(6deg); opacity: 1; } 100% { transform: translate(26%, 58%) rotate(32deg); opacity: 0; } }
+/* The peek: after a few taps an eye looks out through a hole in the shell, blinks and glances about. */
+.hatch-peek { position: absolute; z-index: 3; left: 39%; top: 30%; width: 26%; pointer-events: none; animation: peekIn 0.28s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.hatch-peek svg { display: block; width: 100%; overflow: visible; }
+.hatch-peek .peek-look { animation: peekLook 2.6s ease-in-out 0.4s infinite; }
+.hatch-peek .peek-lid { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); animation: peekBlink 1.7s 0.5s infinite; }
+@keyframes peekIn { from { opacity: 0; transform: scale(0.3); } }
+@keyframes peekBlink { 0%, 82%, 100% { transform: scaleY(0); } 88%, 92% { transform: scaleY(1); } }
+@keyframes peekLook { 0%, 30%, 100% { transform: translateX(0); } 40%, 60% { transform: translateX(-3px); } 70%, 88% { transform: translateX(2.5px); } }
+/* The newborn shakes off the last bits of shell before its name card comes up. */
+.reveal-art.baby svg { transform-origin: 50% 90%; animation: babyShake 0.7s 0.75s ease-in-out both; }
+@keyframes babyShake { 0%, 100% { transform: rotate(0deg) scale(1); } 15% { transform: rotate(-7deg) scale(1.03, 0.96); } 35% { transform: rotate(6deg); } 55% { transform: rotate(-5deg) scale(0.98, 1.04); } 75% { transform: rotate(3deg); } }
 @keyframes hatchFlash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes revealIn { from { transform: scale(0.25); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes panelIn { from { background-color: transparent; border-color: transparent; } }

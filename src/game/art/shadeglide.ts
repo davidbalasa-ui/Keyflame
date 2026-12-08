@@ -199,4 +199,4 @@ function draw(c: Ctx): Parts {
 }
 
 // A night creature: slightly bigger, kinder eyes at every age.
-export const SHADEGLIDE: TribeArt = { draw, age: { hatchling: { eye: 9.6 }, young: { eye: 8.6 }, adult: { eye: 7.9 } } };
+export const SHADEGLIDE: TribeArt = { draw, mouth: [211, 54, -6], age: { hatchling: { eye: 9.6 }, young: { eye: 8.6 }, adult: { eye: 7.9 } } };

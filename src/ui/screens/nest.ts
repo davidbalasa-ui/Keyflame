@@ -12,10 +12,13 @@ import { button, h, pct, svg, tapHand } from '../dom';
 import { nestStage } from '../eggNest';
 import { diceButton, randomOf, wordPicker } from '../picker';
 import { sfx } from '../sound';
+import { happyFor, petButton } from '../dragonPet';
+import { chirp, wakeVoice } from '../dragonVoice';
 import { CONFETTI, TRAIL_COLORS, attachField } from '../particles';
 import { claimNewAchievements, earnedIds } from '../../game/achievements';
 import { medalSvg } from './achievementsPage';
-import { hub, refreshEmbers, topBar } from './hub';
+import { hub, icon, refreshEmbers, topBar } from './hub';
+import { EGG_ICON, EMBER_ICON } from '../../game/art/icons';
 import { dragonTabs, withTabs } from '../tabBar';
 import { race, raceMap } from './race';
 import { COURSES } from '../../game/courses';
@@ -87,7 +90,7 @@ function emptyNest(): HTMLElement {
               },
               svg(eggSvg(t, 0, 7), 'mini-egg'),
               h('strong', {}, TRIBES[t].name),
-              h('span', { class: 'shop-price' }, `🔥 ${EGG_PRICE}`),
+              h('span', { class: 'shop-price' }, icon(EMBER_ICON), ` ${EGG_PRICE}`),
             );
           }),
         )
@@ -95,11 +98,22 @@ function emptyNest(): HTMLElement {
     short ? h('p', { class: 'nest-keys' }, `Need ${EGG_PRICE - p.embers} more 🔥`) : null,
     short ? h('div', { class: 'row center' }, button('▶ Race for embers', () => go(raceMap), 'btn big glow-btn')) : null,
     // No tribe to buy yet: eggs come from the goals further down.
-    shop.length ? null : button('🥚 How to earn eggs ↓', () => document.getElementById('egg-goals')?.scrollIntoView({ behavior: 'smooth' }), 'btn big glow-btn'),
+    shop.length ? null : button(h('span', {}, icon(EGG_ICON), ' How to earn eggs'), () => showEggGoals(true), 'btn big glow-btn'),
   );
 }
 
 /** "Race to hatch" starts a race right away, on the newest course this rider has opened. */
+/** Opens (or folds) the list of ways to earn eggs, which waits behind its button so the dragons come first. */
+function showEggGoals(scroll = false): void {
+  const list = document.getElementById('egg-goals-list');
+  const btn = document.getElementById('egg-goals-btn');
+  if (!list || !btn) return;
+  const open = scroll || list.hidden;
+  list.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  if (scroll) btn.scrollIntoView({ behavior: document.body.classList.contains('reduced-motion') ? 'auto' : 'smooth' });
+}
+
 function nextHatchRace() {
   const p = profile();
   const open = COURSES.filter((c) => courseUnlocked(p, c.id));
@@ -125,10 +139,10 @@ export const nest = (root: HTMLElement): (() => void) => {
     ? h(
         'section',
         { class: 'nest-panel nest-hero', style: `--egg-glow:${TRIBES[egg.tribe].palettes[0].accent}` },
+        bought ? h('p', { class: 'egg-landed', role: 'status' }, icon(EGG_ICON), ' Egg in your nest!') : null,
         prog >= 1
           ? h('button', { class: 'nest-egg-tap', type: 'button', 'aria-label': `Tap to open the ${TRIBES[egg.tribe].name} egg`, onclick: () => hatchSequence(root) }, h('span', { class: 'ready-ring', 'aria-hidden': 'true' }), nestStage(svg(eggSvg(egg.tribe, prog, egg.seed), 'nest-egg ready'), { seed: egg.seed, warm: prog }), tapHand())
           : nestStage(svg(eggSvg(egg.tribe, prog, egg.seed), 'nest-egg wobble'), { seed: egg.seed, warm: prog }),
-        bought ? h('p', { class: 'egg-landed', role: 'status' }, '🥚 Egg in your nest!') : null,
         h('h2', {}, `${TRIBES[egg.tribe].name} egg`),
         h('div', { class: 'warmth' + (prog >= 1 ? ' full' : ''), role: 'img', 'aria-label': `${pct(prog)} warm` }, h('span', { class: 'warmth-fill', style: `width:${pct(prog)}` }), h('b', { class: 'warmth-label', 'aria-hidden': 'true' }, prog >= 1 ? 'Ready!' : pct(prog))),
         prog >= 1
@@ -140,7 +154,7 @@ export const nest = (root: HTMLElement): (() => void) => {
               'div',
               { class: 'row center' },
               button('▶ Race to hatch', () => go(nextHatchRace()), 'btn big glow-btn'),
-              button(`🔥 +${Math.round(WARM_SHARE * 100)}% warmth · ${WARM_PRICE}`, () => {
+              button(h('span', {}, icon(EMBER_ICON), ` +${Math.round(WARM_SHARE * 100)}% warmth · ${WARM_PRICE}`), () => {
                 if (!warmWithEmbers(p)) return;
                 sfx.coin();
                 persist();
@@ -208,7 +222,7 @@ export const nest = (root: HTMLElement): (() => void) => {
                 h(
                   'div',
                   { class: 'dragon-card' + (active?.id === d.id ? ' active' : '') },
-                  svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'flap', d.skin, d.marking, d.stars), 'card-dragon'),
+                  petButton(svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'idle', d.skin, d.marking, d.stars, 'full', { pose: 'sit' }), 'card-dragon'), d),
                   isStarglint(d)
                     ? h('strong', {}, d.name)
                     : button(h('span', { class: 'dc-name-wrap' }, h('span', { class: 'dc-name' }, d.name), d.stars ? h('span', { class: 'stars dc-stars', 'aria-label': `${d.stars} evolution stars` }, '★'.repeat(d.stars)) : null), () => (sfx.click(), renameSheet(d)), 'dc-rename', { 'aria-label': `Rename ${d.name}` }),
@@ -233,10 +247,10 @@ export const nest = (root: HTMLElement): (() => void) => {
       h(
         'section',
         { id: 'egg-goals' },
-        h('h2', {}, 'How to earn eggs'),
+        h('h2', { class: 'fold-head' }, button(h('span', {}, icon(EGG_ICON), ' How to earn eggs'), () => (sfx.click(), showEggGoals()), 'btn ghost fold-btn', { id: 'egg-goals-btn', 'aria-expanded': 'false', 'aria-controls': 'egg-goals-list' })),
         h(
           'ul',
-          { class: 'egg-goals' },
+          { class: 'egg-goals', id: 'egg-goals-list', hidden: true },
           ...goals.map((g) => h('li', { class: g.done ? 'done' : '' }, svg(eggSvg(g.tribe, 0, 9), 'mini-egg'), h('span', {}, h('strong', {}, TRIBES[g.tribe].name), ` · ${g.label}`), g.done ? h('span', { class: 'check' }, '✓') : null)),
         ),
       ),
@@ -258,7 +272,7 @@ export const nest = (root: HTMLElement): (() => void) => {
                   h('strong', {}, item.name),
                   owned
                     ? h('span', { class: 'shop-tag' }, '✓ Placed')
-                    : button(`🔥 ${item.cost}`, () => {
+                    : button(h('span', {}, icon(EMBER_ICON), ` ${item.cost}`), () => {
                         if (buyDecor(p, item.id)) {
                           sfx.win();
                           persist();
@@ -299,6 +313,18 @@ function shellClip(top: boolean): string {
   const left = `0% ${((y0 / 120) * 100).toFixed(1)}%`;
   const right = `100% ${((y1 / 120) * 100).toFixed(1)}%`;
   return top ? `polygon(0% 0%, 100% 0%, ${right}, ${[...pts].reverse().join(', ')}, ${left})` : `polygon(${left}, ${pts.join(', ')}, ${right}, 100% 100%, 0% 100%)`;
+}
+
+/** How many taps in the hatchling first peeks out through the crack. */
+const PEEK_AT = 4;
+
+/** An eye looking out through a jagged hole in the shell. It blinks and glances about. */
+function peekEye(iris: string): HTMLElement {
+  return h('div', {
+    class: 'hatch-peek',
+    'aria-hidden': 'true',
+    html: `<svg viewBox="0 0 40 28"><defs><clipPath id="peek-hole"><path d="M2 15 L9 6 L17 9 L24 3 L32 8 L38 14 L31 22 L22 20 L14 25 L7 21Z"/></clipPath></defs><path d="M2 15 L9 6 L17 9 L24 3 L32 8 L38 14 L31 22 L22 20 L14 25 L7 21Z" fill="#120c22" stroke="#120c22" stroke-width="1.5" stroke-linejoin="round"/><g clip-path="url(#peek-hole)"><g class="peek-look"><ellipse cx="20" cy="14" rx="8.4" ry="8.8" fill="#fffdf6"/><circle cx="21" cy="14.6" r="5.8" fill="${iris}"/><ellipse cx="21.6" cy="14.8" rx="2.2" ry="4.4" fill="#120c22"/><circle cx="23.6" cy="11.6" r="1.9" fill="#fff"/><rect class="peek-lid" x="10" y="4" width="20" height="20" fill="#120c22"/></g></g></svg>`,
+  });
 }
 
 /**
@@ -351,6 +377,10 @@ function hatchSequence(root: HTMLElement): void {
     eggArt.classList.add('knock');
     fx.emit(...middle(eggArt), { count: 6 + taps * 4, colors, kind: 'spark', spread: 140 + taps * 30, size: 3 + taps * 0.5, life: 0.6 });
     sfx.tap(taps);
+    // Each tap is a chance to wake the dragon's voice, so the first chirp can play on iPads.
+    wakeVoice();
+    // Someone is in there: an eye looks out through the crack.
+    if (taps === PEEK_AT) eggArt.append(peekEye(glow));
     if (taps > 2) hand.remove();
     hint.textContent = taps === HATCH_TAPS - 1 ? 'One more tap!' : taps < HATCH_TAPS ? `${HATCH_TAPS - taps} more taps` : '';
     // The last tap charges up: the egg shakes hard and glows from inside, then bursts.
@@ -413,9 +443,13 @@ function hatchSequence(root: HTMLElement): void {
     };
     const d = result.dragon;
     const stars = result.evolved && d ? (d.stars ?? 1) - 1 : 0;
+    // A new hatchling sits up, shakes off the shell and chirps. A dragon hatching again flies in as itself.
+    const baby = !!d && !result.evolved;
     const art = d
-      ? svg(dragonSvg(d.tribe, d.palette, result.evolved ? stageFor(d.xp) : 'hatchling', 'flap bob', result.evolved ? d.skin : undefined, d.marking, stars, 'portrait'), 'hatch-dragon reveal-art')
-      : h('div', { class: 'reveal-art reveal-embers' }, '🔥');
+      ? baby
+        ? svg(dragonSvg(d.tribe, d.palette, 'hatchling', 'idle', undefined, d.marking, 0, 'portrait', { pose: 'sit', mood: 'happy' }), 'hatch-dragon reveal-art baby')
+        : svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'flap bob', d.skin, d.marking, stars, 'portrait'), 'hatch-dragon reveal-art')
+      : h('div', { class: 'reveal-art reveal-embers', html: EMBER_ICON });
     const palette = d ? paletteFor(d.tribe, d.palette) : null;
     const season = d ? isSeasonPalette(d.palette) : false;
     const headline = !d
@@ -434,6 +468,11 @@ function hatchSequence(root: HTMLElement): void {
       setTimeout(() => eggBtn.remove(), 650);
       center.append(reveal);
       revealTitle.focus();
+      if (baby && d) {
+        // Eyes shut with joy at first; they open as the name card comes up.
+        happyFor(art, calm ? 900 : 2300);
+        setTimeout(() => chirp(d.tribe, 'hatchling'), calm ? 120 : 760);
+      }
     }, calm ? 0 : 220);
 
     // After a moment in the spotlight, the dragon shrinks into its details card.

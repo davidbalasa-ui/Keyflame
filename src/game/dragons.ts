@@ -2,7 +2,7 @@
 
 import { SEASONS } from '../content/seasons';
 import { STARGLINT_LOOK, starglintSvg } from './starglintArt';
-import { celDragon, type Detail } from './art/cel';
+import { celDragon, faceOverlay, happyMouth, type Detail, type DragonLook, type Mood } from './art/cel';
 import { CEL_ART } from './art';
 import { celEggSvg, celEvolvedArt } from './art/eggs';
 
@@ -362,24 +362,24 @@ export type ArtDetail = Detail;
  * tail base and neck, so CSS can animate them (see .flap in styles.css).
  * `raceSize` takes true (race) or an ArtDetail.
  */
-export function dragonSvg(tribe: TribeId, paletteIndex: number, stage: Stage = 'adult', extraClass = '', skin?: 'starglint', marking = 0, stars = 0, raceSize: boolean | ArtDetail = false): string {
+export function dragonSvg(tribe: TribeId, paletteIndex: number, stage: Stage = 'adult', extraClass = '', skin?: 'starglint', marking = 0, stars = 0, raceSize: boolean | ArtDetail = false, look: DragonLook = {}): string {
   const detail: ArtDetail = raceSize === true ? 'race' : raceSize === false ? 'full' : raceSize;
   if (skin === 'starglint') {
     // The supporter's Starglint dragon has its own body and art.
     const evo = stars > 0 ? evolvedArt(`kf${++artId}`, STARGLINT, stars) : null;
-    return starglintSvg(stage, extraClass, STARGLINT_LOOK, { behind: evo?.aura, front: evo?.sparkles, head: evo?.head, lite: detail === 'race' || simpleArt });
+    return starglintSvg(stage, extraClass, STARGLINT_LOOK, { behind: evo?.aura, front: evo?.sparkles, head: evo?.head, lite: detail === 'race' || simpleArt, look });
   }
   const p = paletteFor(tribe, paletteIndex);
   const cel = CEL_ART[tribe];
   if (cel && !simpleArt) {
     const evo = stars > 0 ? evolvedArt(`kf${++artId}`, p, stars) : null;
-    return celDragon(tribe, cel, p, stage, extraClass, marking, detail, { behind: evo?.aura, front: evo?.sparkles, head: evo?.head });
+    return celDragon(tribe, cel, p, stage, extraClass, marking, detail, { behind: evo?.aura, front: evo?.sparkles, head: evo?.head }, look);
   }
-  return classicDragonSvg(tribe, p, stage, extraClass, marking, stars);
+  return classicDragonSvg(tribe, p, stage, extraClass, marking, stars, look.mood);
 }
 
 /** The original simple art: one shared body with tribe parts. Used on slow devices. */
-function classicDragonSvg(tribe: TribeId, p: Palette, stage: Stage, extraClass: string, marking: number, stars: number): string {
+function classicDragonSvg(tribe: TribeId, p: Palette, stage: Stage, extraClass: string, marking: number, stars: number, mood: Mood = 'calm'): string {
   const id = `kf${++artId}`;
   const line = darken(p.body, 0.55);
   const wingDark = darken(p.wing, 0.28);
@@ -411,7 +411,7 @@ function classicDragonSvg(tribe: TribeId, p: Palette, stage: Stage, extraClass: 
       <path d="M-6 -58 l3 -7 l2 7z" fill="${p.belly}" stroke="${line}" stroke-width="1"/>
       ${extra}
     </g></g>`;
-  return `<svg class="dragon ${extraClass}" viewBox="-26 -12 266 162" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  return `<svg class="dragon ${extraClass}${mood === 'calm' ? '' : ` mood-${mood}`}" viewBox="-26 -12 266 162" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
     <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lighten(p.body, 0.22)}"/><stop offset="0.55" stop-color="${p.body}"/><stop offset="1" stop-color="${darken(p.body, 0.22)}"/></linearGradient>
     <linearGradient id="${id}w" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${p.wing}"/><stop offset="1" stop-color="${lighten(p.wing, 0.35)}"/></linearGradient>
@@ -459,6 +459,7 @@ function classicDragonSvg(tribe: TribeId, p: Palette, stage: Stage, extraClass: 
       <circle cx="201.2" cy="40.2" r="${eyeR * 0.27}" fill="#fff"/>
       <circle cx="196.8" cy="45.6" r="${eyeR * 0.12}" fill="#fff" opacity="0.85"/>
       <ellipse class="lid" cx="197" cy="42" rx="${eyeR + 1}" ry="${eyeR + 1.5}" fill="${p.body}" stroke="${line}" stroke-width="1.2"/>
+      ${faceOverlay(197, 42, eyeR, p.body, line, mood)}${happyMouth([214, 55, -6], line, mood)}
       <path d="M189 ${36 - eyeR + 6} C195 ${32 - eyeR + 6} 201 ${32 - eyeR + 6} 206 ${35 - eyeR + 6}" stroke="${line}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
     </g></g></g>
     ${wing('wing-front', `url(#${id}w)`, parts.wing, 1)}

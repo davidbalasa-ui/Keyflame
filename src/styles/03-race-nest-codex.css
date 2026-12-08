@@ -109,6 +109,18 @@
 .codex-card-in { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .codex-card.unknown .codex-art, .look-page.unknown .look-art, .codex-art.dim { filter: brightness(0) opacity(0.45); }
 .codex-card .rare { color: var(--gold); }
+/* Rare slots catch the light a few times when the Codex opens, then rest. */
+.codex-card .rare { position: relative; overflow: hidden; padding: 0 8px; border-radius: 999px; }
+.codex-card .rare::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.75), transparent); transform: translateX(-120%); animation: rareShine 2.6s ease-in-out 0.6s 3; pointer-events: none; }
+@keyframes rareShine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(300%); } }
+/* The tribe's name is the button that unfolds its story and set bars. */
+.codex-name { font: inherit; color: inherit; background: none; border: 0; padding: 4px 2px; margin: -4px -2px; cursor: pointer; border-radius: 8px; }
+.codex-name::after { content: '▾'; display: inline-block; margin-left: 8px; font-size: 0.8em; color: var(--muted); }
+.codex-name[aria-expanded='true']::after { transform: rotate(180deg); }
+.codex-name:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.codex-more { margin-top: 10px; }
+.codex-more[hidden] { display: none; }
+.codex-more > p:first-child { margin-top: 0; }
 .codex-count { position: absolute; top: 6px; right: 8px; background: var(--ember); color: #fff; border-radius: 999px; font-size: 0.75rem; padding: 0 7px; font-weight: 600; }
 .codex-buy { display: flex; align-items: center; gap: 12px; margin-top: 12px; background: var(--bg-2); border-radius: 12px; padding: 8px 12px; }
 .codex-buy > div:nth-child(2) { flex: 1; display: flex; flex-direction: column; }
@@ -215,3 +227,4 @@
   .sky-today, .place-chip.flip, .photo-finish::before, .photo-finish strong, .photo-finish small { animation: none; }
   .rival-say { transition: none; }
 }
+.codex-tribe > .codex-row { margin-top: 10px; }
