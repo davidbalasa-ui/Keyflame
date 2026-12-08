@@ -12,7 +12,8 @@ import { button, h, pct, svg, tapHand } from '../dom';
 import { nestStage } from '../eggNest';
 import { diceButton, randomOf, wordPicker } from '../picker';
 import { sfx } from '../sound';
-import { petButton } from '../dragonPet';
+import { happyFor, petButton } from '../dragonPet';
+import { chirp, wakeVoice } from '../dragonVoice';
 import { CONFETTI, TRAIL_COLORS, attachField } from '../particles';
 import { claimNewAchievements, earnedIds } from '../../game/achievements';
 import { medalSvg } from './achievementsPage';
@@ -314,6 +315,18 @@ function shellClip(top: boolean): string {
   return top ? `polygon(0% 0%, 100% 0%, ${right}, ${[...pts].reverse().join(', ')}, ${left})` : `polygon(${left}, ${pts.join(', ')}, ${right}, 100% 100%, 0% 100%)`;
 }
 
+/** How many taps in the hatchling first peeks out through the crack. */
+const PEEK_AT = 4;
+
+/** An eye looking out through a jagged hole in the shell. It blinks and glances about. */
+function peekEye(iris: string): HTMLElement {
+  return h('div', {
+    class: 'hatch-peek',
+    'aria-hidden': 'true',
+    html: `<svg viewBox="0 0 40 28"><defs><clipPath id="peek-hole"><path d="M2 15 L9 6 L17 9 L24 3 L32 8 L38 14 L31 22 L22 20 L14 25 L7 21Z"/></clipPath></defs><path d="M2 15 L9 6 L17 9 L24 3 L32 8 L38 14 L31 22 L22 20 L14 25 L7 21Z" fill="#120c22" stroke="#120c22" stroke-width="1.5" stroke-linejoin="round"/><g clip-path="url(#peek-hole)"><g class="peek-look"><ellipse cx="20" cy="14" rx="8.4" ry="8.8" fill="#fffdf6"/><circle cx="21" cy="14.6" r="5.8" fill="${iris}"/><ellipse cx="21.6" cy="14.8" rx="2.2" ry="4.4" fill="#120c22"/><circle cx="23.6" cy="11.6" r="1.9" fill="#fff"/><rect class="peek-lid" x="10" y="4" width="20" height="20" fill="#120c22"/></g></g></svg>`,
+  });
+}
+
 /**
  * Opening an egg: a full-screen stage where every tap cracks the shell a little more.
  * The last tap splits it, the dragon fills the screen for a moment, then it settles
@@ -364,6 +377,10 @@ function hatchSequence(root: HTMLElement): void {
     eggArt.classList.add('knock');
     fx.emit(...middle(eggArt), { count: 6 + taps * 4, colors, kind: 'spark', spread: 140 + taps * 30, size: 3 + taps * 0.5, life: 0.6 });
     sfx.tap(taps);
+    // Each tap is a chance to wake the dragon's voice, so the first chirp can play on iPads.
+    wakeVoice();
+    // Someone is in there: an eye looks out through the crack.
+    if (taps === PEEK_AT) eggArt.append(peekEye(glow));
     if (taps > 2) hand.remove();
     hint.textContent = taps === HATCH_TAPS - 1 ? 'One more tap!' : taps < HATCH_TAPS ? `${HATCH_TAPS - taps} more taps` : '';
     // The last tap charges up: the egg shakes hard and glows from inside, then bursts.
@@ -426,8 +443,12 @@ function hatchSequence(root: HTMLElement): void {
     };
     const d = result.dragon;
     const stars = result.evolved && d ? (d.stars ?? 1) - 1 : 0;
+    // A new hatchling sits up, shakes off the shell and chirps. A dragon hatching again flies in as itself.
+    const baby = !!d && !result.evolved;
     const art = d
-      ? svg(dragonSvg(d.tribe, d.palette, result.evolved ? stageFor(d.xp) : 'hatchling', 'flap bob', result.evolved ? d.skin : undefined, d.marking, stars, 'portrait'), 'hatch-dragon reveal-art')
+      ? baby
+        ? svg(dragonSvg(d.tribe, d.palette, 'hatchling', '', undefined, d.marking, 0, 'portrait', { pose: 'sit', mood: 'happy' }), 'hatch-dragon reveal-art baby')
+        : svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'flap bob', d.skin, d.marking, stars, 'portrait'), 'hatch-dragon reveal-art')
       : h('div', { class: 'reveal-art reveal-embers', html: EMBER_ICON });
     const palette = d ? paletteFor(d.tribe, d.palette) : null;
     const season = d ? isSeasonPalette(d.palette) : false;
@@ -447,6 +468,11 @@ function hatchSequence(root: HTMLElement): void {
       setTimeout(() => eggBtn.remove(), 650);
       center.append(reveal);
       revealTitle.focus();
+      if (baby && d) {
+        // Eyes shut with joy at first; they open as the name card comes up.
+        happyFor(art, calm ? 900 : 2300);
+        setTimeout(() => chirp(d.tribe, 'hatchling'), calm ? 120 : 760);
+      }
     }, calm ? 0 : 220);
 
     // After a moment in the spotlight, the dragon shrinks into its details card.
