@@ -92,7 +92,6 @@ body.theme-rune .spell-reveal { color: #99e9f2; }
 /* A round */
 .rt-play .drill-head { flex-wrap: nowrap; }
 .rt-play .drill-head .growth-meter { flex: 1 1 auto; max-width: 200px; margin: 0; }
-.rt-mini { width: 64px; flex: none; }
 .rt-kind { flex: none; font-weight: 700; color: #99e9f2; font-size: 0.95rem; }
 .rt-card.rt-intro { flex-direction: column; gap: 8px; }
 .art svg.intro-rune { width: 34px; height: 42px; color: #c5f6fa; filter: drop-shadow(0 0 6px #66d9e8); margin: 0 auto; }
@@ -134,11 +133,9 @@ body.reduced-motion .pd.blast .pd-breath { animation: none; opacity: 1; }
 /* Short screens: the card beside the pad (12-math-spelling.css lays out the grid). */
 @media (max-height: 520px) and (min-aspect-ratio: 4 / 3) {
   .tile-pad { grid-column: 2; grid-row: 1 / span 4; align-self: end; }
-  .rt-mini { width: 48px; }
   .rt-tip { font-size: 1rem; }
 }
 @media (min-width: 700px) and (min-height: 820px) {
-  .rt-mini { width: 90px; }
   .rt-tile { width: 76px; min-height: 84px; font-size: 2rem; }
   .rt-tip { font-size: 1.3rem; }
 }
@@ -147,8 +144,8 @@ body.reduced-motion .pd.blast .pd-breath { animation: none; opacity: 1; }
 .spell-hear.pulse { animation: hearPulse 1.2s ease-in-out 3; }
 @keyframes hearPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(153, 233, 242, 0); } 50% { box-shadow: 0 0 0 8px rgba(153, 233, 242, 0.45); } }
 body.reduced-motion .spell-hear.pulse { animation: none; outline: 3px solid #99e9f2; }
-/* While Got it or Next waits, the pad steps out of the way (space kept so nothing jumps). */
-.rt-hold .letter-pad, .rt-hold .tile-pad { visibility: hidden; pointer-events: none; }
+/* While Got it or Next waits, the pad stays in sight but dimmed (a blank space looked broken on phones). */
+.rt-hold .letter-pad, .rt-hold .tile-pad { opacity: 0.3; pointer-events: none; }
 /* Unscramble with no voice shows the word first: the tiles wait out of sight until it hides. */
 .rt-preview .tile-pad { visibility: hidden; pointer-events: none; }
 .rt-ready { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 12px; background: rgba(11, 15, 42, 0.35); font-size: 0.9rem; font-weight: 700; }
@@ -159,3 +156,85 @@ small.rt-ready { background: #273077; color: #e3fafc; }
 .rt-back { margin: 4px 0 0; font-size: 0.95rem; opacity: 0.85; text-align: center; }
 .rt-tiles .tp-back { width: clamp(52px, 13vw, 76px); }
 .pd-egg, .gm-egg { filter: grayscale(0.6); opacity: 0.8; }
+
+/* The dragon sits in the card, big enough to see its breath; the blast is aimed down at the slots. */
+.rt-top { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 0; }
+.rt-top .spell-tools { flex: 0 1 auto; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
+.rt-top .spell-tools:empty { display: none; }
+.rt-card-dragon { width: 120px; flex: none; }
+.rt-card-dragon.pd-egg { width: 64px; font-size: 2.4rem; }
+.rt-card-dragon .pd-breath, .rt-card-dragon .pd-bolt { transform: rotate(38deg); }
+.rt-card-dragon.blast .pd-breath { animation-name: breathAim; }
+@keyframes breathAim { 0% { opacity: 0; transform: rotate(38deg) scaleX(0.2); } 25% { opacity: 1; transform: rotate(38deg) scaleX(1.5); } 70% { opacity: 0.9; transform: rotate(38deg) scaleX(1.6); } 100% { opacity: 0; transform: rotate(38deg) scaleX(1.7); } }
+.rt-card .rt-top { position: relative; z-index: 2; }
+.rt-card.right .slot { border-color: var(--hit, #66d9e8); animation: slotHit 0.45s ease-out both; animation-delay: calc(var(--i, 0) * 35ms + 180ms); }
+@keyframes slotHit { 0% { transform: none; } 40% { transform: translateY(-5px) scale(1.14); } 100% { transform: none; } }
+/* A miss: Almost, and the idea that fixes it, right under the word. */
+.rt-why { font-size: 0.98rem; line-height: 1.25; color: #e3fafc; max-width: 34ch; }
+.rt-why:empty { display: none; }
+.rt-why strong { color: #ffe066; }
+@media (max-height: 520px) and (min-aspect-ratio: 4 / 3) { .rt-card-dragon { width: 64px; } .rt-top .spell-tools { flex-direction: row; } }
+@media (max-height: 759px) { .rt-card-dragon { width: 84px; } }
+/* Tall screens: buttons on top, the dragon under them on the left, breathing down onto the slots. */
+@media (min-height: 760px) {
+  .rt-top { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
+  .rt-top .spell-tools { flex-direction: row; align-items: center; }
+  .rt-card-dragon { width: 150px; align-self: flex-start; margin-left: 6%; }
+  .rt-card-dragon.pd-egg { align-self: center; margin-left: 0; }
+  .rt-card-dragon .pd-breath, .rt-card-dragon .pd-bolt { transform: rotate(50deg); }
+  .rt-card-dragon.blast .pd-breath { animation-name: breathDown; }
+  body.reduced-motion .rt-card-dragon.blast .pd-breath { transform: rotate(50deg) scaleX(1.4); }
+}
+@keyframes breathDown { 0% { opacity: 0; transform: rotate(50deg) scaleX(0.2); } 25% { opacity: 1; transform: rotate(50deg) scaleX(1.4); } 70% { opacity: 0.9; transform: rotate(50deg) scaleX(1.5); } 100% { opacity: 0; transform: rotate(50deg) scaleX(1.6); } }
+@media (min-width: 700px) and (min-height: 820px) { .rt-card-dragon { width: 200px; margin-left: 14%; } .rt-why { font-size: 1.15rem; } }
+
+/* Home: the power line opens the list of powers. */
+.rt-power-btn { font: inherit; color: inherit; text-align: left; width: 100%; min-height: 48px; padding: 6px 10px; border-radius: 14px; cursor: pointer; background: rgba(35, 43, 102, 0.7); border: 2px solid #364fc7; }
+.rt-power-btn:active { transform: translateY(1px); }
+.rt-power-in { display: flex; flex-direction: column; gap: 4px; }
+.rt-power-btn .rt-next { display: block; }
+.rt-chev { color: #99e9f2; font-weight: 700; white-space: nowrap; }
+.rt-powers { max-width: 380px; }
+.rt-powers-dragon { max-width: 150px; margin: 0 auto; }
+.rt-pw-note { margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+.rt-pw-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.rt-pw { font: inherit; color: var(--text); min-height: 44px; padding: 6px 12px; border-radius: 12px; background: #1a2052; border: 2px solid #2f3b8f; opacity: 0.6; }
+.rt-pw.have { opacity: 1; border-color: #66d9e8; background: #1f3f73; }
+.rt-pw.have:not(:disabled) { cursor: pointer; }
+.rt-pw-in { display: flex; align-items: center; gap: 10px; }
+.rt-pw-in strong { flex: 1 1 auto; text-align: left; }
+.rt-pw-in small { color: #99e9f2; font-weight: 700; }
+.rt-pw-icon { width: 1.6em; text-align: center; }
+.rt-pw-close { min-width: 140px; }
+
+/* Finish card: one hero tile, three numbers, one big button. */
+.rt-hero-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 auto 10px; padding: 10px 16px; max-width: 280px; border-radius: 16px; border: 2px solid var(--gold); background: linear-gradient(180deg, rgba(255, 212, 59, 0.2), rgba(255, 212, 59, 0.04)); line-height: 1.2; }
+.rt-hero-tile strong { font-size: 1.2rem; }
+.rt-hero-tile small { color: var(--muted); }
+.rt-hero-icon { font-size: 2.2rem; }
+.rt-carve svg.rune-carve { width: 52px; height: 65px; margin: 0 auto; color: #e3fafc; filter: drop-shadow(0 0 6px #66d9e8); overflow: visible; }
+.rc-groove { opacity: 0.16; }
+/* Each stroke is a path of length 1: the dash offset runs from 1 (nothing) to 0 (carved). */
+.rc-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation: carve 0.42s ease-out forwards; animation-delay: calc(var(--n) * 0.42s + 0.45s); }
+@keyframes carve { to { stroke-dashoffset: 0; } }
+/* The numbers wait for the rune, then rise in. */
+.rt-result.has-hero .lr-cards, .rt-result.has-hero .rt-nextpow { animation: riseIn 0.35s ease-out both; animation-delay: 1.9s; }
+.rt-result .power-hero ~ .lr-cards, .rt-result .power-hero ~ .rt-nextpow { animation-delay: 0.5s; }
+.rt-result .power-hero .rt-hero-icon { animation: heroPop 0.5s ease-out both; }
+@keyframes riseIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes heroPop { 0% { transform: scale(0.3); opacity: 0; } 70% { transform: scale(1.25); opacity: 1; } 100% { transform: none; } }
+.rt-nextpow { margin: 2px 0 8px; font-weight: 600; }
+.rt-fold { margin-top: 8px; }
+.rt-fold[hidden] { display: none; }
+/* A whole floor lit: its windows light one by one and sparks fly out from the rune. */
+.rt-floor-lit { justify-content: center; margin-top: 6px; }
+.rt-floor-lit .rt-win { animation: winLit 0.4s ease-out both; animation-delay: calc(var(--n) * 0.12s + 2s); }
+@keyframes winLit { from { opacity: 0.15; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+.rt-burst { position: absolute; left: 50%; top: 42px; width: 0; height: 0; pointer-events: none; }
+.rt-burst span { position: absolute; left: -8px; top: -10px; color: #ffe066; opacity: 0; animation: burst 0.9s ease-out 1.9s both; }
+@keyframes burst { 0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(0.4); } 25% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-78px) scale(1.2); } }
+
+body.reduced-motion .rc-stroke { animation: none; stroke-dashoffset: 0; }
+body.reduced-motion .rt-result.has-hero .lr-cards, body.reduced-motion .rt-result.has-hero .rt-nextpow, body.reduced-motion .rt-floor-lit .rt-win, body.reduced-motion .rt-result .power-hero .rt-hero-icon, body.reduced-motion .rt-card.right .slot { animation: none; }
+body.reduced-motion .rt-burst { display: none; }
+body.reduced-motion .rt-card-dragon.blast .pd-breath { animation: none; opacity: 1; transform: rotate(38deg) scaleX(1.5); }

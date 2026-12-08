@@ -57,6 +57,19 @@ export function runeSvg(id: string | number, cls = 'rune'): string {
   return `<svg class="${cls}" viewBox="-8 -10 16 20" aria-hidden="true"><path d="${runePath(i)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
+/**
+ * A rune that carves itself: the stave, then each branch, one stroke after another. Each stroke
+ * is its own path of length 1, so CSS can draw it with stroke-dashoffset (13-rune-tower.css).
+ * With Less motion on, the whole rune is simply there.
+ */
+export function runeCarveSvg(id: string | number, cls = 'rune rune-carve'): string {
+  const i = typeof id === 'number' ? id : runeIndex(id);
+  const strokes = runePath(i).split('M').filter(Boolean).map((d) => `M${d.trim()}`);
+  const groove = `<path d="${runePath(i)}" class="rc-groove" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>`;
+  const cut = strokes.map((d, n) => `<path d="${d}" class="rc-stroke" style="--n:${n}" pathLength="1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`).join('');
+  return `<svg class="${cls}" style="--strokes:${strokes.length}" viewBox="-8 -10 16 20" aria-hidden="true">${groove}${cut}</svg>`;
+}
+
 export interface PowerDragon {
   el: HTMLElement;
   /** Breathes (and throws its bolt once it has one). Big = a rune storm. */
