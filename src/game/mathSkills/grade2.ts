@@ -164,6 +164,8 @@ export const GRADE2: MathSkill[] = [
       const i = int(r, 0, 3);
       let j = int(r, 0, 3);
       if (j === i) j = (i + 1) % 4;
+      // "How many more" needs two bars that differ.
+      if (lv && values[i] === values[j]) values[j] += values[j] === 10 ? -1 : 1;
       const vis = { kind: 'bars' as const, labels, values, step: 1 };
       if (lv === 0) return num(values[i], [`Find the ${labels[i]} bar and read across to the number.`, `${values[i]}`], `How many dragons like ${labels[i]}?`, undefined, { visual: vis });
       const diff = Math.abs(values[i] - values[j]);

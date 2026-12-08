@@ -114,7 +114,7 @@ export const GRADE4: MathSkill[] = [
       const d = pick(r, [3, 4, 5, 6, 8, 10, 12]);
       const a = int(r, 1, d - 1);
       const b = int(r, 1, lv ? d : d - a);
-      const plus = r() < 0.6 || a < b;
+      const plus = r() < 0.6 || a <= b;
       const n = plus ? a + b : a - b;
       return { text: 'Type the answer as a fraction, like 5/8.', big: `${a}/${d} ${plus ? '+' : '−'} ${b}/${d}`, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: ['Same bottom numbers: keep the bottom, work with the tops.', `${a} ${plus ? '+' : '−'} ${b} = ${n}`, `${n}/${d}`] };
     },

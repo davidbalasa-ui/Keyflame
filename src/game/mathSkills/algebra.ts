@@ -51,8 +51,9 @@ export const ALGEBRA1: MathSkill[] = [
     id: 'a1-ineq', grade: 'alg1', strand: 'Equations', title: 'Multi-step inequalities', sample: '−2(x + 1) ≤ 8',
     gen: (r) => {
       const x = int(r, -9, 9);
-      const a = nz(r, -5, 5);
-      const k = int(r, -5, 5);
+      let a = nz(r, -5, 5);
+      if (Math.abs(a) === 1) a *= 2;
+      const k = nz(r, -5, 5);
       const sign = pick(r, ['<', '>', '≤', '≥']);
       const flip: Record<string, string> = { '<': '>', '>': '<', '≤': '≥', '≥': '≤' };
       const out = a < 0 ? flip[sign] : sign;

@@ -14,7 +14,9 @@ export const GRADE7: MathSkill[] = [
     id: 'g7-int-add', grade: '7', strand: 'Integers', title: 'Add and subtract integers', sample: '−8 + 5',
     gen: (r, lv) => {
       const m = lv ? 50 : 15;
-      const [a, b] = [nz(r, -m, m), nz(r, -m, m)];
+      let [a, b] = [nz(r, -m, m), nz(r, -m, m)];
+      // Two positives would be plain adding: one of them goes below zero.
+      if (a > 0 && b > 0) (a + b) % 2 ? (a = -a) : (b = -b);
       const plus = r() < 0.5;
       const v = plus ? a + b : a - b;
       return signed(v, [plus ? 'Same signs: add and keep the sign. Different signs: take away and keep the sign of the bigger one.' : `Subtracting is adding the opposite: ${show(a)} + ${showP(-b)}.`, show(v)], 'Work it out.', `${show(a)} ${plus ? '+' : '−'} ${showP(b)}`);
@@ -23,7 +25,8 @@ export const GRADE7: MathSkill[] = [
   {
     id: 'g7-int-mult', grade: '7', strand: 'Integers', title: 'Multiply and divide integers', sample: '−6 × −7',
     gen: (r) => {
-      const [a, b] = [nz(r, -12, 12), nz(r, -12, 12)];
+      let [a, b] = [nz(r, -12, 12), nz(r, -12, 12)];
+      if (a > 0 && b > 0) (a + b) % 2 ? (a = -a) : (b = -b);
       if (r() < 0.5) return signed(a * b, ['Same signs give a positive answer; different signs give a negative.', show(a * b)], 'Multiply.', `${show(a)} × ${showP(b)}`);
       return signed(a, ['Same signs give a positive answer; different signs give a negative.', show(a)], 'Divide.', `${show(a * b)} ÷ ${showP(b)}`);
     },
