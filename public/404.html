@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<meta name="theme-color" content="#1b1536" />
+<title>Page not found: Keyflame</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<style>
+  html, body { height: 100%; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px 16px; box-sizing: border-box; line-height: 1.5; background: #1b1536; color: #fdf8ff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  svg { width: 96px; height: 96px; }
+  h1 { font-size: 1.8rem; line-height: 1.2; margin: 16px 0 4px; }
+  p { margin: 0 0 20px; color: #c3b8e8; }
+  nav { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  a { display: inline-block; min-width: 9rem; padding: 14px 22px; border-radius: 999px; font-weight: 700; font-size: 1.1rem; text-decoration: none; color: #fdf8ff; border: 2px solid #6a5bb5; }
+  a.go { background: #ff7a1a; border-color: #ff7a1a; color: #1b1536; }
+  a:focus-visible { outline: 3px solid #ffd43b; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#241c47"/><path d="M32 8c6 10 16 16 16 30a16 16 0 0 1-32 0c0-8 4-12 7-16 1 6 4 8 6 8-2-8 0-15 3-22z" fill="#ff7a1a"/><path d="M32 30c3 5 8 8 8 14a8 8 0 0 1-16 0c0-4 3-7 5-9 0 3 2 4 3 4-1-3-1-6 0-9z" fill="#ffd43b"/></svg>
+<h1>This page flew away</h1>
+<p>There is nothing at this address. Pick a way back to the dragons.</p>
+<nav aria-label="Ways back">
+  <a class="go" id="home" href="/">Keyflame home</a>
+  <a id="math" href="/math/">Math</a>
+  <a id="spelling" href="/spelling/">Spelling</a>
+</nav>
+<script>
+  // A near miss goes to the page it meant: /math/privacy.html, /Math, /spell and so on.
+  (function () {
+    var path = location.pathname.toLowerCase();
+    var file = /(privacy|terms)(\.html)?\/?$/.exec(path);
+    var to = file ? '/' + file[1] + '.html' : /^\/(math|maths)\/?$/.test(path) ? '/math/' : /^\/(spelling|spell)\/?$/.test(path) ? '/spelling/' : /^\/tour\/?$/.test(path) ? '/tour/' : '';
+    if (to && to !== location.pathname) location.replace(to + location.hash);
+  })();
+</script>
+</body>
+</html>
