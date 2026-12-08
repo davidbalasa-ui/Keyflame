@@ -8,6 +8,7 @@ import { addDays } from './drill';
 
 export interface WeekSummary {
   minutes: { typing: number; math: number; spelling: number };
+  /** Days with any play at all, even a few seconds that round to 0 minutes. */
   days: number;
   practised: number;
   mastered: string[];
@@ -16,6 +17,13 @@ export interface WeekSummary {
 }
 
 const KNOWN = 2;
+
+/** "12 min typing · 3 min math · on 2 days"; a short visit reads "Under a minute", never "nothing". */
+export function weekLine(w: WeekSummary): string {
+  const parts = (['typing', 'math', 'spelling'] as const).filter((k) => w.minutes[k]).map((k) => `${w.minutes[k]} min ${k}`);
+  if (!w.days) return 'Nothing played yet this week.';
+  return `${parts.length ? parts.join(' · ') : 'Under a minute'} · on ${w.days} day${w.days === 1 ? '' : 's'}`;
+}
 
 export function weekSummary(p: Profile, today: string): WeekSummary {
   const from = addDays(today, -6);

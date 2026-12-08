@@ -187,7 +187,7 @@ function wingCard(p: Profile, code: string, badge: number): HTMLElement {
       wordCell,
     ),
     isGuest() && !roomForRider() ? h('small', { class: 'wing-qr-tip' }, 'This device is full, so your dragons stay for this visit.') : null,
-    h('div', { class: 'row center' }, button('🏁 Wing race', () => (sfx.click(), go(classLobby(code))), 'btn race-classmates')),
+    h('div', { class: 'row center' }, button('🏁 Wing race', () => (sfx.click(), go(classLobby(code, 'wing'))), 'btn race-classmates')),
     secret,
     reveal ? h('p', { class: 'fine center' }, reveal) : null,
   );

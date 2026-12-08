@@ -242,21 +242,26 @@ function liveFor(s: Session, race: RaceStart): LiveRace {
   };
 }
 
+/** Where the lobby was opened from, so coming back from a wing race keeps the same Back button. */
+let lobbyFrom: 'courses' | 'wing' = 'courses';
+
 /** Straight to the lobby when this rider already joined their class. */
 export function classRaceEntry(): (root: HTMLElement) => (() => void) | void {
   const seat = riderSeat(profile());
-  return seat ? classLobby(seat.code) : wing;
+  return seat ? classLobby(seat.code, 'courses') : wing;
 }
 
 /** Shown when the class or badge this rider had no longer works. */
 const joinWithNote = (note: string): Screen => wingScreen({ note });
 
 /** The class lobby: who is here, a big Race button, and the class board. */
-export function classLobby(code: string) {
+export function classLobby(code: string, from: 'courses' | 'wing' = lobbyFrom) {
   return (root: HTMLElement): (() => void) => {
+    // Back goes where the rider came from, and the tab bar doesn't light Home for My wing.
+    lobbyFrom = from;
     const main = h('main', { class: 'class-lobby' }, h('p', { class: 'fine' }, 'Connecting…'));
-    root.append(topBar(() => go(raceMap), 'Courses'), main);
-    const stopTabs = withTabs(root, 'home');
+    root.append(from === 'wing' ? topBar(() => go(wing), 'My wing') : topBar(() => go(raceMap), 'Courses'), main);
+    const stopTabs = withTabs(root, from === 'wing' ? null : 'home');
     let s: Session | null = null;
     let gather: number | undefined;
     let off: (() => void) | null = null;
