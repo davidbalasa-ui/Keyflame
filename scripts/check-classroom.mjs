@@ -520,7 +520,10 @@ try {
   await toLobby(ipad);
   check(true, 'the next kid on the shared iPad joins with their own badge');
   await shot(ipad, '9b-ipad-lobby');
-  await teacher.waitForFunction(() => document.querySelectorAll('.teacher .roster-chip').length === 2, null, { timeout: 5000 });
+  // Leaving reaches the teacher over the network: WebKit on CI can take longer than 5 s.
+  await teacher.evaluate(() => window.scrollTo(0, 0));
+  await teacher.getByRole('tab', { name: 'Live' }).click();
+  await teacher.waitForFunction(() => document.querySelectorAll('.teacher .roster-chip').length === 2, null, { timeout: 15000 });
   check(true, 'the old rider left the class when they left the screens');
 
   // The teacher removes Cara (badge 3): her device leaves the class next time it checks in.

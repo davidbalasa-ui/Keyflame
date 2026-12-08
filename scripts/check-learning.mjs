@@ -227,6 +227,8 @@ for (const size of SIZES) {
     await page.goto(`${URL}math/`);
     await page.waitForSelector('.grade-tabs');
     await page.click('.just-play-btn');
+    // After the first warm-up the button opens a sheet: wait for it before looking for ↺ New warm-up.
+    await page.waitForSelector('.jp-redo, .grade-chip', { timeout: 3000 }).catch(() => undefined);
     if (await visible(page, '.jp-redo')) await page.click('.jp-redo');
     await page.click(`.grade-chip[aria-label="${grade}"]`, { timeout: 3000 }).catch(() => failures.push(`${label} Just play: no ${grade} chip`));
     await page.waitForTimeout(400);
