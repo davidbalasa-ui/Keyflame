@@ -66,6 +66,8 @@ export interface Member {
   touch: boolean;
   /** When this member came online, for picking who starts a race. */
   since: number;
+  /** The rider's badge number in this wing. Only the teacher's device turns it into a name. */
+  badge?: number;
 }
 
 export interface RaceStart {

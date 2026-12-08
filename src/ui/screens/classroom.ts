@@ -91,7 +91,7 @@ function boardTable(rows: BoardRow[], highlight?: string): HTMLElement {
         'li',
         { class: r.rider === highlight ? 'me' : '' },
         h('span', { class: 'cb-place' }, i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1)),
-        h('span', { class: 'cb-name' }, r.rider),
+        h('span', { class: 'cb-name' }, classRiderName(r.rider)),
         h('span', { class: 'cb-wpm' }, h('strong', {}, String(Math.round(r.best_wpm))), ' WPM'),
         h('span', { class: 'cb-meta', title: r.touch ? 'Best race on a touch screen' : 'Best race on a keyboard' }, r.touch ? '📱' : '⌨️', ` ${r.wins}🏆`),
       ),

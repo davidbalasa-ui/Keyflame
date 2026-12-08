@@ -5,7 +5,7 @@
 
 import type { RealtimeChannel, RealtimeClient } from '@supabase/realtime-js';
 import { CONFIG } from '../config';
-import type { Member, MemberStatus, RaceStart } from '../game/classroom';
+import { classRiderName, type Member, type MemberStatus, type RaceStart } from '../game/classroom';
 
 export type LinkState = 'connecting' | 'online' | 'offline';
 
@@ -44,10 +44,17 @@ interface Wire {
   s: MemberStatus;
   t: boolean;
   since: number;
+  /** Badge number: not a name, so the teacher's device can match it to its own list. */
+  b?: number;
 }
 
-const toWire = (m: Member): Wire => ({ id: m.id, n: m.name, l: m.look, r: m.role, s: m.status, t: m.touch, since: m.since });
-const fromWire = (w: Wire): Member => ({ id: w.id, name: w.n, look: w.l, role: w.r, status: w.s, touch: w.t, since: w.since });
+const toWire = (m: Member): Wire => ({ id: m.id, n: m.name, l: m.look, r: m.role, s: m.status, t: m.touch, since: m.since, ...(m.badge ? { b: m.badge } : {}) });
+
+/** What arrives is checked like anything typed: a name that isn't two preset words shows as "Rider". */
+export function memberFromWire(w: Wire): Member {
+  const badge = typeof w.b === 'number' && Number.isInteger(w.b) && w.b >= 1 && w.b <= 99 ? w.b : undefined;
+  return { id: w.id, name: classRiderName(typeof w.n === 'string' ? w.n : ''), look: w.l, role: w.r, status: w.s, touch: w.t, since: w.since, ...(badge ? { badge } : {}) };
+}
 
 let client: RealtimeClient | null = null;
 
@@ -76,7 +83,7 @@ export async function openClassLink(code: string, me: Member): Promise<ClassLink
     const all = channel.presenceState<Wire>();
     const seen = new Map<string, Member>();
     for (const metas of Object.values(all)) {
-      for (const w of metas) if (w.id && w.id !== me.id) seen.set(w.id, fromWire(w));
+      for (const w of metas) if (w.id && w.id !== me.id) seen.set(w.id, memberFromWire(w));
     }
     others = [...seen.values()];
     changed();

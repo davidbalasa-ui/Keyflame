@@ -2,6 +2,7 @@
 // The public key can call these functions and nothing else on the class tables.
 
 import { CONFIG } from '../config';
+import { classRiderName } from '../game/classroom';
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/${fn}`, {
@@ -52,6 +53,11 @@ export interface BoardRow {
 
 export function classBoard(code: string): Promise<BoardRow[]> {
   return rpc<BoardRow[]>('class_board', { p_code: code });
+}
+
+/** The board with badge numbers, for the teacher's device only. */
+export function teacherBoard(t: TeacherClass): Promise<Array<BoardRow & { badge: number | null }>> {
+  return rpc('teacher_board', { p_code: t.code, p_key: t.key });
 }
 
 export function clearClassBoard(t: TeacherClass): Promise<boolean> {
@@ -176,7 +182,8 @@ export interface WeekRow {
 }
 
 export function teacherRiders(t: TeacherClass): Promise<RiderRow[]> {
-  return rpc<RiderRow[]>('teacher_riders', { p_code: t.code, p_key: t.key });
+  // Rider names are two preset words; anything else that got stored shows as "Rider".
+  return rpc<RiderRow[]>('teacher_riders', { p_code: t.code, p_key: t.key }).then((rows) => rows.map((r) => ({ ...r, name: classRiderName(r.name ?? '') })));
 }
 
 export function teacherRiderActivity(t: TeacherClass, riderId: string): Promise<ActivityRow[]> {
