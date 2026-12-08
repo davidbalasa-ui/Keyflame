@@ -13,6 +13,42 @@ describe('cel-shaded tribe art', () => {
     expect(CEL).toContain('emberback');
   });
 
+  it('wears a happy or determined face on every tribe, Starglint and the simple art', () => {
+    const shownFace = (svg: string, cls: string): boolean => new RegExp(`<g class="${cls}"(?! display="none")`).test(svg);
+    const draw = (tribe: TribeId, skin: 'starglint' | undefined, look: object): string => dragonSvg(tribe, 0, 'adult', '', skin, 0, 0, 'full', look);
+    for (const [tribe, skin] of [...CEL.map((t) => [t, undefined] as const), ['emberback', 'starglint'] as const]) {
+      const calm = draw(tribe, skin, {});
+      expect(calm).toContain('class="face-happy" display="none"');
+      expect(calm).toContain('class="face-det" display="none"');
+      expect(calm).not.toMatch(/mood-/);
+      const happy = draw(tribe, skin, { mood: 'happy' });
+      expect(happy).toMatch(/class="dragon [^"]*mood-happy/);
+      expect(shownFace(happy, 'face-happy')).toBe(true);
+      expect(shownFace(happy, 'face-det')).toBe(false);
+      const set = draw(tribe, skin, { mood: 'determined' });
+      expect(shownFace(set, 'face-det')).toBe(true);
+      expect(shownFace(set, 'face-happy')).toBe(false);
+    }
+    setSimpleArt(true);
+    try {
+      expect(dragonSvg('tidefin', 0, 'adult', '', undefined, 0, 0, 'full', { mood: 'happy', pose: 'sit' })).toMatch(/class="dragon [^"]*"[\s\S]*class="face-happy"(?! display)/);
+    } finally {
+      setSimpleArt(false);
+    }
+  });
+
+  it('sits on the same rig: every moving group is still there and races never draw faces', () => {
+    for (const [tribe, skin] of [...CEL.map((t) => [t, undefined] as const), ['emberback', 'starglint'] as const]) {
+      for (const st of STAGES) {
+        const svg = dragonSvg(tribe, 0, st, '', skin, 0, 0, 'full', { pose: 'sit' });
+        expect(svg).toMatch(/class="dragon [^"]*\bsit\b/);
+        for (const cls of ['rig', 'wing wing-back', 'wing wing-front', 'tail', 'head', 'lid']) expect(svg).toContain(`class="${cls}"`);
+        expect((svg.match(/<g\b/g) ?? []).length).toBe((svg.match(/<\/g>/g) ?? []).length);
+      }
+    }
+    expect(dragonSvg('emberback', 0, 'adult', 'flap', undefined, 0, 0, true)).not.toContain('face-happy');
+  });
+
   for (const tribe of CEL) {
     describe(TRIBES[tribe].name, () => {
       it('keeps the rig the animations need, at every age', () => {

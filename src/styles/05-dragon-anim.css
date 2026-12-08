@@ -30,6 +30,15 @@
 .sleepy .wing-front { transform: rotate(-12deg) scale(0.9, 0.3); }
 .sleepy .wing-back { transform: rotate(-16deg) scale(0.9, 0.28); }
 .sleepy .lid { transform: scaleY(1); animation: none; }
+/* Faces: the happy and determined eyes and the open smile are drawn into every dragon and hidden;
+   a mood class on the svg shows one (see faceOverlay in cel.ts). */
+.dragon .face-happy, .dragon .face-det { display: none; }
+.dragon.mood-happy .face-happy, .dragon.mood-determined .face-det { display: inline; }
+/* Sitting: a slow tail flick and a small nod, nothing else. */
+.sit .tail { animation: sitTail 3.6s ease-in-out infinite; }
+.sit .head { animation: sitNod 4.8s ease-in-out infinite; }
+@keyframes sitTail { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(3deg); } }
+@keyframes sitNod { 0%, 70%, 100% { transform: rotate(0deg); } 80% { transform: rotate(-5deg); } 90% { transform: rotate(2deg); } }
 
 @keyframes flapFront {
   0%, 100% { transform: rotate(-8deg) scaleY(1); }

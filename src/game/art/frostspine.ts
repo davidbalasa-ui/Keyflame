@@ -275,4 +275,4 @@ function draw(c: Ctx): Parts {
   };
 }
 
-export const FROSTSPINE: TribeArt = { draw, crown: { hatchling: [-3, -8], young: [-1, -14], adult: [0, -20] } };
+export const FROSTSPINE: TribeArt = { draw, mouth: { hatchling: [214, 47.5, -6], young: [214, 41.5, -6], adult: [214, 35.5, -6] }, crown: { hatchling: [-3, -8], young: [-1, -14], adult: [0, -20] } };
