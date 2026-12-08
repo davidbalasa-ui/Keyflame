@@ -173,7 +173,16 @@ small.rt-ready { background: #273077; color: #e3fafc; }
 .rt-why { font-size: 0.98rem; line-height: 1.25; color: #e3fafc; max-width: 34ch; }
 .rt-why:empty { display: none; }
 .rt-why strong { color: #ffe066; }
-@media (max-height: 520px) and (min-aspect-ratio: 4 / 3) { .rt-card-dragon { width: 64px; } .rt-top .spell-tools { flex-direction: row; } }
+/* Phones on their side: the card is short, so the dragon tucks into its corner and the tip keeps to one line. */
+@media (max-height: 520px) and (min-aspect-ratio: 4 / 3) {
+  .rt-card { position: relative; }
+  .rt-card.spell-card { gap: 4px; padding: 6px 10px; }
+  .rt-card-dragon { position: absolute; left: 6px; top: 4px; width: 64px; }
+  .rt-top .spell-tools { flex-direction: row; }
+  .rt-top .spell-tools .btn { min-height: 40px; }
+  .rt-why { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.9rem; }
+  .rt-card .spell-reveal { font-size: 1.7rem; }
+}
 @media (max-height: 759px) { .rt-card-dragon { width: 84px; } }
 /* Tall screens: buttons on top, the dragon under them on the left, breathing down onto the slots. */
 @media (min-height: 760px) {
@@ -224,6 +233,7 @@ small.rt-ready { background: #273077; color: #e3fafc; }
 @keyframes riseIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes heroPop { 0% { transform: scale(0.3); opacity: 0; } 70% { transform: scale(1.25); opacity: 1; } 100% { transform: none; } }
 .rt-nextpow { margin: 2px 0 8px; font-weight: 600; }
+.rt-result .lr-card small { font-size: 0.76rem; overflow-wrap: normal; }
 .rt-fold { margin-top: 8px; }
 .rt-fold[hidden] { display: none; }
 /* A whole floor lit: its windows light one by one and sparks fly out from the rune. */
