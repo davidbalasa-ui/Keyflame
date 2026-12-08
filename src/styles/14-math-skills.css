@@ -159,7 +159,7 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
 .md-burst i:nth-child(odd) { background: #b08968; border-radius: 50%; }
 .md-burst.go i { animation: md-spark 0.55s ease-out forwards; }
 @keyframes md-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(6px) scale(1); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(64px) scale(0.3); } }
-.md-pop { width: auto; height: auto; font-weight: 800; font-size: 1.15rem; color: #ffe066; text-shadow: 0 1px 3px #000; white-space: nowrap; opacity: 0; transform: translate(-50%, -50%); }
+.md-pop { width: auto; height: auto; margin-top: -46px; font-weight: 800; font-size: 1.15rem; color: #ffe066; text-shadow: 0 1px 3px #000; white-space: nowrap; opacity: 0; transform: translate(-50%, -50%); }
 .md-pop.go { animation: md-pop 0.8s ease-out forwards; }
 @keyframes md-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 20% { opacity: 1; transform: translate(-50%, -110%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -230%) scale(1); } }
 /* The big one: the last meteor of a wave, three right answers to break it. */
