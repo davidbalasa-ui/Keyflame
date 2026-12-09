@@ -15,6 +15,8 @@ import { sfx } from '../sound';
 import { happyFor, petButton } from '../dragonPet';
 import { chirp, wakeVoice } from '../dragonVoice';
 import { CONFETTI, TRAIL_COLORS, attachField } from '../particles';
+import { powerArt } from '../spellFx';
+import { growthMarks } from '../drillParts';
 import { claimNewAchievements, earnedIds } from '../../game/achievements';
 import { medalSvg } from './achievementsPage';
 import { hub, icon, refreshEmbers, topBar } from './hub';
@@ -170,7 +172,7 @@ export const nest = (root: HTMLElement): (() => void) => {
     ...UNITS.map((u) => ({ tribe: u.reward, label: `Finish the ${u.title} lessons`, done: p.unitsRewarded.includes(u.id) })),
     ...MILESTONES.map((m) => ({ tribe: m.tribe, label: milestoneText(m, p), done: p.milestones.includes(m.id) })),
   ];
-  const scene = active ? aerieScene(p, svg(dragonSvg(active.tribe, active.palette, stageFor(active.xp), 'flap bob', active.skin, active.marking, active.stars), 'showcase-dragon')) : null;
+  const scene = active ? aerieScene(p, svg(powerArt(active, dragonSvg(active.tribe, active.palette, stageFor(active.xp), 'flap bob', active.skin, active.marking, active.stars)), 'showcase-dragon')) : null;
 
   root.append(
     topBar(() => go(hub), 'Home'),
@@ -223,12 +225,13 @@ export const nest = (root: HTMLElement): (() => void) => {
                 h(
                   'div',
                   { class: 'dragon-card' + (active?.id === d.id ? ' active' : '') },
-                  petButton(svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'idle', d.skin, d.marking, d.stars, 'full', { pose: 'sit' }), 'card-dragon'), d),
+                  petButton(svg(powerArt(d, dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'idle', d.skin, d.marking, d.stars, 'full', { pose: 'sit' }), { sit: true, blast: true }), 'card-dragon'), d),
                   isStarglint(d)
                     ? h('strong', {}, d.name)
                     : button(h('span', { class: 'dc-name-wrap' }, h('span', { class: 'dc-name' }, d.name), d.stars ? h('span', { class: 'stars dc-stars', 'aria-label': `${d.stars} evolution stars` }, '★'.repeat(d.stars)) : null), () => (sfx.click(), renameSheet(d)), 'dc-rename', { 'aria-label': `Rename ${d.name}` }),
                   h('small', {}, isStarglint(d) ? 'Supporter dragon' : `${paletteFor(d.tribe, d.palette).name} ${kindName(d)}`),
                   h('small', {}, growthText(d)),
+                  growthMarks(d),
                   h('small', { class: 'perk' }, perkText(d)),
                   isStarglint(d)
                     ? h('label', { class: 'toggle small' }, h('input', { type: 'checkbox', checked: d.noHints === true, onchange: () => ((d.noHints = !d.noHints), persist(), go(nest)) }), 'No key hints')

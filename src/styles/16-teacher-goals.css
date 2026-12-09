@@ -135,3 +135,26 @@ body.cr-open { overflow: hidden; }
 .ts-q details > summary { color: #a5d8ff; font-weight: 600; justify-content: flex-start; padding-right: 0; gap: 6px; }
 .ts-q details > summary::after { position: static; transform: none; }
 .ts-q details[open] > summary::after { transform: rotate(90deg); }
+
+/* Whole-class goal for the week. Teacher: one row of sizes. Riders: one shared bar. */
+.tw-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 6px; }
+.tw-label { font-weight: 650; }
+.seg.tw-seg { flex-wrap: wrap; justify-content: flex-start; }
+.seg.tw-seg .seg-btn { min-height: 44px; min-width: 52px; padding: 6px 14px; }
+.tw-note { color: var(--muted); }
+.class-goal { width: 100%; max-width: 460px; margin: 4px auto 10px; text-align: center; }
+.class-goal .class-week { margin: 0; }
+.cg-title { margin: 0 0 6px; font-weight: 700; color: #ffe066; }
+.cg-bar { height: 18px; border-radius: 9px; background: rgba(255, 255, 255, 0.14); border: 2px solid rgba(255, 255, 255, 0.22); overflow: hidden; }
+.cg-fill { display: block; height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0); background: linear-gradient(90deg, #ff7a1a, #ffd43b); border-radius: 7px; transition: transform 0.6s ease-out; }
+.cg-bar.full .cg-fill { background: linear-gradient(90deg, #5ee6a8, #ffd43b); }
+.cg-count { margin: 6px 0 0; font-size: 0.95rem; }
+.cg-count strong { color: #ffd43b; }
+.cg-dragon { width: 170px; margin: 0 auto; animation: cg-hop 0.9s ease-in-out 3; }
+.cg-emoji { font-size: 5rem; line-height: 1.2; }
+.cg-cheer-line { margin: 4px 0 14px; }
+.class-cheer .cg-ok { min-width: 140px; min-height: 48px; }
+@keyframes cg-hop { 50% { transform: translateY(-14px); } }
+body.reduced-motion .cg-dragon { animation: none; }
+body.reduced-motion .cg-fill { transition: none; }
+@media (prefers-reduced-motion: reduce) { .cg-dragon { animation: none; } .cg-fill { transition: none; } }

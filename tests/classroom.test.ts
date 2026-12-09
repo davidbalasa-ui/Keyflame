@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CODE_LETTERS, MAX_QUICK_RACERS, classRaceText, classRiderName, estimateProgress, isClassCode, newRace, normalizeCode, placeFor, quickRacers, raceHost, spacedCode,
-  teacherRacers, tickEvery, waitingRiders, type Member, attendance, rematchRacers,
+  teacherRacers, tickEvery, waitingRiders, type Member, attendance, rematchRacers, bigScreenGrid, rankBoard, isBoardMode, BOARD_MODES,
 } from '../src/game/classroom';
 import { isSafeText } from '../src/content/safety';
 import { typableOnTouch } from '../src/content/keyboard';
@@ -125,5 +125,62 @@ describe('teacher live view', () => {
   it('takes riders on the results screen into a rematch', () => {
     const members = [m('t', 'lobby', undefined, 'teacher'), m('a', 'done', 1), m('b', 'lobby', 2), m('c', 'racing', 3)];
     expect(rematchRacers(members).map((x) => x.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('big screen lanes', () => {
+  it('uses one column for a small race and two for a whole class', () => {
+    expect(bigScreenGrid(0)).toEqual({ cols: 1, rows: 1 });
+    expect(bigScreenGrid(1)).toEqual({ cols: 1, rows: 1 });
+    expect(bigScreenGrid(10)).toEqual({ cols: 1, rows: 10 });
+    expect(bigScreenGrid(11)).toEqual({ cols: 2, rows: 6 });
+    expect(bigScreenGrid(30)).toEqual({ cols: 2, rows: 15 });
+  });
+  it('never needs more than 15 rows up to 45 racers', () => {
+    for (let n = 1; n <= 45; n++) {
+      const g = bigScreenGrid(n);
+      expect(g.rows).toBeLessThanOrEqual(15);
+      expect(g.cols * g.rows).toBeGreaterThanOrEqual(n);
+    }
+  });
+});
+
+describe('class board modes', () => {
+  const rows = [
+    { badge: 1, rider: 'Brave Comet', best_wpm: 40, races: 2 },
+    { badge: 2, rider: 'Swift Ember', best_wpm: 22, races: 9 },
+    { badge: 3, rider: 'Lucky Scout', best_wpm: 31, races: 9 },
+    { badge: null, rider: 'Quiet Spark', best_wpm: 35, races: 1 },
+  ];
+  const speeds = [
+    { badge: 1, recent_wpm: 38, prev_wpm: 39 },
+    { badge: 2, recent_wpm: 21.6, prev_wpm: 14 },
+    { badge: 3, recent_wpm: 30, prev_wpm: 28 },
+    { badge: 9, recent_wpm: 50, prev_wpm: 10 },
+  ];
+  it('has three modes and knows a stored one', () => {
+    expect(BOARD_MODES.map(([m]) => m)).toEqual(['fastest', 'improved', 'races']);
+    expect(isBoardMode('improved')).toBe(true);
+    expect(isBoardMode('slowest')).toBe(false);
+    expect(isBoardMode(null)).toBe(false);
+  });
+  it('Fastest ranks by best speed', () => {
+    expect(rankBoard(rows, 'fastest').map((r) => r.badge)).toEqual([1, null, 3, 2]);
+  });
+  it('Most races ranks by races, then speed', () => {
+    expect(rankBoard(rows, 'races').map((r) => r.badge)).toEqual([3, 2, 1, null]);
+  });
+  it('Most improved lists only riders who got faster, biggest gain first', () => {
+    const out = rankBoard(rows, 'improved', speeds);
+    expect(out.map((r) => [r.badge, r.gain])).toEqual([[2, 8], [3, 2]]);
+  });
+  it('Most improved is empty without earlier speeds, and never shows a loss', () => {
+    expect(rankBoard(rows, 'improved')).toEqual([]);
+    expect(rankBoard(rows, 'improved', [{ badge: 1, recent_wpm: 30, prev_wpm: null }, { badge: 2, recent_wpm: 10, prev_wpm: 20 }])).toEqual([]);
+  });
+  it('does not change the rows it was given', () => {
+    const before = JSON.stringify(rows);
+    rankBoard(rows, 'races');
+    expect(JSON.stringify(rows)).toBe(before);
   });
 });

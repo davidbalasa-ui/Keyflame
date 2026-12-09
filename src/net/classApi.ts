@@ -3,6 +3,7 @@
 
 import { CONFIG } from '../config';
 import { classRiderName } from '../game/classroom';
+import { cleanWeekGoal, type WeekGoalState } from '../game/classGoal';
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/${fn}`, {
@@ -425,4 +426,18 @@ export function teacherCheckins(t: TeacherClass): Promise<CheckinRow[]> {
 /** The wing's questions solved this week (one number for everyone), or null if this rider isn't in it. */
 export function classWeekTotal(seat: ClassSeat): Promise<number | null> {
   return rpc<number | null>('class_week_total', { p_code: seat.code, p_badge: seat.badge, p_rider_key: seat.key });
+}
+
+/** This week's shared count and the class goal, for a rider in the wing. Null when the seat isn't known. */
+export function classWeekGoal(seat: ClassSeat): Promise<WeekGoalState | null> {
+  return rpc<unknown[]>('class_week_goal', { p_code: seat.code, p_badge: seat.badge, p_rider_key: seat.key }).then((rows) => cleanWeekGoal(rows?.[0]));
+}
+
+export function teacherWeekGoal(t: TeacherClass): Promise<WeekGoalState | null> {
+  return rpc<unknown[]>('teacher_week_goal', { p_code: t.code, p_key: t.key }).then((rows) => cleanWeekGoal(rows?.[0]));
+}
+
+/** Sets the class goal for the week (null turns it off). Returns what the server stored. */
+export function setWeekGoal(t: TeacherClass, goal: number | null): Promise<number | null> {
+  return rpc<number | null>('teacher_set_week_goal', { p_code: t.code, p_key: t.key, p_goal: goal });
 }

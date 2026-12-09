@@ -21,8 +21,7 @@ import { mathSkill, scoreBar } from './mathSkill';
 import { meteorDefense } from './meteor';
 import { justPlayButton } from './mathJust';
 import { checkInButton } from './mathCheckIn';
-import { classWeekTotal } from '../../net/classApi';
-import { riderSeat } from '../classTrack';
+import { classGoalBar } from '../classGoalBar';
 import { nextSkill } from '../../game/mathClimb';
 import { pathNext, pathsIn, type MathPath } from '../../game/mathPaths';
 import { QUEST_LIT, questCtx, questFor, type Chapter } from '../../game/questMap';
@@ -231,18 +230,8 @@ export const mathHome = (root: HTMLElement): (() => void) => {
   const tabRow = h('div', { class: 'grade-tabs', role: 'tablist', 'aria-label': 'Pick a grade' });
   const body = h('div', { class: 'math-tab-body' });
   let tab: TabId = 'facts';
-  // "Our class solved N this week": one shared number, never per kid. Quiet until it loads.
-  const weekLine = h('p', { class: 'class-week', hidden: true });
-  const seat = riderSeat(p);
-  if (seat)
-    classWeekTotal(seat).then(
-      (n) => {
-        if (!n) return;
-        weekLine.textContent = `🐉 ${family ? 'Our family' : 'Our class'} solved ${n.toLocaleString('en-US')} this week`;
-        weekLine.hidden = false;
-      },
-      () => undefined,
-    );
+  // The class goal bar, or "Our class solved N this week": one shared number, never per kid. Quiet until it loads.
+  const weekLine = classGoalBar(p, { plain: true });
   const label = (id: TabId): string => (id === 'class' ? (family ? 'From your grown-up' : 'From your teacher') : id === 'facts' ? 'Spark facts' : gradeLabel(id));
   const drawTabs = (): void => {
     tabs = tabsFor(assignedSkills().length > 0);

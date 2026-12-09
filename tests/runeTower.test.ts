@@ -3,7 +3,7 @@ import { NOT_MISSPELLINGS, SCRAMBLE_REAL, SPELL_UNITS, unitById } from '../src/c
 import { SPELL_SENTENCES } from '../src/content/spellSentences';
 import { hasBlockedRoot } from '../src/content/safety';
 import { addMyWord, anagramsOf, didYouMean, dueWords, extraLists, isMastered, isRealWord, misspell, misspellings, noteRunes, noteSpell, planRound, scramble, smartGo, startFloor, suggestedUnit, unscrambled, wasRemembered } from '../src/game/runeTower';
-import { BOLTS, hasPower, powerList, powersBetween } from '../src/game/spellPowers';
+import { BOLTS, POWER_STEP_MAX, ROUND_PAY, hasPower, nextPower, powerList, powersBetween, powersGained, roundsToNext } from '../src/game/spellPowers';
 import { pointsFor } from '../src/game/dragonGrowth';
 import type { DrillProgress, OwnedDragon } from '../src/save/store';
 
@@ -175,6 +175,37 @@ describe('powers', () => {
     expect(hasPower(d(pointsFor(3)), 'trail')).toBe(false);
     expect(hasPower(d(pointsFor(5)), 'aura')).toBe(true);
     expect(powersBetween(d(pointsFor(4)), 3, 4).map((p) => p.id)).toEqual(['trail']);
+  });
+
+  it('keep the first seven powers on the levels they always opened at', () => {
+    const at = Object.fromEntries(powerList(d(0)).map((p) => [p.id, p.at]));
+    expect([at.breath, at['big-breath'], at.bolt, at.trail, at.aura, at['bright-aura'], at['star-breath']]).toEqual([1, 2, 3, 4, 5, 7, 10].map(pointsFor));
+  });
+
+  it('never leave more than five rounds between one new look and the next', () => {
+    const list = powerList(d(0));
+    expect(list.map((p) => p.at)).toEqual([...list.map((p) => p.at)].sort((a, b) => a - b));
+    expect(new Set(list.map((p) => p.name)).size).toBe(list.length);
+    let from = 0;
+    for (const p of list) {
+      expect(p.at - from, p.id).toBeLessThanOrEqual(POWER_STEP_MAX);
+      from = p.at;
+    }
+    expect(from).toBe(pointsFor(10));
+  });
+
+  it('say truthfully what comes next and in how many rounds', () => {
+    const z = d(pointsFor(5) + 10);
+    expect(nextPower(z)?.id).toBe('gold-runes');
+    expect(roundsToNext(z)).toBe(Math.ceil((1900 - 1510) / ROUND_PAY));
+    // Playing exactly that many usual rounds does open it.
+    expect(hasPower(d(1510 + roundsToNext(z) * ROUND_PAY), 'gold-runes')).toBe(true);
+    expect(roundsToNext(d(1899))).toBe(1);
+    expect(roundsToNext(d(pointsFor(10)))).toBe(0);
+    expect(nextPower(d(pointsFor(10)))).toBeNull();
+    // A step inside a level shows on the finish card of the round that earned it.
+    expect(powersGained(d(1950), 1860, 1950).map((p) => p.id)).toEqual(['gold-runes']);
+    expect(powersGained(d(1890), 1800, 1890)).toEqual([]);
   });
 
   it('give each tribe its own bolt', () => {
