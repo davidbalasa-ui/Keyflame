@@ -166,9 +166,9 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
 @keyframes md-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 20% { opacity: 1; transform: translate(-50%, -110%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -230%) scale(1); } }
 /* The big one: the last meteor of a wave, three right answers to break it. */
 .meteor.boss { width: clamp(78px, min(24vw, 28vh), 140px); filter: hue-rotate(-28deg) saturate(1.35); }
-.boss-pips { position: absolute; left: 0; right: 0; bottom: -4px; display: flex; justify-content: center; gap: 4px; }
+.boss-pips { position: absolute; left: 0; right: 0; bottom: -8px; display: flex; justify-content: center; gap: 5px; }
 .boss-pips[hidden] { display: none; }
-.boss-pips i { width: 11px; height: 11px; border-radius: 50%; background: #ffd43b; border: 2px solid #fff3bf; box-shadow: 0 0 5px #ff922b; transition: opacity 0.2s, transform 0.2s; }
+.boss-pips i { width: 15px; height: 15px; border-radius: 50%; background: #ffd43b; border: 2px solid #fff3bf; box-shadow: 0 0 5px #ff922b; transition: opacity 0.2s, transform 0.2s; }
 .boss-pips i.off { opacity: 0.25; transform: scale(0.7); box-shadow: none; }
 .meteor.crack .meteor-rock { animation: md-crack 0.4s ease-out; }
 @keyframes md-crack { 0% { transform: scale(1); opacity: 1; } 30% { transform: scale(0.82) rotate(-8deg); opacity: 0.6; } 60% { transform: scale(1.08) rotate(5deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
