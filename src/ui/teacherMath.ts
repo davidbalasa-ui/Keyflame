@@ -545,6 +545,7 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
     void import('./screens/teacherDashboard').then((m) => m.printView(h('div', { class: 'tp-pages' }, classPage, ...roster.map(kidPage))));
   };
 
+  let openedFirst = false;
   const refresh = (): void => {
     Promise.all([teacherGoals(t), family ? Promise.resolve([] as GroupRow[]) : teacherGroups(t).catch(() => [] as GroupRow[])])
       .then(async ([gs, grs]) => {
@@ -555,7 +556,9 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
         wordRows = gs.some((g) => g.kind === 'spell') ? await teacherWordResults(t).catch(() => wordRows) : [];
         // The first active goal starts open, so progress shows without a tap.
         const first = gs.find((g) => !g.archived_at);
-        if (first && !open.size) open.add(first.id);
+        // Only once: a teacher who folded every goal away keeps them folded on Refresh.
+        if (first && !open.size && !openedFirst) open.add(first.id);
+        openedFirst = true;
         drawList();
         if (!groupsBox.contains(document.activeElement)) drawGroups();
       })

@@ -51,7 +51,19 @@ window.addEventListener('hashchange', joinFromHash);
 // keyflame.org/math and /spelling are the same game opening on another home (data-start on <body>).
 const start = document.body.dataset.start;
 const home = start === 'math' ? mathHome : start === 'spelling' ? spellingHome : hub;
-void startApp(document.getElementById('app')!, join ? wingScreen({ join }) : home).then(() => {
+const app = document.getElementById('app')!;
+/** If the game cannot start, say so and offer a way on, instead of "Warming up" for ever. */
+const startFailed = (): void => {
+  const again = document.createElement('button');
+  again.className = 'btn';
+  again.textContent = 'Try again';
+  again.onclick = () => location.reload();
+  const note = document.createElement('p');
+  note.className = 'loading';
+  note.textContent = 'The dragons did not wake up. ';
+  app.replaceChildren(note, again);
+};
+void startApp(app, join ? wingScreen({ join }) : home).then(() => {
   started = true;
   joinFromHash();
   // Results from a visit without Wi-Fi reach the class now.
@@ -59,17 +71,31 @@ void startApp(document.getElementById('app')!, join ? wingScreen({ join }) : hom
   // Anonymous daily totals only: no cookies, names or ids.
   countVisit();
   watchUsage();
-});
+}, startFailed);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  // When a new version's worker takes over, reload once so players never keep
-  // playing an old build. The first install (no previous worker) doesn't reload.
+  // When a newer version's worker takes over, reload once so players never keep
+  // playing an old build. The first install (no previous worker) doesn't reload, and
+  // neither does a page that is this version already: pages come fresh from the network,
+  // so after a deploy the page is new before its worker is, and a reload then would only
+  // throw a kid out of the lesson or race they had just started.
   const hadWorker = !!navigator.serviceWorker.controller;
   let reloaded = false;
+  const sameBuild = (): boolean => {
+    try {
+      return new URL(navigator.serviceWorker.controller?.scriptURL ?? '').searchParams.get('v') === __BUILD_ID__;
+    } catch {
+      return false;
+    }
+  };
+  /** True on a home screen, where a reload costs nothing. */
+  const atRest = (): boolean => !started || !!document.querySelector('.hub.home, .math-home, .spell-home') || document.hidden;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadWorker || reloaded) return;
+    if (!hadWorker || reloaded || sameBuild()) return;
     reloaded = true;
-    location.reload();
+    // An old page (another tab brought the update): wait for a quiet moment, never mid-round.
+    const reloadAtRest = (): void => (atRest() ? location.reload() : void setTimeout(reloadAtRest, 2000));
+    reloadAtRest();
   });
   window.addEventListener('load', () => {
     navigator.serviceWorker

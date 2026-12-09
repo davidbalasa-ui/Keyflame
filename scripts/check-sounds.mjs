@@ -42,12 +42,21 @@ await page.addScriptTag({ content: code });
 const results = await page.evaluate(async ({ rate }) => {
   const KF = window.KF;
   const out = [];
-  const jobs = KF.SOUND_NAMES.flatMap((name) => (name === 'tap' ? [1, 6].map((n) => ({ name, n, label: `tap${n}` })) : [{ name, label: name }]));
+  const voices = ['chirp', 'purr', 'roar'];
+  const jobs = KF.SOUND_NAMES.flatMap((name) =>
+    name === 'tap'
+      ? [1, 6].map((n) => ({ name, n, label: `tap${n}` }))
+      : voices.includes(name)
+      ? [{ name, n: 0, tribe: 'frostspine', label: `${name}-baby` }, { name, n: 2, tribe: 'stormcrest', label: `${name}-adult` }]
+      : name === 'key'
+      ? [{ name, label: name }, { name, n: 40, label: 'key-streak' }]
+      : [{ name, label: name }],
+  );
   for (const job of jobs) {
     const len = Math.ceil(rate * KF.SOUND_TAIL_S);
     const Ctor = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const ctx = new Ctor(2, len, rate);
-    KF.renderSound(ctx, job.name, job.n, 0.01);
+    KF.renderSound(ctx, job.name, job.n, 0.01, job.tribe);
     const buf = await ctx.startRendering();
     const l = buf.getChannelData(0);
     const r = buf.getChannelData(1);
@@ -101,7 +110,7 @@ const fails = [];
 const by = Object.fromEntries(results.map((r) => [r.label, r]));
 console.log(`${ENGINE}: sound      peak   loudness  ends(s)`);
 for (const r of results) {
-  console.log(`  ${r.label.padEnd(9)} ${r.peak.toFixed(3)}  ${r.rms.toFixed(4)}    ${r.endsAt.toFixed(2)}`);
+  console.log(`  ${r.label.padEnd(11)} ${r.peak.toFixed(3)}  ${r.rms.toFixed(4)}    ${r.endsAt.toFixed(2)}`);
   if (r.bad) fails.push(`${r.label}: has broken samples`);
   if (r.peak > 0.95) fails.push(`${r.label}: clips (peak ${r.peak.toFixed(3)})`);
   if (r.peak < 0.01) fails.push(`${r.label}: is silent`);
@@ -117,6 +126,15 @@ if (!(by.key.peak < by.fanfare.peak * 0.6)) fails.push('key is not clearly quiet
 if (!(by.key.peak < by.coin.peak)) fails.push('key is louder than a reward ting');
 if (!(by.miss.peak < by.win.peak)) fails.push('a wrong key is louder than a win');
 if (!(by.key.endsAt < 0.4)) fails.push('key sound rings too long for fast typing');
+// The combo sounds ride on top of typing, and dragon voices are short and soft.
+for (const quiet of ['sparkle', 'word', 'passed', 'key-streak']) if (!(by[quiet].peak < by.coin.peak)) fails.push(`${quiet} is louder than a reward ting`);
+for (const v of ['chirp', 'purr', 'roar']) {
+  for (const age of ['baby', 'adult']) {
+    const r = by[`${v}-${age}`];
+    if (!(r.endsAt < 1.6)) fails.push(`${r.label} is not short (${r.endsAt.toFixed(2)} s)`);
+    if (!(r.peak < by.fanfare.peak)) fails.push(`${r.label} is louder than the fanfare`);
+  }
+}
 if (errors.length) fails.push(...errors.map((e) => `page error: ${e}`));
 
 if (fails.length) {

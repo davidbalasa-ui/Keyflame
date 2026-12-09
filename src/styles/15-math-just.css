@@ -35,6 +35,12 @@
 .wu-skip { white-space: nowrap; }
 .warm-done { text-align: center; }
 .wd-badge { margin: 4px 0 6px; }
+.wd-dragon { display: block; width: clamp(120px, 34vw, 190px); margin: 0 auto; animation: grow-pop 0.9s ease-out; }
+.wd-dragon svg { display: block; width: 100%; height: auto; }
+.wd-line { margin: 2px 0 0; font-weight: 600; color: var(--muted); }
+body.reduced-motion .wd-dragon { animation: none; }
+@media (prefers-reduced-motion: reduce) { .wd-dragon { animation: none; } }
+@media (max-height: 520px) { .wd-dragon { width: 84px; } }
 .wd-badge .climb-badge { font-size: 1.4rem; padding: 8px 18px; border-radius: 18px; }
 .wd-badge .cb-grade { font-size: 1.6rem; }
 .warm-done .play-picks { width: min(100%, 420px); margin: 0 auto; }

@@ -3,10 +3,11 @@
 // climbing. Only the grade chip and scores are kept, and only on this device.
 
 import { START_CHIPS, newClimb, placementAnswer, placementDone, placementPick, placementResult, startPlacement, PLACEMENT_SIZE } from '../../game/mathClimb';
-import { drillPoints, recordDrill } from '../../game/progress';
+import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
+import { dragonSvg, stageFor } from '../../game/dragons';
 import { today } from '../../save/store';
 import { go, persist, profile } from '../app';
-import { button, h } from '../dom';
+import { button, h, svg } from '../dom';
 import { drillState, growthMeter, roundDots } from '../drillParts';
 import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { climbBadge } from '../mathFeed';
@@ -137,7 +138,10 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
     const x = save();
     sfx.fanfare();
     main.className = 'drill-home math-home warm-done';
-    main.replaceChildren(h('h1', { class: 'drill-title', tabindex: '-1' }, 'Start here'), h('div', { class: 'wd-badge' }, climbBadge(x).el), playPicks());
+    // The dragon lands with the news: the warm-up is done and this is the spot to start from.
+    const d = activeDragon(p);
+    const art = svg(d ? dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars) : dragonSvg('emberback', 0, 'young', ''), 'wd-dragon');
+    main.replaceChildren(h('h1', { class: 'drill-title', tabindex: '-1' }, 'Warm-up done!'), art, h('p', { class: 'wd-line' }, 'Start here:'), h('div', { class: 'wd-badge' }, climbBadge(x).el), playPicks());
     document.body.classList.remove('drill-fit');
     // Focus the title, not Meteor Defense: an Enter still on its way from the last answer must not start a game.
     (main.querySelector('h1') as HTMLElement | null)?.focus({ preventScroll: true });

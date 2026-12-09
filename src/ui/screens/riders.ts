@@ -51,8 +51,18 @@ export function openRiders(root: HTMLElement = document.getElementById('app') ??
   root.append(modal);
 }
 
+/**
+ * Offers a guest the Keep me sheet right after a hatch: a guest's dragons last only until the
+ * tab closes, and a first dragon that is gone the next day is the worst kind of wasted hatch.
+ * One tap on "Not now" puts it away. Does nothing for saved riders or on a full device.
+ */
+export function offerKeepAfterHatch(dragonName: string, after: () => void): void {
+  if (!isGuest() || !roomForRider()) return;
+  keepPicker(document.getElementById('app') ?? document.body, { title: `Keep ${dragonName}?`, note: 'Pick your rider name to save your dragons here.', back: 'Not now', after });
+}
+
 /** Saves the guest as a rider on this device, with a name from preset words. */
-function keepPicker(root: HTMLElement): void {
+function keepPicker(root: HTMLElement, opts: { title?: string; note?: string; back?: string; after?: () => void } = {}): void {
   // Names come from preset parts so kids never type personal information.
   const [a0, n0] = profile().name.split(' ');
   let adj = NAME_ADJECTIVES.includes(a0) ? a0 : randomOf(NAME_ADJECTIVES);
@@ -70,24 +80,27 @@ function keepPicker(root: HTMLElement): void {
   update();
   const modal = h(
     'div',
-    { class: 'modal-backdrop' },
+    { class: 'modal-backdrop', role: 'dialog', 'aria-label': opts.title ?? 'Keep your dragons here' },
     h(
       'div',
-      { class: 'modal' },
+      { class: 'modal keep-sheet' },
       riderAvatar(profile(), 'modal-egg'),
-      h('h2', {}, 'Keep your dragons here'),
+      h('h2', {}, opts.title ?? 'Keep your dragons here'),
+      opts.note ? h('p', { class: 'fine center' }, opts.note) : null,
       preview,
-      h('div', { class: 'name-pickers' }, first.el, second.el),
+      // Stacked like the dragon name picker: side by side, the outer arrows fell off a phone.
+      h('div', { class: 'name-pickers' }, h('div', { class: 'name-rows' }, first.el, second.el)),
       h('div', { class: 'name-dice' }, dice, h('span', { class: 'fine' }, 'Surprise me')),
       h(
         'div',
         { class: 'row' },
-        button('Back', () => modal.remove(), 'btn ghost'),
+        button(opts.back ?? 'Back', () => modal.remove(), 'btn ghost'),
         button('Keep me', () => {
           if (keepGuest(`${adj} ${noun}`)) {
             sfx.coin();
             modal.remove();
-            go(hub);
+            if (opts.after) opts.after();
+            else go(hub);
           }
         }),
       ),

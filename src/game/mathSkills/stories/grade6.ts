@@ -12,7 +12,7 @@ const skill = (id: string) => () => GRADE6.find((s) => s.id === id)!;
 
 export const STORIES6: Record<string, Story> = {
   'g6-ratio': (r, _lv, c) => {
-    const [a, b] = [int(r, 1, 9), int(r, 2, 10)];
+    const [a, b] = [int(r, 2, 9), int(r, 2, 10)];
     const k = int(r, 2, 8);
     return { text: `${c.Name}'s nest glows best with ${a} ${c.w.gems} for every ${b} ${c.w.embers}. ${c.Name} has ${a * k} ${c.w.gems}.\nHow many ${c.w.embers} are needed?`, big: `${a} : ${b} = ${a * k} : ☐`, answer: { kind: 'num', value: b * k }, steps: [`${a} was multiplied by ${k} to make ${a * k}.`, `Do the same: ${b} × ${k} = ${b * k}`] };
   },
@@ -44,12 +44,14 @@ export const STORIES6: Record<string, Story> = {
       : num(lcm(a, b), [`List the days for each: multiples of ${a} and of ${b}.`, `The first day in both lists: ${lcm(a, b)}.`], `${c.Name} visits the ${c.w.friends} every ${a} days and the lake every ${b} days. Both were today.\nIn how many days are both on the same day again?`);
   },
   'g6-int-compare': (r, _lv, c) => {
-    const [a, b] = [int(r, -20, 20), int(r, -20, 20)];
+    let [a, b] = [int(r, -20, 20), int(r, -20, 20)];
+    if (a >= 0 && b >= 0) (a + b) % 2 ? (a = -a - 1) : (b = -b - 1);
     const sign = a > b ? '>' : a < b ? '<' : '=';
     return { text: `${c.Name} checks the weather in ${c.w.home}: ${show(a)}°C at night and ${show(b)}°C at dawn.\nWhich sign goes in the box?`, big: `${show(a)}  ☐  ${show(b)}`, answer: choice(r, sign, ['<', '>', '=']), steps: ['On a number line (or a thermometer), higher up is bigger.', `${show(a)} ${sign} ${show(b)}`] };
   },
   'g6-abs': (r, _lv, c) => {
-    const n = int(r, -50, 50);
+    let n = int(r, -50, 50);
+    if (n > 0 && r() < 0.5) n = -n;
     return num(Math.abs(n), [n === 0 ? 'At the surface the distance is 0.' : 'Distance from the water is never negative, above or below.', `|${show(n)}| = ${Math.abs(n)}`], `${c.Name} is at ${show(n)} m (below the lake is negative).\nHow many meters from the water's surface?`, { big: `|${show(n)}|` });
   },
   'g6-numline': (r, _lv, c) => {
@@ -69,7 +71,10 @@ export const STORIES6: Record<string, Story> = {
     return num(b ** e, [`${b} multiplied by itself ${e} times.`, `${Array(e).fill(b).join(' × ')} = ${b ** e}`], text, { big: `${b}${sup[e]}` });
   },
   'g6-eval': framed(skill('g6-eval'), (c, p) => (p.big?.includes('y') ? `${c.Name} earns x ${c.w.gems} per flight and spends y.` : `${c.Name} earns ${c.w.gems} on each of x flights, plus a bonus.`)),
-  'g6-equiv-expr': framed(skill('g6-equiv-expr'), (c, p) => `${c.Name} fills ${p.big?.split('(')[0]} pouches. Each holds x ${c.w.gems} and ${p.big?.split('+ ')[1]?.replace(')', '')} ${c.w.embers}.`),
+  'g6-equiv-expr': framed(skill('g6-equiv-expr'), (c, p) => {
+    const extra = p.big?.split('+ ')[1]?.replace(')', '');
+    return `${c.Name} fills ${p.big?.split('(')[0]} pouches. Each holds x ${c.w.gems} and ${extra} ${extra === '1' ? c.w.embers.replace(/s$/, '') : c.w.embers}.`;
+  }),
   'g6-onestep': (r, lv, c) => {
     const x = int(r, 1, lv ? 50 : 20);
     const a = int(r, 2, 12);

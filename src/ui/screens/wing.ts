@@ -37,28 +37,8 @@ export function wingScreen(opts: { note?: string; join?: WingSeat; quiet?: boole
     const seat = riderSeat(p);
     const ticket = joinTicket(opts.note ?? '', opts.join);
     const main = h('main', { class: 'wing' });
-    // Leaving is a grown-up's job: it sits behind the grown-up question, and only takes this
-    // rider out of the wing. Their dragons and progress stay on the device.
-    const leaveBox = h(
-      'div',
-      { class: 'badge-confirm leave-confirm pop-in', hidden: true, role: 'group', 'aria-label': 'Leave wing', tabindex: -1 },
-      h('p', {}, h('strong', {}, `Take ${riderLabel(p)} out of this wing?`)),
-      h('p', { class: 'fine' }, 'Their dragons stay on this device.'),
-      h(
-        'div',
-        { class: 'row center' },
-        button('Leave wing', () => {
-          leaveWing(p);
-          persist();
-          sfx.click();
-          go(wingScreen({ note: 'Left the wing. The dragons are safe.', quiet: true }));
-        }, 'btn danger leave-yes'),
-        button('Stay', () => {
-          leaveBox.hidden = true;
-          main.querySelector<HTMLButtonElement>('.leave-wing')?.focus();
-        }, 'btn ghost leave-no'),
-      ),
-    );
+    const leave = leaveWingParts(root, p, () => go(wingScreen({ note: 'Left the wing. The dragons are safe.', quiet: true })), () => (ticket.el.hidden = true));
+    const leaveBox = leave.box;
     const others = riderSwitcher(() => {
       leaveBox.hidden = true;
       ticket.el.hidden = false;
@@ -67,17 +47,7 @@ export function wingScreen(opts: { note?: string; join?: WingSeat; quiet?: boole
     if (seat && !opts.join) {
       ticket.el.hidden = true;
       main.append(h('h1', {}, '🐉 My wing'), others ?? '', wingCard(p, seat.code, seat.badge), leaveBox);
-      main.append(
-        h('p', { class: 'fine center wing-links' }, button('Grown-ups: leave wing', () => {
-          root.append(parentGate(() => {
-            ticket.el.hidden = true;
-            leaveBox.hidden = false;
-            // The box, not a button: the Enter that passed the gate would press a focused button.
-            leaveBox.focus();
-            leaveBox.scrollIntoView({ block: 'center' });
-          }));
-        }, 'link leave-wing')),
-      );
+      main.append(h('p', { class: 'fine center wing-links' }, leave.link));
     } else main.append(h('h1', {}, '🐉 Join your wing'), others ?? '');
     main.append(ticket.el);
     root.append(topBar(() => go(hub), 'Home'), main);
@@ -87,6 +57,44 @@ export function wingScreen(opts: { note?: string; join?: WingSeat; quiet?: boole
     if (opts.join) queueMicrotask(() => void ticket.join());
     return withTabs(root, null);
   };
+}
+
+/**
+ * Leaving is a grown-up's job: the link opens the grown-up question, and only then the
+ * "Leave wing / Stay" box. It takes this rider out of the wing; their dragons and progress
+ * stay on the device. The wing page and the race lobby share it.
+ */
+export function leaveWingParts(root: HTMLElement, p: Profile, after: () => void, onOpen: () => void = () => undefined): { box: HTMLElement; link: HTMLElement } {
+  const link = button('Grown-ups: leave wing', () => {
+    root.append(parentGate(() => {
+      onOpen();
+      box.hidden = false;
+      // The box, not a button: the Enter that passed the gate would press a focused button.
+      box.focus();
+      box.scrollIntoView({ block: 'center' });
+    }));
+  }, 'link leave-wing');
+  const box = h(
+    'div',
+    { class: 'badge-confirm leave-confirm pop-in', hidden: true, role: 'group', 'aria-label': 'Leave wing', tabindex: -1 },
+    h('p', {}, h('strong', {}, `Take ${riderLabel(p)} out of this wing?`)),
+    h('p', { class: 'fine' }, 'Their dragons stay on this device.'),
+    h(
+      'div',
+      { class: 'row center' },
+      button('Leave wing', () => {
+        leaveWing(p);
+        persist();
+        sfx.click();
+        after();
+      }, 'btn danger leave-yes'),
+      button('Stay', () => {
+        box.hidden = true;
+        link.focus();
+      }, 'btn ghost leave-no'),
+    ),
+  );
+  return { box, link };
 }
 
 /**
@@ -179,7 +187,7 @@ function wingCard(p: Profile, code: string, badge: number): HTMLElement {
       wordCell,
     ),
     isGuest() && !roomForRider() ? h('small', { class: 'wing-qr-tip' }, 'This device is full, so your dragons stay for this visit.') : null,
-    h('div', { class: 'row center' }, button('🏁 Wing race', () => (sfx.click(), go(classLobby(code))), 'btn race-classmates')),
+    h('div', { class: 'row center' }, button('🏁 Wing race', () => (sfx.click(), go(classLobby(code, 'wing'))), 'btn race-classmates')),
     secret,
     reveal ? h('p', { class: 'fine center' }, reveal) : null,
   );

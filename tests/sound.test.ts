@@ -99,7 +99,7 @@ describe('sound effects', () => {
 
   it('has a sound for every moment in the game', async () => {
     const s = await freshSound();
-    expect(s.SOUND_NAMES.sort()).toEqual(['cheer', 'click', 'coin', 'count', 'crack', 'dash', 'fanfare', 'finish', 'fly', 'hatch', 'key', 'miss', 'tap', 'win'].sort());
+    expect(s.SOUND_NAMES.sort()).toEqual(['cheer', 'click', 'coin', 'count', 'crack', 'dash', 'fanfare', 'finish', 'fly', 'hatch', 'key', 'miss', 'tap', 'win', 'sparkle', 'word', 'pass', 'passed', 'chirp', 'purr', 'roar'].sort());
     for (const name of s.SOUND_NAMES) expect(typeof (s.sfx as Record<string, unknown>)[name]).toBe('function');
   });
 
@@ -179,6 +179,56 @@ describe('sound effects', () => {
     s.sfx.miss();
     const pitches = made.sources.filter((v) => v.buffer === null).map((v) => v.frequency.events[0]?.[1] ?? 0);
     expect(Math.max(...pitches)).toBeLessThan(300);
+  });
+
+  it('the key tune climbs with a clean streak and settles back after a miss', async () => {
+    const now = { t: 1000 };
+    vi.spyOn(performance, 'now').mockImplementation(() => now.t);
+    const s = await freshSound();
+    expect([0, 9, 10, 25, 39, 40, 500].map(s.keyFloor)).toEqual([0, 0, 1, 2, 3, 4, 4]);
+    const note = (streak: number): number => {
+      made.sources = [];
+      now.t += 100;
+      s.sfx.key(streak);
+      return made.sources[0].frequency.events[0][1];
+    };
+    const low = Array.from({ length: 30 }, () => note(1));
+    const high = Array.from({ length: 30 }, () => note(45));
+    expect(Math.min(...high.slice(4))).toBeGreaterThan(Math.max(...low) - 1);
+    expect(Math.max(...high)).toBeGreaterThan(Math.max(...low));
+    s.sfx.miss();
+    expect(note(0)).toBeLessThanOrEqual(Math.max(...low));
+  });
+
+  it('streak sparkles and word pops are softer than a key tap is loud', async () => {
+    const s = await freshSound();
+    const loudest = (play: () => void): number => {
+      made.gains = [];
+      play();
+      return Math.max(...made.gains.map(peakOf));
+    };
+    expect(loudest(() => s.sfx.sparkle())).toBeLessThan(0.06);
+    expect(loudest(() => s.sfx.word())).toBeLessThan(0.08);
+    expect(loudest(() => s.sfx.passed())).toBeLessThan(0.1);
+  });
+
+  it('dragon voices: a hatchling is higher than an adult, tribes differ, and none is loud', async () => {
+    const s = await freshSound();
+    const pitch = (kind: 'chirp' | 'purr' | 'roar', stage: 'hatchling' | 'young' | 'adult', tribe: string): number => {
+      made.sources = [];
+      s.sfx[kind](stage, tribe);
+      return made.sources.filter((v) => v.buffer === null)[0].frequency.events[0][1];
+    };
+    for (const kind of ['chirp', 'purr', 'roar'] as const) {
+      expect(pitch(kind, 'hatchling', 'emberback'), kind).toBeGreaterThan(pitch(kind, 'young', 'emberback'));
+      expect(pitch(kind, 'young', 'emberback'), kind).toBeGreaterThan(pitch(kind, 'adult', 'emberback'));
+      expect(pitch(kind, 'adult', 'frostspine'), kind).not.toBe(pitch(kind, 'adult', 'shadeglide'));
+      made.gains = [];
+      s.sfx[kind]('adult', 'stormcrest');
+      expect(Math.max(...made.gains.map(peakOf)), kind).toBeLessThan(0.16);
+    }
+    // An unknown tribe or age still sings.
+    expect(() => s.sfx.roar(9, 'nobody')).not.toThrow();
   });
 
   it('egg taps climb in pitch from the first to the last tap', async () => {

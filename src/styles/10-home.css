@@ -59,6 +59,21 @@ body.hub-fit .hub.home .season-btn { margin: 0; border: 2px solid rgba(255, 255,
 .egg-nest.alone { position: relative; width: 46%; margin: 0 auto; right: auto; bottom: auto; }
 .aerie-dragon:has(> .egg-nest.alone) { left: 0; right: 0; }
 .hero-frame:has(.egg-nest.beside) .aerie-dragon { left: 4%; right: 30%; }
+/* The dragon is its own button over the cave (a tap pets it), laid out exactly like .aerie-dragon. */
+.hero-pet { position: absolute; z-index: 2; left: 12%; right: 12%; bottom: 6%; }
+.hero-frame:has(.egg-nest.beside) .hero-pet { left: 4%; right: 30%; }
+/* The sitting dragon is narrower than the flying one, so it is drawn a little bigger in the cave. */
+.hero-pet .showcase-dragon svg, .aerie-dragon > .showcase-dragon svg.sit { transform: scale(1.12); transform-origin: 50% 96%; }
+.hero-chip .chip-in { display: inline-flex; align-items: center; gap: 4px; }
+.egg-chip.tap { pointer-events: auto; cursor: pointer; }
+/* What the dragon says as home opens: a short bubble by its head that fades away by itself. */
+.hero-bubble {
+  position: absolute; z-index: 4; left: 13%; top: 23%; pointer-events: none; white-space: nowrap; transform-origin: 100% 100%;
+  padding: 4px 12px; border-radius: 14px 14px 4px 14px; font-weight: 700; font-size: 0.95rem; color: #2a1200; background: #fff8e1; border: 2px solid #3a1d05;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3); animation: bubbleSay 4.2s ease-out both;
+}
+.hero-bubble.beside { left: 3%; }
+@keyframes bubbleSay { 0% { opacity: 0; transform: translateY(8px) scale(0.85); } 7%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-4px); } }
 
 .daily-card {
   flex: none; width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 18px; text-align: left;
@@ -132,6 +147,7 @@ body.has-tabs:not(.hub-fit) .top-bar > .btn:first-child { visibility: visible; }
 /* Nest and Codex tabs inside the big dragon button's screen */
 .seg-tabs { display: flex; gap: 6px; padding: 5px; margin: 0 auto 14px; width: 100%; max-width: 420px; box-sizing: border-box; border-radius: 999px; background: var(--bg-2); border: 2px solid var(--line); }
 .seg { flex: 1; font: inherit; font-weight: 600; font-size: 1.05rem; color: var(--muted); background: none; border: none; padding: 9px 12px; border-radius: 999px; cursor: pointer; }
+.seg-in { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .seg.on { color: #2a1200; background: linear-gradient(180deg, var(--ember-2), var(--ember)); box-shadow: 0 3px 0 #b34700; }
 .seg.ping { animation: pulse 1.2s ease-in-out infinite; color: var(--gold); }
 

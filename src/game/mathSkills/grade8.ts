@@ -1,7 +1,7 @@
 // Grade 8 (pre-algebra) skills: exponent rules, scientific notation, roots, the Pythagorean theorem,
 // slope, multi-step equations, systems, functions, volume, transformations.
 
-import { choice, fracText, int, pick, show, simplify, tidy } from './num';
+import { choice, fracText, int, pick, plus, show, showP, simplify, term, tidy } from './num';
 import type { MathSkill, Problem } from './types';
 
 const signed = (value: number, steps: string[], text: string, big?: string, extra: Partial<Problem> = {}): Problem => ({ text, big, answer: { kind: 'num', value: tidy(value), keys: ['-'] }, steps, ...extra });
@@ -21,7 +21,7 @@ export const GRADE8: MathSkill[] = [
       const kind = pick(r, ['mult', 'div', 'pow'] as const);
       const v = kind === 'mult' ? a + b : kind === 'div' ? a - b : a * b;
       const big = kind === 'mult' ? `x${sup(a)} · x${sup(b)} = x^?` : kind === 'div' ? `x${sup(a)} ÷ x${sup(b)} = x^?` : `(x${sup(a)})${sup(b)} = x^?`;
-      return signed(v, [kind === 'mult' ? 'Multiplying: add the exponents.' : kind === 'div' ? 'Dividing: take away the exponents.' : 'Power of a power: multiply the exponents.', `${v}`], 'What is the missing exponent?', big);
+      return signed(v, [kind === 'mult' ? 'Multiplying: add the exponents.' : kind === 'div' ? 'Dividing: take away the exponents.' : 'Power of a power: multiply the exponents.', show(v)], 'What is the missing exponent?', big);
     },
   },
   {
@@ -30,7 +30,7 @@ export const GRADE8: MathSkill[] = [
       const b = int(r, 2, 5);
       const e = int(r, -3, 0);
       if (e === 0) return { text: 'Work it out.', big: `${b}${sup(0)}`, answer: { kind: 'num', value: 1 }, steps: ['Anything (not 0) to the power 0 is 1.', '1'] };
-      return { text: 'Work it out. Type a fraction, like 1/8.', big: `${b}${sup(e)}`, answer: { kind: 'frac', n: 1, d: b ** -e, keys: ['/'] }, steps: [`A negative exponent means 1 over: 1/${b}${sup(-e)}.`, `1/${b ** -e}`] };
+      return { text: 'Work it out. Type a fraction, like 1/8.', big: `${b}${sup(e)}`, answer: { kind: 'frac', n: 1, d: b ** -e, keys: ['/'] }, steps: [`A negative exponent means 1 over: 1/${b}${e === -1 ? '' : sup(-e)}.`, `1/${b ** -e}`] };
     },
   },
   {
@@ -86,7 +86,7 @@ export const GRADE8: MathSkill[] = [
       if (x2 === x1) x2 = x1 + 2;
       const y2 = int(r, -6, 6);
       const [n, d] = simplify(y2 - y1, x2 - x1);
-      return { text: 'What is the slope of the line through these points? Simplest form, like −3/2.', big: `(${show(x1)}, ${show(y1)}) and (${show(x2)}, ${show(y2)})`, answer: { kind: 'frac', n, d, simplest: true, keys: ['-', '/'] }, steps: [`Slope = rise ÷ run = (${show(y2)} − ${show(y1)}) ÷ (${show(x2)} − ${show(x1)}).`, `${show(y2 - y1)}/${show(x2 - x1)} = ${fracText(n, d)}`] };
+      return { text: 'What is the slope of the line through these points? Simplest form, like −3/2.', big: `(${show(x1)}, ${show(y1)}) and (${show(x2)}, ${show(y2)})`, answer: { kind: 'frac', n, d, simplest: true, keys: ['-', '/'] }, steps: [`Slope = rise ÷ run = (${show(y2)} − ${showP(y1)}) ÷ (${show(x2)} − ${showP(x1)}).`, `${show(y2 - y1)}/${show(x2 - x1)} = ${fracText(n, d)}`] };
     },
   },
   {
@@ -98,7 +98,7 @@ export const GRADE8: MathSkill[] = [
       if (c === a) c = a + 1;
       const b = nz(r, -15, 15);
       const d = a * x + b - c * x;
-      return signed(x, [`Move x terms to one side: ${a}x − ${c}x = ${a - c}x.`, `Move numbers: ${show(d)} − ${showS(b)} = ${show(d - b)}.`, `x = ${show(d - b)} ÷ ${a - c} = ${show(x)}`], 'Solve for x.', `${a}x ${b < 0 ? '−' : '+'} ${Math.abs(b)} = ${c}x ${d < 0 ? '−' : '+'} ${Math.abs(d)}`);
+      return signed(x, [`Move x terms to one side: ${a}x − ${term(c)} = ${term(a - c)}.`, `Move numbers: ${show(d)} − ${showS(b)} = ${show(d - b)}.`, `x = ${show(d - b)} ÷ ${showP(a - c)} = ${show(x)}`], 'Solve for x.', `${a}x${plus(b)} = ${term(c)}${plus(d)}`);
     },
   },
   {
@@ -114,7 +114,7 @@ export const GRADE8: MathSkill[] = [
     id: 'g8-func', grade: '8', strand: 'Functions', title: 'Evaluate functions', sample: 'f(x) = 2x − 3, f(5)',
     gen: (r) => {
       const [m, b, x] = [nz(r, -6, 6), int(r, -10, 10), int(r, -6, 6)];
-      return signed(m * x + b, [`Put ${show(x)} in for x.`, `${show(m)} × ${show(x)} ${b < 0 ? '−' : '+'} ${Math.abs(b)} = ${show(m * x + b)}`], `f(x) = ${show(m)}x ${b < 0 ? '−' : '+'} ${Math.abs(b)}. What is f(${show(x)})?`);
+      return signed(m * x + b, [`Put ${show(x)} in for x.`, `${show(m)} × ${showP(x)}${plus(b)} = ${show(m * x + b)}`], `f(x) = ${term(m)}${plus(b)}. What is f(${show(x)})?`);
     },
   },
   {
@@ -122,7 +122,7 @@ export const GRADE8: MathSkill[] = [
     gen: (r) => {
       const [m, b] = [nz(r, -9, 9), int(r, -12, 12)];
       const ask = r() < 0.5 ? 'slope' : 'y-intercept';
-      return signed(ask === 'slope' ? m : b, ['In y = mx + b, m is the slope and b is the y-intercept.', show(ask === 'slope' ? m : b)], `What is the ${ask}?`, `y = ${show(m)}x ${b < 0 ? '−' : '+'} ${Math.abs(b)}`);
+      return signed(ask === 'slope' ? m : b, ['In y = mx + b, m is the slope and b is the y-intercept.', show(ask === 'slope' ? m : b)], `What is the ${ask}?`, `y = ${term(m)}${plus(b)}`);
     },
   },
   {
@@ -131,10 +131,13 @@ export const GRADE8: MathSkill[] = [
       const rad = int(r, 1, 6);
       const h = int(r, 2, 10);
       const kind = pick(r, ['cylinder', 'cone', 'sphere'] as const);
-      const v = kind === 'cylinder' ? 3.14 * rad * rad * h : kind === 'cone' ? (3.14 * rad * rad * h) / 3 : (4 / 3) * 3.14 * rad ** 3;
-      const rounded = Math.round(v * 10) / 10;
+      // Work in whole hundredths so a 5 in the hundredths place always rounds up.
+      const hundredths = kind === 'cylinder' ? 314 * rad * rad * h : kind === 'cone' ? (314 * rad * rad * h) / 3 : (4 * 314 * rad ** 3) / 3;
+      const rounded = Math.round(hundredths / 10) / 10;
+      const exact = Number.isInteger(hundredths);
+      const v = Math.round(hundredths * 10) / 1000;
       const desc = kind === 'sphere' ? `a sphere with radius ${rad}` : `a ${kind} with radius ${rad} and height ${h}`;
-      return { text: `Use 3.14 for π. What is the volume of ${desc}? Round to the nearest tenth.`, answer: { kind: 'num', value: rounded, keys: ['.'] }, steps: [kind === 'cylinder' ? 'V = π r² h' : kind === 'cone' ? 'V = ⅓ π r² h' : 'V = ⁴⁄₃ π r³', `${show(tidy(v))} rounds to ${show(rounded)}`] };
+      return { text: `Use 3.14 for π. What is the volume of ${desc}? Round to the nearest tenth.`, answer: { kind: 'num', value: rounded, keys: ['.'] }, steps: [kind === 'cylinder' ? 'V = π r² h' : kind === 'cone' ? 'V = ⅓ π r² h' : 'V = ⁴⁄₃ π r³', `${show(v)}${exact ? '' : '…'} rounds to ${show(rounded)}`] };
     },
   },
   {

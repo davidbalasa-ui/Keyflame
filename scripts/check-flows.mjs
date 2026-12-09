@@ -161,11 +161,38 @@ for (const size of SIZES) {
       await typeAll(page, '.celebrate');
       await must(page, '.celebrate', 'no race results', 10000);
       await page.waitForTimeout(800);
+      // The header behind the results and the results card agree: same place, same rounded speed.
+      const end = await page.evaluate(() => ({
+        chip: document.querySelector('.place-chip')?.textContent ?? '',
+        waiting: document.querySelector('.place-chip')?.classList.contains('wait'),
+        head: document.querySelector('.live-stats')?.textContent ?? '',
+        label: document.querySelector('.celebrate')?.getAttribute('aria-label') ?? '',
+        hint: document.querySelector('.finger-hint')?.textContent ?? '',
+        lanes: document.querySelectorAll('.lane').length,
+        dragon: !!document.querySelector('.cel-dragon .cel-dragon-art svg'),
+        lines: document.querySelectorAll('.cel-line').length,
+      }));
+      if (end.waiting || !/^\d(st|nd|rd|th)$/.test(end.chip)) throw new Error(`the place chip shows "${end.chip}" at the finish`);
+      if (end.chip === '1st' ? !/^1st/.test(end.label) : /^1st/.test(end.label)) throw new Error(`place chip says ${end.chip} but the results say "${end.label}"`);
+      if (/Next:/.test(end.hint)) throw new Error('the finger sentence shows in a race');
+      if (end.lanes > 4) throw new Error(`${end.lanes} lanes in a solo race (Your best should be a marker, not a lane)`);
+      if (!end.dragon) throw new Error('no dragon on the results card');
+      if (end.lines !== 1) throw new Error(`${end.lines} lines on the results card, want exactly one`);
       const sounds = await page.evaluate(() => window.__kfSounds);
       if (!(sounds > 40)) throw new Error(`only ${sounds} sounds played in a whole race (audio stayed locked?)`);
       await page.mouse.click(5, 5);
       await must(page, '.celebrate .fin-go', 'no Race again button');
       await page.waitForTimeout(500);
+      const card = await page.evaluate(() => ({
+        dial: document.querySelector('.dial-num strong')?.textContent ?? '',
+        head: document.querySelector('.live-stats')?.textContent ?? '',
+        rewards: [...document.querySelectorAll('.cel-rewards .cel-reward')].length,
+        bar: document.querySelectorAll('.celebrate .fin-bar .btn').length,
+        chips: [...document.querySelectorAll('.celebrate .fin-chips .btn')].filter((b) => !b.classList.contains('cel-fact-peek')).length,
+      }));
+      if (!card.head.includes(`${card.dial} WPM`)) throw new Error(`header says "${card.head}" but the results dial says ${card.dial} WPM`);
+      if (card.rewards > 3) throw new Error(`${card.rewards} reward cards showing at once, want at most 3`);
+      if (card.bar !== 3 || card.chips > 1) throw new Error(`results buttons: ${card.bar} in the bar and ${card.chips} chips (want 3 and at most a More chip)`);
       await page.click('.celebrate .fin-go');
       await must(page, '.type-text', 'Race again did not start a race');
       await page.click('.top-back');

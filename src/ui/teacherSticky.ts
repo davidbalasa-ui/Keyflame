@@ -114,7 +114,7 @@ export function stickyPanel(t: TeacherClass, kids: () => Kid[], family: boolean)
     'section',
     { class: 'board-panel ts-panel' },
     h('div', { class: 'board-head' }, h('h2', {}, '🧩 Sticky spots')),
-    h('p', { class: 'fine' }, 'Questions someone keeps missing, with what they said. Review one with the class, or help them on their own.'),
+    h('p', { class: 'fine' }, family ? 'Questions someone keeps missing, with what they said.' : 'Questions someone keeps missing, with what they said. Review one with the class, or help them on their own.'),
     status,
     list,
   );

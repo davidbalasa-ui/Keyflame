@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TALK_PROMPTS } from '../src/content/talkPrompts';
-import { weekSummary } from '../src/game/weekSummary';
+import { weekLine, weekSummary } from '../src/game/weekSummary';
 import { isSafeText } from '../src/content/safety';
 import type { Profile } from '../src/save/store';
 
@@ -32,5 +32,15 @@ describe('this week for grown-ups', () => {
     expect(w.mastered).toEqual(['a']);
     expect(w.wordsKnown).toBe(1);
     expect(TALK_PROMPTS).toContain(w.prompt);
+  });
+
+  it('never says nothing was played after a short visit', () => {
+    const p = { days: [{ d: '2026-12-08', typing: { secs: 20, n: 1 }, math: { secs: 25, n: 1 } }] } as unknown as Profile;
+    const w = weekSummary(p, '2026-12-08');
+    expect(w.days).toBe(1);
+    expect(weekLine(w)).toBe('Under a minute · on 1 day');
+    expect(weekLine(weekSummary({ days: [] } as unknown as Profile, '2026-12-08'))).toBe('Nothing played yet this week.');
+    const long = { days: [{ d: '2026-12-07', typing: { secs: 700, n: 3 } }, { d: '2026-12-08', math: { secs: 200, n: 1 }, spelling: { secs: 10, n: 1 } }] } as unknown as Profile;
+    expect(weekLine(weekSummary(long, '2026-12-08'))).toBe('12 min typing · 3 min math · on 2 days');
   });
 });

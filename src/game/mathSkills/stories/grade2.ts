@@ -7,7 +7,7 @@ import type { Story } from './world';
 const num = (value: number, steps: string[], text: string, extra: Partial<Problem> = {}): Problem => ({ text, answer: { kind: 'num', value }, steps, ...extra });
 
 const add = (a: number, b: number, what: string): string[] => [...columnSteps(a, b, '+'), `${a} + ${b} = ${a + b} ${what}`];
-const sub = (a: number, b: number, what: string): string[] => [...columnSteps(a, b, '−'), `${a} − ${b} = ${a - b} ${what}`];
+const sub = (a: number, b: number, what: string): string[] => [...columnSteps(a, b, '−'), `${a} − ${b} = ${a - b} ${a - b === 1 ? what.replace(/s$/, '') : what}`];
 
 export const STORIES2: Record<string, Story> = {
   'g2-add-1d': (r, lv, c) => {
@@ -103,6 +103,7 @@ export const STORIES2: Record<string, Story> = {
     const i = int(r, 0, 3);
     let j = int(r, 0, 3);
     if (j === i) j = (i + 1) % 4;
+    if (lv && values[i] === values[j]) values[j] += values[j] === 10 ? -1 : 1;
     const visual = { kind: 'bars' as const, labels, values, step: 1 };
     if (lv === 0) return num(values[i], [`Find the ${labels[i]} bar and read across.`, `${values[i]}`], `${c.Name} asked the ${c.w.friends} their favorite color.\nHow many picked ${labels[i]}?`, { visual });
     const [hi, lo] = values[i] >= values[j] ? [i, j] : [j, i];

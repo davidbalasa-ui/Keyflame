@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOX_DAYS, addDays, isDue, levelStats, noteAnswer, pickRound, type DrillLog } from '../src/game/drill';
 import { DRILL_PAY, drillPoints, recordDrill } from '../src/game/progress';
-import { MAX_GROWTH, growthLevel, growthProgress, pointsFor } from '../src/game/dragonGrowth';
+import { MAX_GROWTH, growthLevel, growthProgress, pointsFor, toNextGrowth } from '../src/game/dragonGrowth';
 import { createProfile, normalizeProfile } from '../src/save/store';
 
 const seq = (vals: number[]) => {
@@ -137,6 +137,9 @@ describe('recordDrill', () => {
 describe('dragon growth levels', () => {
   it('needs 100, then 200 more, then 300 more', () => {
     expect(growthLevel(0)).toBe(0);
+    expect(toNextGrowth(0)).toBe(100);
+    expect(toNextGrowth(140)).toBe(160);
+    expect(toNextGrowth(pointsFor(MAX_GROWTH))).toBeNull();
     expect(growthLevel(99)).toBe(0);
     expect(growthLevel(100)).toBe(1);
     expect(growthLevel(299)).toBe(1);

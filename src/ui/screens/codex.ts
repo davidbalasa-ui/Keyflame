@@ -7,7 +7,8 @@ import { FACTS, TOPIC_LABEL, factById, type FactTopic } from '../../content/fact
 import { go, persist, profile } from '../app';
 import { button, h, pct, svg } from '../dom';
 import { sfx } from '../sound';
-import { hub, refreshEmbers, topBar } from './hub';
+import { hub, icon, refreshEmbers, topBar } from './hub';
+import { EMBER_ICON } from '../../game/art/icons';
 import { dragonTabs, withTabs } from '../tabBar';
 import { nest } from './nest';
 import { SEASONS, pastSeasons, seasonAt } from '../../content/seasons';
@@ -15,6 +16,8 @@ import { SEASON_COLOR_CHANCE, VAULT_COLOR_CHANCE, seasonPalette } from '../../ga
 
 type Filter = 'all' | 'found' | 'missing' | 'rare';
 let filter: Filter = 'all';
+/** Tribes whose story is unfolded; kept while the game is open so a filter tap does not fold them. */
+const openTribes = new Set<TribeId>();
 
 /** Where the first egg of a tribe comes from. */
 function eggHint(p: Profile, tribe: TribeId): string {
@@ -48,7 +51,7 @@ export const codex = (root: HTMLElement): (() => void) => {
           h(
             'span',
             { class: 'codex-card-in' },
-            svg(dragonSvg(tribe, i, 'adult', '', undefined, m, n ? lookHolder(p, tribe, i, m)?.stars ?? 0 : 0), 'codex-art'),
+            svg(dragonSvg(tribe, i, 'adult', '', undefined, m, n ? lookHolder(p, tribe, i, m)?.stars ?? 0 : 0, 'full', { pose: 'sit' }), 'codex-art'),
             h('small', {}, n ? lookName(tribe, i, m) : '???'),
             pal.rare ? h('small', { class: 'rare' }, 'Rare') : null,
             n && lookHolder(p, tribe, i, m)?.stars ? h('span', { class: 'codex-count stars' }, '★'.repeat(lookHolder(p, tribe, i, m)!.stars!)) : null,
@@ -62,10 +65,10 @@ export const codex = (root: HTMLElement): (() => void) => {
     if (!cards.length) return null;
     const mine = [...found.keys()].filter((k) => k.startsWith(tribe + ':')).length;
     const buy = canBuyEgg(p, tribe);
-    return h(
-      'section',
-      { class: 'codex-tribe', id: `tribe-${tribe}` },
-      h('div', { class: 'codex-head' }, h('h2', {}, t.name), h('span', { class: 'codex-found' }, `${mine} / ${MARKINGS.length * t.palettes.length}`)),
+    // The story and the set bars wait behind a tap on the tribe's name, so the dragons come first.
+    const more = h(
+      'div',
+      { class: 'codex-more', id: `more-${tribe}`, hidden: !openTribes.has(tribe) },
       h('p', { class: 'fine' }, `${t.home} · ${t.perk}`),
       h('p', {}, t.lore),
       h(
@@ -75,6 +78,19 @@ export const codex = (root: HTMLElement): (() => void) => {
           .filter((s) => s.tribe === tribe)
           .map((s) => h('div', { class: 'codex-set' + (s.done ? ' done' : '') }, h('strong', {}, `${s.done ? '✓ ' : ''}${s.label}`), h('span', { class: 'bar' }, h('span', { style: `width:${pct(s.have / s.need)}` })), h('small', {}, s.done ? `Done · earned ${s.embers} embers` : `${s.have} / ${s.need} · reward ${s.embers} embers`))),
       ),
+    );
+    const name = button(t.name, () => {
+      sfx.click();
+      more.hidden = !more.hidden;
+      name.setAttribute('aria-expanded', String(!more.hidden));
+      if (more.hidden) openTribes.delete(tribe);
+      else openTribes.add(tribe);
+    }, 'codex-name', { 'aria-expanded': String(openTribes.has(tribe)), 'aria-controls': `more-${tribe}` });
+    return h(
+      'section',
+      { class: 'codex-tribe', id: `tribe-${tribe}` },
+      h('div', { class: 'codex-head' }, h('h2', {}, name), h('span', { class: 'codex-found' }, `${mine} / ${MARKINGS.length * t.palettes.length}`)),
+      more,
       h('div', { class: 'codex-row' }, ...cards),
       buy === 'unknown'
         ? h('p', { class: 'fine' }, eggHint(p, tribe))
@@ -85,7 +101,7 @@ export const codex = (root: HTMLElement): (() => void) => {
             { class: 'codex-buy' },
             svg(eggSvg(tribe, 0, 3), 'codex-egg'),
             h('div', {}, h('strong', {}, `${t.name} egg`), h('small', { class: 'fine' }, buy === 'embers' ? `Costs ${EGG_PRICE} embers. You have ${p.embers}. Race to earn more!` : `${EGG_PRICE} embers. Every egg could be a new look.`)),
-            button(`🔥 ${EGG_PRICE}`, () => {
+            button(h('span', {}, icon(EMBER_ICON), ` ${EGG_PRICE}`), () => {
               if (!buyEgg(p, tribe)) return;
               sfx.coin();
               persist();
@@ -112,13 +128,13 @@ export const codex = (root: HTMLElement): (() => void) => {
       dragonTabs('codex', !!p.nest && eggProgress(p) >= 1),
       ...paid.map((x) => h('p', { class: 'codex-paid' }, `🧩 Codex set done: ${TRIBES[x.tribe].name} ${x.label.toLowerCase()}! +${x.embers} embers`)),
       h('div', { class: 'codex-total' }, h('p', {}, h('strong', {}, `${found.size} of ${TOTAL_LOOKS}`), ' dragon looks found'), h('span', { class: 'bar' }, h('span', { style: `width:${pct(found.size / TOTAL_LOOKS)}` }))),
-      h('p', { class: 'fine codex-hint' }, `🎨 ${TRIBES.emberback.palettes.length} colors · ${MARKINGS.length} patterns per tribe`),
-      factBook(p.factsSeen),
       h('div', { class: 'chips codex-filters' }, chip('all', 'All'), chip('found', 'Found'), chip('missing', 'Still to find'), chip('rare', 'Rare')),
       ...(sections.length ? sections : [h('p', { class: 'fine' }, filter === 'found' ? 'Hatch your first egg to start your Codex.' : 'Nothing here yet.')]),
       seasonVault(),
       // The supporter dragon sits beside the sets: under Found only once it's yours, never under Rare.
       ...(filter === 'all' || (filter !== 'rare' && (filter === 'found') === !!p.supporter) ? [starglintSpot(p.supporter)] : []),
+      h('p', { class: 'fine codex-hint' }, `🎨 ${TRIBES.emberback.palettes.length} colors · ${MARKINGS.length} patterns per tribe`),
+      factBook(p.factsSeen),
     ),
   );
   return withTabs(root, 'dragons');
@@ -147,7 +163,7 @@ function lookPage(tribe: TribeId, palette: number, marking: number): HTMLElement
     h(
       'div',
       { class: 'modal look-page' + (mine.length ? '' : ' unknown') },
-      svg(dragonSvg(tribe, palette, mine.length ? stageFor(Math.max(...mine.map((d) => d.xp))) : 'adult', mine.length ? 'flap bob' : '', undefined, marking, holder?.stars ?? 0, 'portrait'), 'look-art'),
+      svg(dragonSvg(tribe, palette, mine.length ? stageFor(Math.max(...mine.map((d) => d.xp))) : 'adult', mine.length ? 'idle' : '', undefined, marking, holder?.stars ?? 0, 'portrait', { pose: 'sit' }), 'look-art'),
       holder?.stars ? h('p', { class: 'evo-stars small', 'aria-label': `${holder.stars} of ${MAX_STARS} stars` }, '★'.repeat(holder.stars) + '☆'.repeat(MAX_STARS - holder.stars)) : null,
       h('h2', {}, mine.length ? `${lookName(tribe, palette, marking)} ${t.name}` : `${/^[AEIOU]/.test(t.name) ? 'An' : 'A'} ${t.name} still to find`),
       h('p', { class: 'look-tags' }, h('span', { class: 'tag' }, t.home), pal.rare ? h('span', { class: 'tag rare' }, 'Rare color') : null, h('span', { class: 'tag' }, `${MARKINGS[marking]} pattern`)),
@@ -207,7 +223,7 @@ function seasonVault(): HTMLElement | null {
           h(
             'span',
             { class: 'codex-card-in' },
-            svg(dragonSvg(d?.tribe ?? 'emberback', seasonPalette(s), 'adult', '', undefined, d?.marking ?? 0), 'codex-art' + (d ? '' : ' dim')),
+            svg(dragonSvg(d?.tribe ?? 'emberback', seasonPalette(s), 'adult', '', undefined, d?.marking ?? 0, 0, 'full', { pose: 'sit' }), 'codex-art' + (d ? '' : ' dim')),
             h('small', {}, d ? s.color.name : '???'),
             h('small', { class: 'fine' }, s === now ? 'This month' : s.name),
           ),
@@ -226,7 +242,7 @@ function starglintSpot(owned: boolean): HTMLElement {
     h(
       'div',
       { class: 'starglint-row' },
-      svg(dragonSvg('emberback', 0, 'adult', owned ? 'flap bob' : '', 'starglint'), 'codex-art' + (owned ? '' : ' dim')),
+      svg(dragonSvg('emberback', 0, 'adult', owned ? 'idle' : '', 'starglint', 0, 0, 'full', { pose: 'sit' }), 'codex-art' + (owned ? '' : ' dim')),
       h('p', {}, owned ? 'Thank you for supporting Keyflame! Starglint lives in your nest.' : 'Storm dragon from the supporter pack. Its special: race with no key hints.'),
     ),
   );

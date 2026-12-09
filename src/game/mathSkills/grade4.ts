@@ -1,6 +1,6 @@
 // Grade 4 skills: multi-digit work, long division, factors, fraction equivalence and adding, decimals, angles.
 
-import { choice, columnSteps, fracText, gcd, int, pick, show, simplify } from './num';
+import { choice, columnSteps, count, fracText, gcd, int, pick, show, simplify } from './num';
 import type { MathSkill, Problem } from './types';
 
 const num = (value: number, steps: string[], text: string, big?: string, extra: Partial<Problem> = {}): Problem => ({ text, big, answer: { kind: 'num', value }, steps, ...extra });
@@ -114,7 +114,7 @@ export const GRADE4: MathSkill[] = [
       const d = pick(r, [3, 4, 5, 6, 8, 10, 12]);
       const a = int(r, 1, d - 1);
       const b = int(r, 1, lv ? d : d - a);
-      const plus = r() < 0.6 || a < b;
+      const plus = r() < 0.6 || a <= b;
       const n = plus ? a + b : a - b;
       return { text: 'Type the answer as a fraction, like 5/8.', big: `${a}/${d} ${plus ? '+' : '−'} ${b}/${d}`, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: ['Same bottom numbers: keep the bottom, work with the tops.', `${a} ${plus ? '+' : '−'} ${b} = ${n}`, `${n}/${d}`] };
     },
@@ -125,7 +125,7 @@ export const GRADE4: MathSkill[] = [
       const d = pick(r, [2, 3, 4, 5, 6, 8]);
       const w = int(r, 1, 5);
       const n = int(r, 1, d - 1);
-      return { text: 'Write as an improper fraction, like 7/3.', big: `${w} ${n}/${d}`, answer: { kind: 'frac', n: w * d + n, d, keys: ['/'] }, steps: [`${w} wholes = ${w * d}/${d}.`, `${w * d} + ${n} = ${w * d + n}`, `${w * d + n}/${d}`] };
+      return { text: 'Write as an improper fraction, like 7/3.', big: `${w} ${n}/${d}`, answer: { kind: 'frac', n: w * d + n, d, keys: ['/'] }, steps: [`${count(w, 'whole')} = ${w * d}/${d}.`, `${w * d} + ${n} = ${w * d + n}`, `${w * d + n}/${d}`] };
     },
   },
   {

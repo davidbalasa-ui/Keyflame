@@ -214,13 +214,81 @@ const C4 = 261.63, E4 = 329.63, G4 = 392, C6 = 1046.5, D6 = 1174.66, E6 = 1318.5
 
 let keyStep = 2;
 
+/** Lowest note of the key tune for a clean streak: it steps up every 10 keys, then tops out. */
+export function keyFloor(streak: number): number {
+  return Math.max(0, Math.min(KEY_NOTES.length - 4, Math.floor(Math.max(0, streak) / 10)));
+}
+
+/** Dragon ages for the voices: 0 hatchling (high), 1 young, 2 adult (low). */
+export const VOICE_STAGES = ['hatchling', 'young', 'adult'] as const;
+const STAGE_PITCH = [2, 1.45, 1];
+// Each tribe sings a little differently: a wave shape, a brightness and a slight tuning.
+const TRIBE_VOICE: Record<string, { wave: OscillatorType; bright: number; tune: number }> = {
+  emberback: { wave: 'sawtooth', bright: 1, tune: 1 },
+  tidefin: { wave: 'sine', bright: 1.3, tune: 1.12 },
+  mossclaw: { wave: 'triangle', bright: 0.8, tune: 0.92 },
+  stormcrest: { wave: 'square', bright: 0.9, tune: 0.86 },
+  shadeglide: { wave: 'triangle', bright: 0.65, tune: 0.8 },
+  frostspine: { wave: 'sine', bright: 1.5, tune: 1.2 },
+  duneskimmer: { wave: 'sawtooth', bright: 1.15, tune: 1.06 },
+};
+function voiceOf(stage: number, tribe: string): { pitch: number; wave: OscillatorType; bright: number } {
+  const tv = TRIBE_VOICE[tribe] ?? { wave: 'triangle' as OscillatorType, bright: 1, tune: 1 };
+  const i = Math.max(0, Math.min(STAGE_PITCH.length - 1, Math.round(stage) || 0));
+  return { pitch: STAGE_PITCH[i] * tv.tune, wave: tv.wave, bright: tv.bright };
+}
+
 /** Every sound recipe: (mix, start time) -> schedules its voices. */
 const RECIPES = {
   /** A correct key: a quiet marimba note, wandering a gentle tune. */
-  key: (m: Mix, t: number) => {
-    keyStep = Math.max(0, Math.min(KEY_NOTES.length - 1, keyStep + [-1, 0, 1, 1][Math.floor(Math.random() * 4)]));
-    if (keyStep === KEY_NOTES.length - 1 && Math.random() < 0.5) keyStep = 2;
+  key: (m: Mix, t: number, streak = 0) => {
+    // The tune wanders inside a small window of notes, and the window climbs with the clean
+    // streak: a long run of right keys sounds like it is going somewhere.
+    const lo = keyFloor(streak);
+    const hi = Math.min(KEY_NOTES.length - 1, lo + 3);
+    keyStep = Math.max(lo, Math.min(hi, keyStep + [-1, 0, 1, 1][Math.floor(Math.random() * 4)]));
+    if (keyStep === KEY_NOTES.length - 1 && Math.random() < 0.5) keyStep = lo + 1;
     marimba(m, t, KEY_NOTES[keyStep], 0, 0.11);
+  },
+  /** Every 10 clean keys in a row: a soft sparkle over the tune. */
+  sparkle: (m: Mix, t: number) => {
+    bell(m, t, C7, 0, 0.3, 0.035, 0.4);
+    bell(m, t, G6 * 2, 0.05, 0.35, 0.028, 0.4);
+  },
+  /** A word finished with no mistakes: a tiny pop. */
+  word: (m: Mix, t: number) => {
+    voice(m, t, 620, { dur: 0.06, gain: 0.05, slideTo: 1240, glide: 0.035, attack: 0.002 });
+  },
+  /** Passing another dragon in a race: a quick bright step up. */
+  pass: (m: Mix, t: number) => {
+    bell(m, t, E6, 0, 0.3, 0.07, 0.35);
+    bell(m, t, A5 * 2, 0.07, 0.45, 0.08, 0.35);
+  },
+  /** Another dragon slips past: only a soft breath of wind, never a sad sound. */
+  passed: (m: Mix, t: number) => {
+    whoosh(m, t, 0, 0.32, 0.07, 1600, 500);
+  },
+  /** A dragon's chirp: two quick rising peeps. Higher for a hatchling, lower for an adult. */
+  chirp: (m: Mix, t: number, stage = 0, tribe = '') => {
+    const v = voiceOf(stage, tribe);
+    const f = 620 * v.pitch;
+    voice(m, t, f, { dur: 0.09, gain: 0.1, type: v.wave, slideTo: f * 1.5, glide: 0.06, attack: 0.004, lp: 2600 * v.bright });
+    voice(m, t, f * 1.2, { at: 0.1, dur: 0.11, gain: 0.09, type: v.wave, slideTo: f * 1.9, glide: 0.07, attack: 0.004, lp: 2600 * v.bright, rev: 0.2 });
+  },
+  /** A happy purr: a low, soft flutter. */
+  purr: (m: Mix, t: number, stage = 0, tribe = '') => {
+    const v = voiceOf(stage, tribe);
+    const f = 70 * v.pitch;
+    for (let i = 0; i < 9; i++) voice(m, t, f * (1 + (i % 2) * 0.04), { at: i * 0.05, dur: 0.075, gain: 0.1 - i * 0.004, type: 'triangle', attack: 0.012, lp: 520 * v.bright });
+    voice(m, t, f * 2, { dur: 0.5, gain: 0.03, type: v.wave, attack: 0.08, lp: 700 * v.bright });
+  },
+  /** A small, friendly roar: a growl that swells, drops and breathes out. Never scary. */
+  roar: (m: Mix, t: number, stage = 0, tribe = '') => {
+    const v = voiceOf(stage, tribe);
+    const f = 118 * v.pitch;
+    for (const d of [-9, 9]) voice(m, t, f * 1.25, { dur: 0.5, gain: 0.07, type: 'sawtooth', slideTo: f * 0.8, glide: 0.42, attack: 0.05, detune: d, lp: 500 * v.bright, lpTo: 1500 * v.bright, rev: 0.3 });
+    voice(m, t, f * 2.5, { dur: 0.3, gain: 0.04, type: v.wave, slideTo: f * 1.7, attack: 0.04, lp: 1800 * v.bright, rev: 0.3 });
+    noise(m, t, { at: 0.02, dur: 0.45, gain: 0.07, filter: 'bandpass', f: 500 * v.pitch, fTo: 1100 * v.pitch, q: 0.9, attack: 0.12, rev: 0.3 });
   },
   /** A wrong key: a soft, low "bonk", never a buzzer. */
   miss: (m: Mix, t: number) => {
@@ -305,7 +373,7 @@ const RECIPES = {
     [C4, G4, E5].forEach((f) => voice(m, t, f, { at: 0.1, dur: 1.8, gain: 0.055, type: 'triangle', attack: 0.15, rev: 0.7 }));
     for (let i = 0; i < 6; i++) bell(m, t, [C7, G6, E6, D6, C7, G6][i] * (1 + (Math.random() - 0.5) * 0.004), 0.6 + i * 0.09 + Math.random() * 0.03, 0.5, 0.03, 0.8);
   },
-} satisfies Record<string, (m: Mix, t: number, n?: number) => void>;
+} satisfies Record<string, (m: Mix, t: number, n?: number, tribe?: string) => void>;
 
 export type SoundName = keyof typeof RECIPES;
 export const SOUND_NAMES = Object.keys(RECIPES) as SoundName[];
@@ -365,7 +433,18 @@ export function unlockAudio(): void {
   }
 }
 
-function play(name: SoundName, n?: number): void {
+/**
+ * The game's one audio context, awake, for other sound makers (the dragon voices). Null when
+ * sound is off or blocked. Safari on iPad allows only a few contexts, so everything shares this one.
+ */
+export function sharedAudio(): AudioContext | null {
+  if (!enabled) return null;
+  const c = liveCtx();
+  if (c && c.state !== 'running') void c.resume().catch(() => {});
+  return c;
+}
+
+function play(name: SoundName, n?: number, tribe?: string): void {
   if (!enabled) return;
   try {
     const c = liveCtx();
@@ -377,7 +456,7 @@ function play(name: SoundName, n?: number): void {
       lastKey = now;
     }
     // A hair of lead time so the first note never gets clipped by the scheduler.
-    RECIPES[name](mixFor(c), c.currentTime + 0.005, n);
+    RECIPES[name](mixFor(c), c.currentTime + 0.005, n, tribe);
   } catch {
     // Audio blocked or unsupported; stay silent.
   }
@@ -397,8 +476,20 @@ export function wireAudioUnlock(doc: Document = document): void {
   });
 }
 
+export type VoiceStage = (typeof VOICE_STAGES)[number] | number;
+const stageIndex = (s: VoiceStage): number => (typeof s === 'number' ? s : Math.max(0, VOICE_STAGES.indexOf(s)));
+
 export const sfx = {
-  key: () => play('key'),
+  /** A right key. Pass the clean streak and the tune climbs with it. */
+  key: (streak = 0) => play('key', streak),
+  sparkle: () => play('sparkle'),
+  word: () => play('word'),
+  pass: () => play('pass'),
+  passed: () => play('passed'),
+  /** Dragon voices. `stage` is a dragon age (or 0 to 2); `tribe` shifts the timbre. */
+  chirp: (stage: VoiceStage = 0, tribe = '') => play('chirp', stageIndex(stage), tribe),
+  purr: (stage: VoiceStage = 0, tribe = '') => play('purr', stageIndex(stage), tribe),
+  roar: (stage: VoiceStage = 0, tribe = '') => play('roar', stageIndex(stage), tribe),
   miss: () => play('miss'),
   click: () => play('click'),
   count: () => play('count'),
@@ -419,6 +510,6 @@ export const sfx = {
  * Schedules one sound into any audio context (an OfflineAudioContext in tests and the sound
  * preview page), through the same mix the game uses.
  */
-export function renderSound(c: BaseAudioContext, name: SoundName, n?: number, at = 0.01): void {
-  RECIPES[name](mixFor(c), at, n);
+export function renderSound(c: BaseAudioContext, name: SoundName, n?: number, at = 0.01, tribe?: string): void {
+  RECIPES[name](mixFor(c), at, n, tribe);
 }

@@ -8,9 +8,9 @@ import { activeDragon } from '../../game/progress';
 import { lastPlayed, lastPlayedText, lessonsPassed, personalBests, recentAccuracy, recentSessions } from '../../game/riderStats';
 import { weakKeys } from '../../engine/typing';
 import { today, type Profile } from '../../save/store';
-import { weekSummary } from '../../game/weekSummary';
+import { weekLine, weekSummary } from '../../game/weekSummary';
 import { skillById } from '../../game/mathSkills/catalog';
-import { go, profile, saveData } from '../app';
+import { allRiders, go, profile, saveData } from '../app';
 import { lineChart } from '../charts';
 import { button, h, pct, svg } from '../dom';
 import { sfx } from '../sound';
@@ -62,7 +62,8 @@ const card = (glyph: string, label: string, sub: string, onClick: () => void, cl
 
 export const grownUps = (root: HTMLElement): (() => void) => {
   const p = profile();
-  const riders = saveData().profiles.length;
+  // A guest who is playing counts: "0 riders" beside a kid mid-game reads wrong.
+  const riders = allRiders().length;
   root.append(
     topBar(() => go(hub), 'Home'),
     h(
@@ -116,17 +117,12 @@ const famStat = (value: string, label: string): HTMLElement => h('div', { class:
 /** This week, from this device only: minutes per mode, math skills, words known, one talk prompt. */
 function weekBlock(p: Profile): HTMLElement {
   const w = weekSummary(p, today());
-  const parts = [
-    w.minutes.typing ? `${w.minutes.typing} min typing` : '',
-    w.minutes.math ? `${w.minutes.math} min math` : '',
-    w.minutes.spelling ? `${w.minutes.spelling} min spelling` : '',
-  ].filter(Boolean);
   const mastered = w.mastered.map((id) => skillById(id)?.title).filter(Boolean);
   return h(
     'div',
     { class: 'fam-week' },
     h('h3', {}, 'This week'),
-    h('p', {}, parts.length ? `${parts.join(' · ')} · on ${w.days} day${w.days === 1 ? '' : 's'}` : 'Nothing played yet this week.'),
+    h('p', {}, weekLine(w)),
     w.practised ? h('p', {}, `Math: ${w.practised} skill${w.practised === 1 ? '' : 's'} practised${mastered.length ? ` · ⭐ ${mastered.slice(0, 3).join(', ')}${mastered.length > 3 ? ` and ${mastered.length - 3} more` : ''}` : ''}`) : null,
     w.wordsKnown ? h('p', {}, `Spelling: ${w.wordsKnown} word${w.wordsKnown === 1 ? '' : 's'} known`) : null,
     h('p', { class: 'fam-talk' }, '💬 Ask: ', h('em', {}, w.prompt)),

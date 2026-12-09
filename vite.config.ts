@@ -31,8 +31,9 @@ function precacheList(): Plugin {
         }
       };
       walk(outDir);
-      // The tour at /tour/ is a web page for grown-ups, not part of the offline game.
-      const urls = ['./', ...files.filter((f) => f !== 'sw.js' && !f.endsWith('.woff') && !f.startsWith('tour/')).sort().map((f) => `./${f}`)];
+      // The tour at /tour/ is a web page for grown-ups, not part of the offline game,
+      // and robots.txt and sitemap.xml are only for search engines.
+      const urls = ['./', ...files.filter((f) => f !== 'sw.js' && !f.endsWith('.woff') && !f.startsWith('tour/') && f !== 'robots.txt' && f !== 'sitemap.xml').sort().map((f) => `./${f}`)];
       // keyflame.org/math/ and /spelling/ open offline too: cache them by their folder address.
       for (const f of files) if (/^(math|spelling)\/index\.html$/.test(f)) urls.push(`./${f.replace('index.html', '')}`);
       const swPath = join(outDir, 'sw.js');

@@ -33,6 +33,7 @@
 .roster-art { width: 84px; }
 .roster-name { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster-status { color: var(--muted); }
+.roster-chip.absent { opacity: 0.55; border-style: dashed; justify-content: center; gap: 4px; }
 .status-waiting .roster-status { color: var(--good); font-weight: 600; }
 .board-panel { background: var(--panel); border-radius: var(--radius); padding: 14px 16px; }
 .board-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -53,6 +54,12 @@
 .live-results li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
 .live-results li.me { color: var(--gold); font-weight: 600; }
 .live-results li.flying { color: var(--muted); }
+.rematch-wait { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; color: var(--good); font-weight: 600; }
+.rematch-wait[hidden] { display: none; }
+.celebrate .rematch-wait { justify-content: center; margin: 4px 0 8px; }
+.rematch-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--good); animation: rematch-pulse 1.2s ease-in-out infinite; }
+@keyframes rematch-pulse { 50% { opacity: 0.25; transform: scale(0.7); } }
+@media (prefers-reduced-motion: reduce) { .rematch-dot { animation: none; } }
 .teacher-steps { text-align: left; display: inline-block; margin: 0 0 8px; }
 .teacher { text-align: center; }
 .teacher .roster, .teacher .board-panel, .teacher .watch { text-align: left; }

@@ -250,10 +250,10 @@ describe('classroom database functions', () => {
 
   it('stores a result sent twice only once, on the day it was played', async () => {
     const K9 = '9'.repeat(32);
-    expect(await join(13, K9, 'Calm Willow')).toBe('ok');
+    expect(await join(13, K9, 'Quiet Falcon')).toBe('ok');
     await age();
     const send = (id: string, at: string, extra: Record<string, unknown> = {}) =>
-      post(13, K9, 'Calm Willow', { p_id: id, p_at: at, ...extra });
+      post(13, K9, 'Quiet Falcon', { p_id: id, p_at: at, ...extra });
     const id1 = '00000000-0000-4000-8000-000000000001';
     const yesterday = new Date(Date.now() - 86400000).toISOString();
     expect(await send(id1, yesterday, { p_kind: 'class', p_wpm: 12, p_place: 1, p_racers: 2 })).toBe('ok');
@@ -272,7 +272,7 @@ describe('classroom database functions', () => {
     const acts = await call<{ kind: string; created_at: string }>('teacher_rider_activity', { p_code: code, p_key: key, p_rider: r.id });
     expect(acts.map((x) => x.kind)).toEqual(['race', 'class', 'placement']);
     expect(new Date(acts[0].created_at).getTime()).toBeLessThanOrEqual(Date.now());
-    expect((await call<{ rider: string }>('class_board', { p_code: code })).filter((b) => b.rider === 'Calm Willow').length).toBe(1);
+    expect((await call<{ rider: string }>('class_board', { p_code: code })).filter((b) => b.rider === 'Quiet Falcon').length).toBe(1);
   });
 
   it('keeps the locked student list and hands it back only for the right proof', async () => {

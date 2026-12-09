@@ -149,7 +149,8 @@ body.drill-fit #app > .top-bar { position: static; flex: none; }
 .growth-meter { flex: 1 1 100%; max-width: 360px; margin: 0 auto; display: flex; align-items: center; gap: 8px; }
 .gm-dragon { width: 44px; flex: none; }
 .gm-dragon svg { width: 100%; height: auto; display: block; }
-.gm-egg { font-size: 1.4rem; }
+.gm-egg { width: 30px; flex: none; }
+.gm-egg .wait-egg { width: 100%; }
 .gm-bar { flex: 1; height: 10px; border-radius: 5px; background: var(--bg-2); border: 1px solid var(--line); overflow: hidden; }
 .gm-bar span { display: block; height: 100%; transition: width 0.4s; }
 .gm-math .gm-bar span { background: linear-gradient(90deg, #38d9a9, #ffd43b); }

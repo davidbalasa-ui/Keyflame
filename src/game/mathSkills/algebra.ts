@@ -1,7 +1,7 @@
 // Algebra 1 skills: linear equations and graphs, inequalities, systems, polynomials, factoring,
 // quadratics, sequences, exponential growth, absolute value.
 
-import { choice, int, pick, show, tidy } from './num';
+import { choice, int, pick, plus, show, showP, term, tidy } from './num';
 import type { MathSkill, Problem } from './types';
 
 const nz = (r: () => number, lo: number, hi: number): number => {
@@ -10,9 +10,7 @@ const nz = (r: () => number, lo: number, hi: number): number => {
 };
 const signed = (value: number, steps: string[], text: string, big?: string): Problem => ({ text, big, answer: { kind: 'num', value: tidy(value), keys: ['-'] }, steps });
 /** "3x", "−x", "x" for a coefficient times a variable. */
-const term = (k: number, v = 'x'): string => (k === 1 ? v : k === -1 ? `−${v}` : `${show(k)}${v}`);
 /** " + 4" or " − 4", or nothing for 0. */
-const plus = (k: number, v = ''): string => (k === 0 ? '' : ` ${k < 0 ? '−' : '+'} ${Math.abs(k) === 1 && v ? '' : Math.abs(k)}${v}`);
 const lineEq = (m: number, b: number): string => `y = ${term(m)}${plus(b)}`;
 
 export const ALGEBRA1: MathSkill[] = [
@@ -25,7 +23,7 @@ export const ALGEBRA1: MathSkill[] = [
       let c = int(r, 1, 5);
       if (c === a) c = a + 1;
       const d = a * (x + k) - c * x;
-      return signed(x, [`Distribute: ${a}x ${a * k < 0 ? '−' : '+'} ${Math.abs(a * k)}.`, `Move x terms together: ${a - c}x = ${show(d - a * k)}.`, `x = ${show(x)}`], 'Solve for x.', `${a}(x${plus(k)}) = ${term(c)}${plus(d)}`);
+      return signed(x, [`Distribute: ${a}x ${a * k < 0 ? '−' : '+'} ${Math.abs(a * k)}.`, `Move x terms together: ${term(a - c)} = ${show(d - a * k)}.`, `x = ${show(x)}`], 'Solve for x.', `${a}(x${plus(k)}) = ${term(c)}${plus(d)}`);
     },
   },
   {
@@ -53,8 +51,9 @@ export const ALGEBRA1: MathSkill[] = [
     id: 'a1-ineq', grade: 'alg1', strand: 'Equations', title: 'Multi-step inequalities', sample: '−2(x + 1) ≤ 8',
     gen: (r) => {
       const x = int(r, -9, 9);
-      const a = nz(r, -5, 5);
-      const k = int(r, -5, 5);
+      let a = nz(r, -5, 5);
+      if (Math.abs(a) === 1) a *= 2;
+      const k = nz(r, -5, 5);
       const sign = pick(r, ['<', '>', '≤', '≥']);
       const flip: Record<string, string> = { '<': '>', '>': '<', '≤': '≥', '≥': '≤' };
       const out = a < 0 ? flip[sign] : sign;
@@ -70,7 +69,7 @@ export const ALGEBRA1: MathSkill[] = [
       const x1 = int(r, -3, 2);
       const x2 = x1 + int(r, 1, 3);
       const right = lineEq(m, b);
-      return { text: 'Which line goes through both points?', big: `(${show(x1)}, ${show(m * x1 + b)}) and (${show(x2)}, ${show(m * x2 + b)})`, answer: choice(r, right, [lineEq(-m, b), lineEq(m, -b || 1), lineEq(b || 2, m)]), steps: [`Slope = (${show(m * x2 + b)} − ${show(m * x1 + b)}) ÷ (${show(x2)} − ${show(x1)}) = ${show(m)}.`, `Put one point in to find b = ${show(b)}.`, right] };
+      return { text: 'Which line goes through both points?', big: `(${show(x1)}, ${show(m * x1 + b)}) and (${show(x2)}, ${show(m * x2 + b)})`, answer: choice(r, right, [lineEq(-m, b), lineEq(m, -b || 1), lineEq(b || 2, m)]), steps: [`Slope = (${show(m * x2 + b)} − ${showP(m * x1 + b)}) ÷ (${show(x2)} − ${showP(x1)}) = ${show(m)}.`, `Put one point in to find b = ${show(b)}.`, right] };
     },
   },
   {
@@ -113,17 +112,20 @@ export const ALGEBRA1: MathSkill[] = [
     gen: (r) => {
       const [p, q] = [nz(r, -9, 9), nz(r, -9, 9)];
       const right = `x²${plus(p + q, 'x')}${plus(p * q)}`;
-      return { text: 'Multiply.', big: `(x${plus(p)})(x${plus(q)})`, answer: choice(r, right, [`x²${plus(p * q, 'x')}${plus(p + q)}`, `x²${plus(p + q, 'x')}${plus(-p * q)}`, `x²${plus(p * q)}`]), steps: [`First x·x = x². Outer + inner: ${show(q)}x + ${show(p)}x = ${show(p + q)}x. Last: ${show(p)} × ${show(q)} = ${show(p * q)}.`, right] };
+      return { text: 'Multiply.', big: `(x${plus(p)})(x${plus(q)})`, answer: choice(r, right, [`x²${plus(p * q, 'x')}${plus(p + q)}`, `x²${plus(p + q, 'x')}${plus(-p * q)}`, `x²${plus(p * q)}`]), steps: [`First x·x = x². Outer + inner: ${term(q)}${plus(p, 'x')} = ${p + q === 0 ? '0' : term(p + q)}. Last: ${show(p)} × ${showP(q)} = ${show(p * q)}.`, right] };
     },
   },
   {
     id: 'a1-factor', grade: 'alg1', strand: 'Expressions', title: 'Factor quadratics', sample: 'x² + 5x + 6',
     gen: (r) => {
       const [p, q] = [nz(r, -9, 9), nz(r, -9, 9)];
-      const right = `(x${plus(Math.min(p, q))})(x${plus(Math.max(p, q))})`;
+      // Always the smaller number first, so the same two factors can never show up twice in another order.
+      const pair = (u: number, v: number): string => `(x${plus(Math.min(u, v))})(x${plus(Math.max(u, v))})`;
+      const right = pair(p, q);
       // (x − a)(x + a) flipped is the same answer, so it can't be a wrong choice.
-      const flipped = p === -q ? `(x${plus(Math.min(p, q) - 1)})(x${plus(Math.max(p, q) + 1)})` : `(x${plus(-Math.min(p, q))})(x${plus(-Math.max(p, q))})`;
-      return { text: 'Factor.', big: `x²${plus(p + q, 'x')}${plus(p * q)}`, answer: choice(r, right, [flipped, `(x${plus(p * q)})(x${plus(1)})`, `(x${plus(p + q)})(x${plus(1)})`]), steps: [`Find two numbers that multiply to ${show(p * q)} and add to ${show(p + q)}: ${show(p)} and ${show(q)}.`, right] };
+      const flipped = p === -q ? pair(Math.min(p, q) - 1, Math.max(p, q) + 1) : pair(-p, -q);
+      const wrong = [flipped, pair(p * q, 1), pair(p + q || 2, 1), pair(p + 1 || 2, q + 1 || 2), pair(-p, q)].filter((w) => w !== right);
+      return { text: 'Factor.', big: `x²${plus(p + q, 'x')}${plus(p * q)}`, answer: choice(r, right, wrong), steps: [`Find two numbers that multiply to ${show(p * q)} and add to ${show(p + q)}: ${show(p)} and ${show(q)}.`, right] };
     },
   },
   {
@@ -150,7 +152,7 @@ export const ALGEBRA1: MathSkill[] = [
       const d = nz(r, -6, 9);
       const n = int(r, 8, 30);
       const seq = [0, 1, 2, 3].map((i) => a + i * d);
-      return signed(a + (n - 1) * d, [`Start ${show(a)}, add ${show(d)} each time.`, `Term ${n} = ${show(a)} + (${n} − 1) × ${show(d)} = ${show(a + (n - 1) * d)}`], `What is term number ${n}?`, `${seq.map(show).join(', ')}, …`);
+      return signed(a + (n - 1) * d, [`Start at ${show(a)}, ${d < 0 ? `take away ${-d}` : `add ${d}`} each time.`, `Term ${n} = ${show(a)} + (${n} − 1) × ${showP(d)} = ${show(a + (n - 1) * d)}`], `What is term number ${n}?`, `${seq.map(show).join(', ')}, …`);
     },
   },
   {
