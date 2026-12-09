@@ -2,7 +2,7 @@
 // number, no ranking, no clock) and one dragon cheer the first time the rider opens the game
 // after the class got there.
 
-import { dragonSvg, stageFor } from '../game/dragons';
+import { dragonSvg, eggSvg, stageFor } from '../game/dragons';
 import { activeDragon } from '../game/progress';
 import { cheerKey, shouldCheer, weekGoalProgress, type WeekGoalState } from '../game/classGoal';
 import { classWeekGoal, classWeekTotal } from '../net/classApi';
@@ -54,7 +54,7 @@ export function cheerClassGoal(p: Profile, code: string, s: WeekGoalState): void
     h(
       'div',
       { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'class-cheer-title' },
-      d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking ?? 0, d.stars ?? 0), 'cg-dragon') : h('div', { class: 'cg-dragon cg-emoji', 'aria-hidden': 'true' }, '🐉'),
+      d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking ?? 0, d.stars ?? 0), 'cg-dragon') : svg(eggSvg(p.nest?.tribe ?? 'emberback', 0, p.nest?.seed ?? 1), 'cg-dragon cg-egg'),
       h('h2', { id: 'class-cheer-title' }, `🎉 ${us(p)} did it!`),
       h('p', { class: 'cg-cheer-line' }, `${num(s.goal)} problems solved together this week.`),
       h('div', { class: 'row' }, ok),

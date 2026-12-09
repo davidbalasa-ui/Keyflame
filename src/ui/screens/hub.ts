@@ -154,7 +154,8 @@ export const hub = (root: HTMLElement): (() => void) => {
         ? button(h('span', { class: 'chip-in' }, ...eggChip), openNest, 'hero-chip egg-chip tap' + (buyNow ? ' ready pulse' : ''), { 'aria-label': buyNow ? 'Get an egg' : 'Nest' })
         : h('span', { class: 'hero-chip egg-chip' + (eggReady || buyNow ? ' ready pulse' : ''), 'aria-hidden': 'true' }, ...eggChip),
       // A tapping finger until this rider has found the nest once.
-      (!p.nestSeen || eggReady || buyNow) ? h('span', { class: 'hero-hand' }, tapHand()) : null,
+      // (A ready egg already has its own finger on it: one hand, never two.)
+      ((!p.nestSeen && !eggReady) || buyNow) ? h('span', { class: 'hero-hand' }, tapHand()) : null,
     ),
   );
   if (dragonArt && bubble) {
