@@ -141,9 +141,10 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
     // The dragon lands with the news: the warm-up is done and this is the spot to start from.
     const d = activeDragon(p);
     const art = svg(d ? dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars) : dragonSvg('emberback', 0, 'young', ''), 'wd-dragon');
-    main.replaceChildren(h('h1', { class: 'drill-title' }, 'Warm-up done!'), art, h('p', { class: 'wd-line' }, 'Start here:'), h('div', { class: 'wd-badge' }, climbBadge(x).el), playPicks());
+    main.replaceChildren(h('h1', { class: 'drill-title', tabindex: '-1' }, 'Warm-up done!'), art, h('p', { class: 'wd-line' }, 'Start here:'), h('div', { class: 'wd-badge' }, climbBadge(x).el), playPicks());
     document.body.classList.remove('drill-fit');
-    (main.querySelector('.pick-meteor') as HTMLElement | null)?.focus({ preventScroll: true });
+    // Focus the title, not Meteor Defense: an Enter still on its way from the last answer must not start a game.
+    (main.querySelector('h1') as HTMLElement | null)?.focus({ preventScroll: true });
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {
