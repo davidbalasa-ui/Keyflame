@@ -203,7 +203,7 @@ function perkChip(text: string): { chip: HTMLElement; full: HTMLElement; close: 
 function moreChips(extras: Array<HTMLElement | null>): HTMLElement[] {
   const rest = extras.filter((e): e is HTMLElement => !!e);
   if (!rest.length) return [];
-  const more = button('⋯ More', () => {
+  const more = button('More', () => {
     rest.forEach((b) => b.classList.add('fin-chip'));
     more.replaceWith(...rest);
   }, 'btn ghost small fin-more', { 'aria-expanded': 'false' });
@@ -584,7 +584,12 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     // Each ember is shown once: the champion bonus has its own card, so the Embers card leaves it out.
     const rivalBonus = reward.rivalFirstWin ? RIVAL_BONUS : 0;
     const rewards: RewardCard[] = [{ art: flameSvg(), title: 'Embers', value: reward.embers - rivalBonus, tone: 'ember' }];
-    if (reward.rivalFirstWin) rewards.push({ art: crownSvg(), title: `${r.name} beaten!`, value: 'Champion!', note: `+${RIVAL_BONUS} bonus embers`, tone: 'gold', rank: 9 });
+    // The crown and "Champion!" are for winning the race. Beating the rival from 2nd or 3rd
+    // earns the same bonus, said as what it is.
+    if (reward.rivalFirstWin) {
+      const won = placeNum === 1;
+      rewards.push({ art: won ? crownSvg() : medalSvg('silver', '⭐'), title: won ? `${r.name} beaten!` : `${ordinal(placeNum)} · You beat ${r.name}!`, value: won ? 'Champion!' : 'Rival beaten!', note: `+${RIVAL_BONUS} bonus embers`, tone: 'gold', rank: 9 });
+    }
     if (reward.warmthAdded && p.nest) {
       const ready = eggProgress(p) >= 1;
       rewards.push({ art: eggSvg(p.nest.tribe, eggProgress(p), p.nest.seed), title: ready ? 'Ready to hatch!' : 'Egg warmth', value: reward.warmthAdded, note: ready ? 'Tap 🐣 Hatch! below' : `${keysToHatch(p)} more ${keysToHatch(p) === 1 ? 'key' : 'keys'} to hatch`, tone: 'warm', slot: 'egg' });
