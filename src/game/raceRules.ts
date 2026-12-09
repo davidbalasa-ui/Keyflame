@@ -91,9 +91,18 @@ export const PASS_MARGIN = 0.006;
 /** Passes from here to the line count as "the last stretch". */
 export const LAST_STRETCH = 0.75;
 
+/** A flip must hold this long before it counts, so one key (a jump of a few percent on a short course) can't flip a place and the next moment flip it back. */
+export const PASS_HOLD_MS = 350;
+/** Places are called once the race is this old AND someone is this far along: before that the standing start decides them, not the flying. */
+export const PLACES_FROM_MS = 3000;
+export const PLACES_FROM_PROGRESS = 0.08;
+export const placesOpen = (raceMs: number, me: number, others: number[]): boolean => raceMs >= PLACES_FROM_MS && Math.max(me, ...others) >= PLACES_FROM_PROGRESS;
+
 export interface PlaceTracker {
   /** For each other racer: is it ahead of me right now? Null until the first look. */
   ahead: Array<boolean | null>;
+  /** For each other racer: when a flip that hasn't counted yet began (only when looks are timed). */
+  flipSince: Array<number | null>;
   place: number;
   /** Times I passed another dragon. */
   passes: number;
@@ -104,7 +113,7 @@ export interface PlaceTracker {
 }
 
 export function newPlaceTracker(others: number): PlaceTracker {
-  return { ahead: Array.from({ length: others }, () => null), place: 1, passes: 0, latePasses: 0, passedBy: 0 };
+  return { ahead: Array.from({ length: others }, () => null), flipSince: Array.from({ length: others }, () => null), place: 1, passes: 0, latePasses: 0, passedBy: 0 };
 }
 
 export interface PlaceChange {
@@ -118,11 +127,24 @@ export interface PlaceChange {
 /**
  * One look at the race: my progress against everyone else's (all 0 to 1). The first look only
  * notes who is where, so the standing start never counts as being passed. A racer already over
- * the line stays ahead for good.
+ * the line stays ahead for good. With `now` (ms), a flip counts only after it has held for
+ * PASS_HOLD_MS; a racer crossing the line counts at once.
  */
-export function stepPlaces(tr: PlaceTracker, me: number, others: number[]): PlaceChange {
+export function stepPlaces(tr: PlaceTracker, me: number, others: number[], now?: number): PlaceChange {
   const passed: number[] = [];
   const passedBy: number[] = [];
+  /** True once a flip seen on this look has held long enough to count. */
+  const held = (i: number, flip: boolean): boolean => {
+    if (!flip) {
+      tr.flipSince[i] = null;
+      return false;
+    }
+    if (now === undefined) return true;
+    const since = (tr.flipSince[i] ??= now);
+    if (now - since < PASS_HOLD_MS) return false;
+    tr.flipSince[i] = null;
+    return true;
+  };
   others.forEach((o, i) => {
     const was = tr.ahead[i];
     if (was === null) {
@@ -130,11 +152,15 @@ export function stepPlaces(tr: PlaceTracker, me: number, others: number[]): Plac
       return;
     }
     if (was) {
-      if (o < 1 && me - o > PASS_MARGIN) {
+      if (held(i, o < 1 && me - o > PASS_MARGIN)) {
         tr.ahead[i] = false;
         passed.push(i);
       }
-    } else if (o - me > PASS_MARGIN || (o >= 1 && me < 1)) {
+    } else if (o >= 1 && me < 1) {
+      tr.flipSince[i] = null;
+      tr.ahead[i] = true;
+      passedBy.push(i);
+    } else if (held(i, o - me > PASS_MARGIN)) {
       tr.ahead[i] = true;
       passedBy.push(i);
     }

@@ -7,7 +7,7 @@ import type { Mood } from '../../game/art/cel';
 import { RIVAL_BONUS, activeDragon, capitalsKnown, hidesHints, perkText, perkTribe, eggProgress, courseUnlocked, factsUnlocked, ghostProgress, ghostSpeeds, isTouch, keysToHatch, raceLetters, recordFact, recordRace, rivalSpeed } from '../../game/progress';
 import { FACTS, READING_LEVEL_LABEL, TOPIC_LABEL, factById, pickFact, type ReadingLevel } from '../../content/facts';
 import { computeWpm, weakKeys } from '../../engine/typing';
-import { SURGE_FROM, applyRaceKey, closeFinish, finishTime, flapFor, newPlaceTracker, newRaceState, ordinal, perkTuning, raceLine, rivalProgress, stepPlaces } from '../../game/raceRules';
+import { SURGE_FROM, applyRaceKey, closeFinish, finishTime, flapFor, newPlaceTracker, newRaceState, ordinal, perkTuning, placesOpen, raceLine, rivalProgress, stepPlaces } from '../../game/raceRules';
 import { UNITS } from '../../content/lessons';
 import { go, inputMode, persist, profile } from '../app';
 import { button, h, pct, replay, svg } from '../dom';
@@ -412,8 +412,9 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   const placed = live ? (live.racers === classmates.length + 1 ? classmates.length : 0) : rivals.length;
   const places = newPlaceTracker(placed);
   const others: number[] = new Array(placed).fill(0);
-  /** The race settles for a moment before places are called, so the standing start is quiet. */
-  const PLACES_FROM_MS = 1500;
+  // The race settles before places are called (see placesOpen), so the standing start is quiet:
+  // no chip flicker, no pass sounds and no rival bubble in the first seconds.
+  let placesOn = false;
   let shownPlace = 0;
   let lastPassSound = 0;
   let lastPassedSound = 0;
@@ -427,7 +428,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   };
   const lookAtPlaces = (now: number, mine: number): void => {
     const first = shownPlace === 0;
-    const ch = stepPlaces(places, mine, others);
+    const ch = stepPlaces(places, mine, others, now);
     // The rival is always the first ghost.
     if (rivalEl && ch.passed.includes(0)) rivalSays(r.lines.passed, others[0] > 0.6);
     if (ch.passed.length) {
@@ -475,7 +476,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       }
       place(meEl, mine, dt);
       live?.report(mine, t);
-      if (placed && t > PLACES_FROM_MS) lookAtPlaces(now, mine);
+      if (placed && (placesOn ||= placesOpen(t, mine, others))) lookAtPlaces(now, mine);
       // Wings beat faster the faster you type.
       // A few steps only: each change restyles every shape of the dragon, so a smooth
       // change (a new value nearly every frame) made the browser redo it constantly.
@@ -535,6 +536,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     const endAt = performance.now();
     const myMs = endAt - raceStart;
     finishMs = myMs;
+    // A pass made on the very last keys counts without waiting out its hold.
+    if (placesOn) stepPlaces(places, 1, others);
     const sum: SessionSummary = { ...view.session.summary(endAt), wpm: raceWpm(endAt), durationMs: myMs };
     // A ghost beats you only if it would have crossed the line first. ("Your best" is only a
     // marker on your own lane: losing to your own best never costs a place.)
