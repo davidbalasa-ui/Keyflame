@@ -332,8 +332,7 @@ export function extraLists(st: DrillProgress, classLists: SpellList[] = []): Spe
 
 // ---------- Runes ----------
 
-/** Each unit's rune number, for its glyph. */
-export const runeIndex = (id: string): number => Math.max(0, SPELL_UNITS.findIndex((u) => u.id === id));
+export { runeIndex } from './runeIds';
 
 /**
  * Carves a rune for every unit newly mastered. The rider keeps the list; the dragon flying now

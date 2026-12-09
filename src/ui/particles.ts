@@ -65,6 +65,25 @@ export class ParticleField {
     this.clear = true;
   }
 
+  private watching = false;
+  private sizeStale = true;
+  /**
+   * Like resize, for a field drawn every frame: the canvas is measured only after its size
+   * changed (measuring forces a page layout, too much to do every frame).
+   */
+  fit(): void {
+    if (typeof ResizeObserver === 'undefined') return this.resize();
+    if (!this.watching) {
+      this.watching = true;
+      new ResizeObserver(() => (this.sizeStale = true)).observe(this.canvas);
+    }
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    // Not laid out yet (no size): keep looking until it is.
+    if (!this.sizeStale && dpr === this.dpr && this.w > 0 && this.h > 0) return;
+    this.sizeStale = false;
+    this.resize();
+  }
+
   get size(): { w: number; h: number } {
     return { w: this.w, h: this.h };
   }
@@ -216,8 +235,8 @@ export function attachField(host: HTMLElement, tick?: (field: ParticleField, dt:
     } else {
       seen = true;
       const dt = now - last;
-      // Measuring the canvas forces a layout, so only do it while something is drawing.
-      if (field.count || tick) field.resize();
+      // Only while something is drawing, and then only after the canvas changed size.
+      if (field.count || tick) field.fit();
       tick?.(field, dt);
       field.step(dt);
     }

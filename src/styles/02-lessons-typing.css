@@ -105,6 +105,17 @@ body.kb-pinned .racer-name { font-size: 9px; }
 body.kb-pinned .sky { padding: 6px 0; }
 body.kb-pinned .typing-view { margin-top: 8px; }
 body.kb-pinned .type-text { --type-size: 22px; padding: 10px 14px; max-height: calc(var(--type-size) * 1.6 * 2 + 20px); }
+/* Tall phones had empty space between the text and the tap keyboard while four lanes sat
+   bunched in a short track. The lanes take that spare height (shared between however many
+   lanes there are), so overtakes and the rival's bubble are easy to see. */
+@media (max-width: 699px) and (min-height: 720px) {
+  body.kb-pinned .track { --lane-h: clamp(44px, calc(44px + (100vh - 728px - (var(--lanes, 4) - 4) * 44px) / var(--lanes, 4)), 78px); }
+  @supports (height: 100dvh) {
+    body.kb-pinned .track { --lane-h: clamp(44px, calc(44px + (100dvh - 728px - (var(--lanes, 4) - 4) * 44px) / var(--lanes, 4)), 78px); }
+  }
+  body.kb-pinned .lane { height: var(--lane-h); }
+  body.kb-pinned .racer { --rw: clamp(78px, calc(var(--lane-h) * 1.45), 108px); }
+}
 /* Phones turned sideways and other short screens: smaller keys leave room for the text */
 @media (max-height: 520px) {
   .keyboard.pinned { gap: 4px; padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }

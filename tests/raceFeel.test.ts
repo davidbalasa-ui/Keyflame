@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAST_STRETCH, PASS_MARGIN, PHOTO_FINISH, SURGE_FROM, SURGE_SIZE, SURGE_TO, closeFinish, finishTime, newPlaceTracker, ordinal, raceLine, rivalProgress, stepPlaces, surgeAt } from '../src/game/raceRules';
+import { LAST_STRETCH, PASS_HOLD_MS, PASS_MARGIN, PLACES_FROM_MS, PLACES_FROM_PROGRESS, placesOpen, PHOTO_FINISH, SURGE_FROM, SURGE_SIZE, SURGE_TO, closeFinish, finishTime, newPlaceTracker, ordinal, raceLine, rivalProgress, stepPlaces, surgeAt } from '../src/game/raceRules';
 import { COURSES, SKIES, todaySky } from '../src/game/courses';
 import { ghostProgress } from '../src/game/progress';
 import { safeText } from '../src/content/safety';
@@ -29,6 +29,28 @@ describe('live place and overtakes', () => {
     stepPlaces(tr, 0.331, [0.33, 0.1]);
     expect(tr.passes).toBe(1);
     expect(tr.latePasses).toBe(0);
+  });
+
+  it('with timed looks, one key that jumps ahead and falls back flips nothing', () => {
+    const tr = newPlaceTracker(1);
+    stepPlaces(tr, 0.1, [0.11], 0);
+    // A key lands: ahead for a moment, then the rival glides past again.
+    expect(stepPlaces(tr, 0.13, [0.115], 16).passed).toEqual([]);
+    expect(stepPlaces(tr, 0.13, [0.14], 200).place).toBe(2);
+    // Ahead again, and this time it holds: counted once, after the hold.
+    expect(stepPlaces(tr, 0.17, [0.15], 300).passed).toEqual([]);
+    expect(stepPlaces(tr, 0.2, [0.16], 300 + PASS_HOLD_MS - 1).passed).toEqual([]);
+    expect(stepPlaces(tr, 0.2, [0.16], 300 + PASS_HOLD_MS).passed).toEqual([0]);
+    expect(tr).toMatchObject({ passes: 1, passedBy: 0, place: 1 });
+    // A rival crossing the line first counts at once.
+    expect(stepPlaces(tr, 0.98, [1], 5000).passedBy).toEqual([0]);
+  });
+
+  it('places are not called until the race is a few seconds old and someone is under way', () => {
+    expect(placesOpen(PLACES_FROM_MS - 1, 0.5, [0.5])).toBe(false);
+    expect(placesOpen(PLACES_FROM_MS, PLACES_FROM_PROGRESS / 2, [0.01, 0.02])).toBe(false);
+    expect(placesOpen(PLACES_FROM_MS, 0.01, [PLACES_FROM_PROGRESS])).toBe(true);
+    expect(placesOpen(PLACES_FROM_MS + 1, PLACES_FROM_PROGRESS, [])).toBe(true);
   });
 
   it('counts being passed, and passes in the last stretch', () => {

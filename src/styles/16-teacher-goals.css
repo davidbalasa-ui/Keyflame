@@ -151,7 +151,9 @@ body.cr-open { overflow: hidden; }
 .cg-count { margin: 6px 0 0; font-size: 0.95rem; }
 .cg-count strong { color: #ffd43b; }
 .cg-dragon { width: 170px; margin: 0 auto; animation: cg-hop 0.9s ease-in-out 3; }
-.cg-emoji { font-size: 5rem; line-height: 1.2; }
+/* No dragon yet: the rider's own egg cheers instead. */
+.cg-egg { width: 110px; }
+.cg-egg svg { display: block; width: 100%; height: auto; }
 .cg-cheer-line { margin: 4px 0 14px; }
 .class-cheer .cg-ok { min-width: 140px; min-height: 48px; }
 @keyframes cg-hop { 50% { transform: translateY(-14px); } }

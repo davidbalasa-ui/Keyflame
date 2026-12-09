@@ -7,7 +7,7 @@
 // level x % 3. Just Play answers also move each skill's own SmartScore, so teachers see them.
 
 import { SKILLS } from './mathSkills/catalog';
-import type { GradeId, MathSkill, Rand } from './mathSkills/types';
+import type { GradeId, MathSkill, Problem, Rand } from './mathSkills/types';
 import { MASTERED, levelFor, type SkillRecord } from './smartScore';
 
 export const LADDER: GradeId[] = ['2', '3', '4', '5', '6', '7', '8', 'alg1', 'geo'];
@@ -81,25 +81,124 @@ export interface Placement {
   /** Steps visited after the first turn-around: their average is where the kid lands. */
   after: number[];
   asked: string[];
+  /** Just Play warm-up only: the ladder grade (index into LADDER) the first easy wins come from. */
+  gentle?: number;
+  /** Answer formats already shown in this warm-up. */
+  shown?: AnswerFormat[];
 }
 
 export function startPlacement(chip: string): Placement {
   const c = START_CHIPS.find((s) => s.id === chip) ?? START_CHIPS[2];
-  return { x: c.x, step: c.id === '?' ? 4 : 3, lastDir: 0, flipped: false, n: 0, after: [], asked: [] };
+  const g = Math.floor(c.x / 3);
+  // The climb begins on the chip grade's starting problems, after two easy wins from the grade below.
+  return { x: g * 3, step: c.id === '?' ? 4 : 3, lastDir: 0, flipped: false, n: 0, after: [], asked: [], gentle: Math.max(0, g - 1), shown: [] };
 }
 
-/** The next warm-up question: a skill from the current grade not asked yet, at the current level. */
-export function placementPick(pl: Placement, rand: Rand): { skill: MathSkill; level: 0 | 1 | 2 } {
+/** The warm-up opens with this many easy wins before it starts to climb. */
+export const GENTLE_FIRST = 2;
+/** Until this many questions are done, answers are whole numbers or taps only. */
+export const PLAIN_FIRST = 4;
+
+/**
+ * Easy-win skills per grade for the first two questions: whole numbers a kid can do in their
+ * head. They come from the grade below the chip (Grade 2's own start for the lowest chips).
+ */
+export const GENTLE_SKILLS: Partial<Record<GradeId, string[]>> = {
+  '2': ['g2-add-1d', 'g2-add3', 'g2-skip', 'g2-arrays'],
+  '3': ['g3-mult', 'g3-div', 'g3-missing', 'g3-round'],
+  '4': ['g4-pattern', 'g4-area-missing', 'g4-div'],
+  '5': ['g5-order', 'g5-volume'],
+  '6': ['g6-rate', 'g6-abs', 'g6-onestep', 'g6-eval'],
+  '7': ['g7-angles', 'g7-scale'],
+  '8': ['g8-roots', 'g8-pythag'],
+};
+/** The biggest number an easy-win question may show or ask for. */
+export const gentleCap = (g: GradeId): number => (g === '2' ? 60 : 100);
+
+/** How an answer is given, beyond plain whole numbers and taps: each needs showing once. */
+export type AnswerFormat = 'frac' | 'decimal' | 'negative' | 'pair';
+
+/** The answer formats a problem's pad offers that a kid must have been shown first. */
+export function answerFormats(p: Problem): AnswerFormat[] {
+  const a = p.answer;
+  if (a.kind === 'choice') return [];
+  const out: AnswerFormat[] = [];
+  if (a.kind === 'pair') out.push('pair');
+  if (a.kind === 'frac' || a.keys?.includes('/')) out.push('frac');
+  if (a.keys?.includes('.')) out.push('decimal');
+  if (a.keys?.includes('-')) out.push('negative');
+  return out;
+}
+
+/** True for an easy win: a whole-number answer and nothing on the card above `cap`, no fractions or decimals. */
+export function isGentle(p: Problem, cap: number): boolean {
+  const a = p.answer;
+  if (a.kind !== 'num' || a.keys?.length || !Number.isInteger(a.value) || a.value < 0 || a.value > cap) return false;
+  const words = `${p.text} ${p.big ?? ''}`;
+  if (/\d\s*\/\s*\d|\d\.\d|\d,\d/.test(words)) return false;
+  return (words.match(/\d+/g) ?? []).every((n) => Number(n) <= cap);
+}
+
+export interface WarmPick {
+  skill: MathSkill;
+  level: 0 | 1 | 2;
+  problem: Problem;
+  /** Answer formats this warm-up has not shown yet: the screen shows how to type them. */
+  intro: AnswerFormat[];
+}
+
+/**
+ * The next warm-up question. The first two are easy wins from the grade below the chip. Then
+ * each comes from the grade at the current step, a skill not asked yet, at the current level;
+ * the first four never need more than whole numbers or a tap.
+ */
+export function placementPick(pl: Placement, rand: Rand): WarmPick {
+  const done = (skill: MathSkill, level: 0 | 1 | 2, problem: Problem): WarmPick => {
+    pl.asked.push(skill.id);
+    const shown = (pl.shown ??= []);
+    const intro = answerFormats(problem).filter((f) => !shown.includes(f));
+    shown.push(...intro);
+    return { skill, level, problem, intro };
+  };
+  const easy = (gi: number): WarmPick => {
+    const grade = LADDER[Math.min(gi, 6)];
+    const all = (GENTLE_SKILLS[grade] ?? []).map((id) => SKILLS.find((s) => s.id === id)).filter((s): s is MathSkill => !!s);
+    const fresh = all.filter((s) => !pl.asked.includes(s.id));
+    const list = fresh.length ? fresh : all;
+    let skill = pickOne(list, rand);
+    let problem = skill.gen(rand, 0);
+    for (let i = 0; i < 200 && !isGentle(problem, gentleCap(grade)); i++) {
+      skill = pickOne(list, rand);
+      problem = skill.gen(rand, 0);
+    }
+    return done(skill, 0, problem);
+  };
+  if (pl.gentle !== undefined && pl.n < GENTLE_FIRST) return easy(pl.gentle);
   const grade = gradeAt(pl.x);
+  const level = levelAt(pl.x);
   const inGrade = SKILLS.filter((s) => s.grade === grade);
   const fresh = inGrade.filter((s) => !pl.asked.includes(s.id));
-  const skill = pickOne(fresh.length ? fresh : inGrade, rand);
-  pl.asked.push(skill.id);
-  return { skill, level: levelAt(pl.x) };
+  const list = fresh.length ? fresh : inGrade;
+  if (pl.n >= PLAIN_FIRST) {
+    const skill = pickOne(list, rand);
+    return done(skill, level, skill.gen(rand, level));
+  }
+  for (let i = 0; i < 200; i++) {
+    const skill = pickOne(list, rand);
+    const problem = skill.gen(rand, level);
+    if (!answerFormats(problem).length) return done(skill, level, problem);
+  }
+  return easy(Math.floor(pl.x / 3));
 }
 
-/** Right: one step up. Wrong (or skipped): one step down. Steps shrink each time the direction flips. */
+/** Right: a jump up. Wrong (or skipped): a jump down. Jumps shrink each time the direction flips. */
 export function placementAnswer(pl: Placement, right: boolean): void {
+  // The easy wins don't climb: a miss there only starts the climb one step lower.
+  if (pl.gentle !== undefined && pl.n < GENTLE_FIRST) {
+    if (!right) pl.x = clampStep(pl.x - 1);
+    pl.n++;
+    return;
+  }
   const dir = right ? 1 : -1;
   if (pl.lastDir && dir !== pl.lastDir) {
     pl.step = Math.max(1, pl.step - 1);

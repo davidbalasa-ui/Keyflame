@@ -15,8 +15,7 @@ import { wingScreen } from './ui/screens/wing';
 import { JOIN_PARAM, joinFromUrl, type WingSeat } from './game/wing';
 import { startArtSpeed } from './ui/artSpeed';
 import { countVisit, watchUsage } from './ui/usage';
-import { mathHome } from './ui/screens/math';
-import { spellingHome } from './ui/screens/spelling';
+import { mathHome, spellingHome } from './ui/lazyScreens';
 import { startZoomLock } from './ui/zoomLock';
 
 startZoomLock();
@@ -75,6 +74,19 @@ void startApp(app, join ? wingScreen({ join }) : home).then(() => {
   countVisit();
   watchUsage();
 }, startFailed);
+
+// A page left open through a deploy asks for a part of the game (say, the class review) that
+// only the old build had: load the new build once instead of leaving a button that does nothing.
+window.addEventListener('vite:preloadError', (event) => {
+  try {
+    if (sessionStorage.getItem('keyflame-part-missing')) return;
+    sessionStorage.setItem('keyflame-part-missing', '1');
+  } catch {
+    return;
+  }
+  event.preventDefault();
+  location.reload();
+});
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   // When a newer version's worker takes over, reload once so players never keep

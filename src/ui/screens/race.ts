@@ -7,7 +7,7 @@ import type { Mood } from '../../game/art/cel';
 import { RIVAL_BONUS, activeDragon, capitalsKnown, hidesHints, perkText, perkTribe, eggProgress, courseUnlocked, factsUnlocked, ghostProgress, ghostSpeeds, isTouch, keysToHatch, raceLetters, recordFact, recordRace, rivalSpeed } from '../../game/progress';
 import { FACTS, READING_LEVEL_LABEL, TOPIC_LABEL, factById, pickFact, type ReadingLevel } from '../../content/facts';
 import { computeWpm, weakKeys } from '../../engine/typing';
-import { SURGE_FROM, applyRaceKey, closeFinish, finishTime, flapFor, newPlaceTracker, newRaceState, ordinal, perkTuning, raceLine, rivalProgress, stepPlaces } from '../../game/raceRules';
+import { SURGE_FROM, applyRaceKey, closeFinish, finishTime, flapFor, newPlaceTracker, newRaceState, ordinal, perkTuning, placesOpen, raceLine, rivalProgress, stepPlaces } from '../../game/raceRules';
 import { UNITS } from '../../content/lessons';
 import { go, inputMode, persist, profile } from '../app';
 import { button, h, pct, replay, svg } from '../dom';
@@ -203,7 +203,7 @@ function perkChip(text: string): { chip: HTMLElement; full: HTMLElement; close: 
 function moreChips(extras: Array<HTMLElement | null>): HTMLElement[] {
   const rest = extras.filter((e): e is HTMLElement => !!e);
   if (!rest.length) return [];
-  const more = button('⋯ More', () => {
+  const more = button('More', () => {
     rest.forEach((b) => b.classList.add('fin-chip'));
     more.replaceWith(...rest);
   }, 'btn ghost small fin-more', { 'aria-expanded': 'false' });
@@ -297,7 +297,9 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   sky.style.background = `linear-gradient(180deg, ${skyColors[0]} 0%, ${skyColors[1]} 45%, ${skyColors[2]} 100%)`;
   // The scrolling sky only touches the layers that use it. Setting it on the whole sky made the
   // browser restyle every dragon in the race, every frame (about a third of a CPU core).
-  const movers = [...sky.querySelectorAll<HTMLElement>('.clouds, .clouds-near, .mountains, .hills, .speed-lines')];
+  // Each layer is one tile wider than the sky and slides left by a transform, wrapping every
+  // tile: the same picture as scrolling its background, without repainting it every frame.
+  const movers = [...sky.querySelectorAll<HTMLElement>('.clouds, .clouds-near, .mountains, .hills, .speed-lines')].map((el) => ({ el, tile: 0, rate: 0, x: '' }));
   const speedLines = sky.querySelector('.speed-lines') as HTMLElement;
   let shownSpeed = '';
   let shownFlap = '';
@@ -327,22 +329,38 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   let bgOffset = 0;
   let lastFrame = performance.now();
 
-  // Boxes are measured once at the top of each frame, before anything on the page changes.
-  // Measuring after moving racers made the browser lay out the page again for every racer,
-  // every frame, which is what made typing stutter in races on slower computers.
-  const boxes = new Map<HTMLElement, DOMRect>();
+  // Sizes are read only when the track changes size (a ResizeObserver says so), with a look
+  // about once a second as a safety net, and not every frame: reading them forces the browser
+  // to lay the page out again mid-frame, which is what made typing stutter in races on slower
+  // computers. Between reads a racer's box is its resting box plus how far it has been moved.
+  const boxes = new Map<HTMLElement, { left: number; top: number; width: number; height: number }>();
+  const moved = new Map<HTMLElement, number>();
   let fxBox: DOMRect | null = null;
-  const measure = (): void => {
+  let sizesStale = true;
+  let measuredAt = 0;
+  const sizeWatch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => (sizesStale = true));
+  sizeWatch?.observe(lanes);
+  sizeWatch?.observe(fx.canvas);
+  let trackW = 0;
+  const measure = (now = performance.now()): void => {
+    trackW = lanes.clientWidth - 14;
+    fx.resize();
     fxBox = fx.canvas.getBoundingClientRect();
-    for (const el of trailOf.keys()) boxes.set(el, el.getBoundingClientRect());
-    if (bestMark) boxes.set(bestMark, bestMark.getBoundingClientRect());
+    const rest = (el: HTMLElement): void => {
+      const r = el.getBoundingClientRect();
+      boxes.set(el, { left: r.left - (moved.get(el) ?? 0), top: r.top, width: r.width, height: r.height });
+    };
+    for (const el of trailOf.keys()) rest(el);
+    if (bestMark) rest(bestMark);
+    sizesStale = false;
+    measuredAt = now;
   };
   // Where a racer's tail is, in the particle canvas's coordinates.
   const tailOf = (el: HTMLElement): { x: number; y: number; w: number; h: number } => {
     if (!fxBox || !boxes.has(el)) measure();
     const a = boxes.get(el)!;
     const b = fxBox!;
-    return { x: a.left - b.left + a.width * 0.07, y: a.top - b.top + a.height * 0.62, w: a.width, h: a.height };
+    return { x: a.left + (moved.get(el) ?? 0) - b.left + a.width * 0.07, y: a.top - b.top + a.height * 0.62, w: a.width, h: a.height };
   };
   const trailDebt = new Map<HTMLElement, number>();
   const trail = (el: HTMLElement, perSecond: number, dt: number, size: number, speed: number): void => {
@@ -397,13 +415,14 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   // Racers glide toward their target spot every frame instead of jumping per key,
   // and move with transforms so the browser never has to re-lay out the page.
   const shown = new Map<HTMLElement, number>();
-  let trackW = 0;
   const place = (el: HTMLElement, prog: number, dt = 1000): void => {
     const prev = shown.get(el) ?? prog;
     const next = prev + (prog - prev) * (1 - Math.exp(-dt / 110));
     shown.set(el, next);
-    const move = `translate3d(${(next * Math.max(0, trackW - (boxes.get(el)?.width ?? el.offsetWidth))).toFixed(1)}px, 0, 0)`;
-    if (el.style.transform !== move) el.style.transform = move;
+    const x = Number((next * Math.max(0, trackW - (boxes.get(el)?.width ?? el.offsetWidth))).toFixed(1));
+    if (moved.get(el) === x) return;
+    moved.set(el, x);
+    el.style.transform = `translate3d(${x}px, 0, 0)`;
   };
 
   // Live places: who is ahead of me, looked at once a frame. In a class race the chip shows
@@ -412,8 +431,9 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   const placed = live ? (live.racers === classmates.length + 1 ? classmates.length : 0) : rivals.length;
   const places = newPlaceTracker(placed);
   const others: number[] = new Array(placed).fill(0);
-  /** The race settles for a moment before places are called, so the standing start is quiet. */
-  const PLACES_FROM_MS = 1500;
+  // The race settles before places are called (see placesOpen), so the standing start is quiet:
+  // no chip flicker, no pass sounds and no rival bubble in the first seconds.
+  let placesOn = false;
   let shownPlace = 0;
   let lastPassSound = 0;
   let lastPassedSound = 0;
@@ -427,7 +447,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   };
   const lookAtPlaces = (now: number, mine: number): void => {
     const first = shownPlace === 0;
-    const ch = stepPlaces(places, mine, others);
+    const ch = stepPlaces(places, mine, others, now);
     // The rival is always the first ghost.
     if (rivalEl && ch.passed.includes(0)) rivalSays(r.lines.passed, others[0] > 0.6);
     if (ch.passed.length) {
@@ -449,10 +469,9 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   const frame = (now: number): void => {
     const dt = now - lastFrame;
     lastFrame = now;
-    // All reads first, then all writes (see measure).
-    trackW = lanes.clientWidth - 14;
-    fx.resize();
-    measure();
+    // All reads first, then all writes (see measure). Before "Fly!" the launch moves my dragon
+    // about, so sizes are read every frame; in the race only when they may have changed.
+    if (!started || sizesStale || !sizeWatch || now - measuredAt > 1000) measure(now);
     if (started && !finished) {
       const t = now - raceStart;
       const mine = myProgress();
@@ -475,7 +494,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       }
       place(meEl, mine, dt);
       live?.report(mine, t);
-      if (placed && t > PLACES_FROM_MS) lookAtPlaces(now, mine);
+      if (placed && (placesOn ||= placesOpen(t, mine, others))) lookAtPlaces(now, mine);
       // Wings beat faster the faster you type.
       // A few steps only: each change restyles every shape of the dragon, so a smooth
       // change (a new value nearly every frame) made the browser redo it constantly.
@@ -485,8 +504,16 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       const line = `${Math.round(raceWpm(now))} WPM · ${pct(view.session.accuracy())} accuracy`;
       if (statsText.textContent !== line) statsText.textContent = line;
       bgOffset += (0.02 + view.session.rollingWpm(now) / 600) * dt;
-      const bg = `${(-bgOffset).toFixed(1)}px`;
-      for (const m of movers) m.style.setProperty('--bg', bg);
+      for (const m of movers) {
+        if (!m.tile) {
+          // Read once, at the first moving frame: the tile width and speed live in the CSS.
+          const cs = getComputedStyle(m.el);
+          m.tile = parseFloat(cs.getPropertyValue('--tile')) || 600;
+          m.rate = parseFloat(cs.getPropertyValue('--rate')) || 1;
+        }
+        const x = (-((bgOffset * m.rate) % m.tile)).toFixed(1);
+        if (x !== m.x) m.el.style.transform = `translate3d(${(m.x = x)}px, 0, 0)`;
+      }
       const wpmNow = view.session.rollingWpm(now);
       const speed = Math.min(1, wpmNow / 40).toFixed(2);
       if (speed !== shownSpeed) speedLines.style.setProperty('--speed', (shownSpeed = speed));
@@ -535,6 +562,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     const endAt = performance.now();
     const myMs = endAt - raceStart;
     finishMs = myMs;
+    // A pass made on the very last keys counts without waiting out its hold.
+    if (placesOn) stepPlaces(places, 1, others);
     const sum: SessionSummary = { ...view.session.summary(endAt), wpm: raceWpm(endAt), durationMs: myMs };
     // A ghost beats you only if it would have crossed the line first. ("Your best" is only a
     // marker on your own lane: losing to your own best never costs a place.)
@@ -546,6 +575,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     showPlace(placeNum, false);
     setMood(placeNum === 1 ? 'happy' : 'calm');
     statsText.textContent = `${Math.round(sum.wpm)} WPM · ${pct(sum.accuracy)} accuracy`;
+    // The egg meter counts the last key too (before the race is saved: it adds to the nest's warmth itself).
+    egg.update(view.session.correct);
     // A tap keyboard race switches to 'keyboard' if real keys were used, so records stay fair.
     const typedWith = view.input;
     const prevBest = isTouch(typedWith) ? p.totals.bestTouchWpm : p.totals.bestWpm;
@@ -579,7 +610,12 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     // Each ember is shown once: the champion bonus has its own card, so the Embers card leaves it out.
     const rivalBonus = reward.rivalFirstWin ? RIVAL_BONUS : 0;
     const rewards: RewardCard[] = [{ art: flameSvg(), title: 'Embers', value: reward.embers - rivalBonus, tone: 'ember' }];
-    if (reward.rivalFirstWin) rewards.push({ art: crownSvg(), title: `${r.name} beaten!`, value: 'Champion!', note: `+${RIVAL_BONUS} bonus embers`, tone: 'gold', rank: 9 });
+    // The crown and "Champion!" are for winning the race. Beating the rival from 2nd or 3rd
+    // earns the same bonus, said as what it is.
+    if (reward.rivalFirstWin) {
+      const won = placeNum === 1;
+      rewards.push({ art: won ? crownSvg() : medalSvg('silver', '⭐'), title: won ? `${r.name} beaten!` : `${ordinal(placeNum)} · You beat ${r.name}!`, value: won ? 'Champion!' : 'Rival beaten!', note: `+${RIVAL_BONUS} bonus embers`, tone: 'gold', rank: 9 });
+    }
     if (reward.warmthAdded && p.nest) {
       const ready = eggProgress(p) >= 1;
       rewards.push({ art: eggSvg(p.nest.tribe, eggProgress(p), p.nest.seed), title: ready ? 'Ready to hatch!' : 'Egg warmth', value: reward.warmthAdded, note: ready ? 'Tap 🐣 Hatch! below' : `${keysToHatch(p)} more ${keysToHatch(p) === 1 ? 'key' : 'keys'} to hatch`, tone: 'warm', slot: 'egg' });
@@ -666,6 +702,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
 
   return () => {
     stopLaunch();
+    sizeWatch?.disconnect();
     cancelAnimationFrame(raf);
     clearInterval(cd);
     clearTimeout(bubbleTimer);

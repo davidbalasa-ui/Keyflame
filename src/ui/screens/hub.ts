@@ -17,14 +17,13 @@ import { eggToBuy } from '../../game/collection';
 import { raceMap } from './race';
 import { seasonButton } from './seasonPage';
 import { wing } from './wing';
-import { openRiders } from './riders';
+import { offerKeepOnHome, openRiders } from './riders';
 import { riderLabel } from '../../game/wing';
-import { mathHome } from './math';
+import { mathHome, spellingHome } from '../lazyScreens';
 import { DRAGON_ICON, EGG_ICON, EMBER_ICON } from '../../game/art/icons';
 import { greetingFor } from '../../game/greeting';
 import { seasonAt } from '../../content/seasons';
 import { happyFor, petButton } from '../dragonPet';
-import { spellingHome } from './spelling';
 import { powerArt } from '../spellFx';
 import { growthMarkText } from '../drillParts';
 
@@ -93,7 +92,8 @@ export const hub = (root: HTMLElement): (() => void) => {
   const eggReady = !!p.nest && prog >= 1;
   const buyNow = eggToBuy(p);
 
-  const avatarArt = d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), 'home-avatar-art') : svg(eggSvg(p.nest?.tribe ?? 'emberback', prog, p.nest?.seed ?? 1), 'home-avatar-art egg');
+  // The small portrait wears the same Spelling powers (aura, rune marks) as the dragon in the cave.
+  const avatarArt = d ? svg(powerArt(d, dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars)), 'home-avatar-art') : svg(eggSvg(p.nest?.tribe ?? 'emberback', prog, p.nest?.seed ?? 1), 'home-avatar-art egg');
   const top = h(
     'header',
     { class: 'home-top' },
@@ -148,13 +148,14 @@ export const hub = (root: HTMLElement): (() => void) => {
       // A class or family: the wing page has the badge, its QR code and wing races.
       button(h('span', { class: 'chip-in' }, icon(DRAGON_ICON), p.classBadge ? `Wing #${p.classBadge}` : 'Join a wing'), () => (sfx.click(), go(wing)), 'hero-chip class-chip'),
       h('span', { class: 'hero-chip embers-chip', 'aria-label': `${p.embers} embers` }, icon(EMBER_ICON), h('span', { class: 'ember-count' }, String(p.embers))),
-      h('span', { class: 'hero-chip name-chip', 'aria-hidden': 'true' }, d ? d.name : heroLabel, d && growthMarkText(d) ? h('small', { class: 'growth-marks' }, growthMarkText(d)) : null),
+      h('span', { class: 'hero-chip name-chip', 'aria-hidden': 'true' }, h('span', { class: 'name-text' }, d ? d.name : heroLabel), d && growthMarkText(d) ? h('small', { class: 'growth-marks' }, growthMarkText(d)) : null),
       // The visible way into the nest. With a dragon to pet it is a button of its own; otherwise taps fall through to the cave.
       petting
         ? button(h('span', { class: 'chip-in' }, ...eggChip), openNest, 'hero-chip egg-chip tap' + (buyNow ? ' ready pulse' : ''), { 'aria-label': buyNow ? 'Get an egg' : 'Nest' })
         : h('span', { class: 'hero-chip egg-chip' + (eggReady || buyNow ? ' ready pulse' : ''), 'aria-hidden': 'true' }, ...eggChip),
       // A tapping finger until this rider has found the nest once.
-      (!p.nestSeen || eggReady || buyNow) ? h('span', { class: 'hero-hand' }, tapHand()) : null,
+      // (A ready egg already has its own finger on it: one hand, never two.)
+      ((!p.nestSeen && !eggReady) || buyNow) ? h('span', { class: 'hero-hand' }, tapHand()) : null,
     ),
   );
   if (dragonArt && bubble) {
@@ -173,7 +174,7 @@ export const hub = (root: HTMLElement): (() => void) => {
     dailyDone ? 'div' : 'button',
     dailyDone ? { class: 'daily-card done', role: 'status' } : { class: 'daily-card go', type: 'button', onclick: dailyGo, 'aria-label': `Daily flight: ${daily.races} of ${DAILY_RACES} races or 1 ${nextLesson ? 'lesson' : 'word challenge'}. ${nextLesson ? 'Start a lesson' : challenge ? 'Start a word challenge' : 'Choose a race'}` },
     h('span', { class: 'daily-icon', 'aria-hidden': 'true', html: WING }),
-    h('span', { class: 'daily-text' }, h('strong', {}, 'Daily flight'), h('small', {}, dailyDone ? 'Done! See you tomorrow' : `${daily.races}/${DAILY_RACES} races or 1 ${nextLesson ? 'lesson' : 'word challenge'}`)),
+    h('span', { class: 'daily-text' }, h('strong', {}, 'Daily flight'), h('small', {}, dailyDone ? 'Done! Keep flying' : `${daily.races}/${DAILY_RACES} races or 1 ${nextLesson ? 'lesson' : 'word challenge'}`)),
     h('span', { class: 'daily-track', 'aria-hidden': 'true' }, ...dots),
     dailyDone ? h('span', { class: 'daily-end', 'aria-hidden': 'true' }, '✓') : h('span', { class: 'daily-go', 'aria-hidden': 'true' }, nextLesson ? '▶ Lesson' : challenge ? '▶ Words' : '▶ Race'),
   );
@@ -226,7 +227,7 @@ export const hub = (root: HTMLElement): (() => void) => {
       ),
     );
     root.append(modal);
-  }
+  } else offerKeepOnHome(root);
   return () => {
     stopTabs();
     document.body.classList.remove('hub-fit');

@@ -9,55 +9,12 @@ import { mathSpellingPanel } from '../teacherMath';
 import { stickyPanel } from '../teacherSticky';
 import { checkinsPanel } from '../teacherCheckins';
 import { button, h, pct } from '../dom';
+import { MAX_NAME, readRetired, readRoster, writeRetired, writeRoster, type Roster } from '../rosterStore';
 import { badgeWord } from '../../game/badgeWord';
 import { joinLink } from '../../game/wing';
 import { badgeQr } from '../qr';
 
-const ROSTER_KEY = 'keyflame-teacher-roster';
-const MAX_NAME = 40;
-
-/** Badge number -> the teacher's name for that student. */
-export type Roster = Record<number, string>;
-
-export function readRoster(): Roster {
-  try {
-    const raw = JSON.parse(localStorage.getItem(ROSTER_KEY) ?? '{}') as unknown;
-    if (!raw || typeof raw !== 'object') return {};
-    const out: Roster = {};
-    for (const [k, v] of Object.entries(raw)) if (Number(k) >= 1 && Number(k) <= 99 && typeof v === 'string') out[Number(k)] = v;
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-export function writeRoster(r: Roster): void {
-  try {
-    localStorage.setItem(ROSTER_KEY, JSON.stringify(r));
-  } catch {
-    // Private browsing: names last until the page closes.
-  }
-}
-
-const RETIRED_KEY = 'keyflame-teacher-retired';
-
-/** Badge numbers of deleted students. They are never handed out again, so old results and sheets can't mix up. */
-export function readRetired(): number[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(RETIRED_KEY) ?? '[]') as unknown;
-    return Array.isArray(raw) ? raw.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 99) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function writeRetired(list: number[]): void {
-  try {
-    localStorage.setItem(RETIRED_KEY, JSON.stringify([...new Set(list)].sort((a, b) => a - b)));
-  } catch {
-    // Private browsing.
-  }
-}
+export { readBackupFile, readRetired, readRoster, writeRetired, writeRoster, type Roster } from '../rosterStore';
 
 function setStudent(badge: number, name: string): void {
   const r = readRoster();
@@ -443,18 +400,6 @@ export function saveBackupFile(t: TeacherClass): void {
   download(`keyflame-class-${t.code}-backup.json`, JSON.stringify(b, null, 1), 'application/json');
 }
 
-export function readBackupFile(text: string): { code: string; key: string; roster: Roster; retired: number[] } | null {
-  try {
-    const b = JSON.parse(text) as Partial<BackupFile>;
-    if (b.keyflame !== 'teacher-backup' || typeof b.code !== 'string' || !/^[A-Z]{6}$/.test(b.code) || typeof b.key !== 'string') return null;
-    const roster: Roster = {};
-    for (const [k, v] of Object.entries(b.roster ?? {})) if (Number(k) >= 1 && Number(k) <= 99 && typeof v === 'string') roster[Number(k)] = v.slice(0, MAX_NAME);
-    const retired = Array.isArray(b.retired) ? b.retired.filter((n) => Number.isInteger(n) && n >= 1 && n <= 99) : [];
-    return { code: b.code, key: b.key, roster, retired };
-  } catch {
-    return null;
-  }
-}
 
 /** The Progress tab. Refreshes itself every half minute while it is showing. */
 export function progressPanel(t: TeacherClass, rosterChanged: () => void): { el: HTMLElement; refresh: () => void; stop: () => void } {

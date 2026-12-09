@@ -3,7 +3,7 @@ import { EGG_SEAM, GROWTH, HATCH_TAPS, NAME_ENDS, NAME_STARTS, TRIBES, dragonSvg
 import { EGG_PRICE, buyEgg, canBuyEgg, claimSets, eggShop, foundLooks, lookKey } from '../../game/collection';
 import { codex, codexLook } from './codex';
 import { isStarglint, type OwnedDragon, type Profile } from '../../save/store';
-import { courseUnlocked, kindName, perkText, EVOLVE_XP, MAXED_EMBERS, MAX_STARS, MILESTONES, STAR_NAMES, milestoneText, WARM_PRICE, WARM_SHARE, activeDragon, canWarmWithEmbers, eggProgress, hatchNest, randomDragonName, basketGroups, swapNestEgg, warmWithEmbers, nearestFreeEgg, keysToHatch } from '../../game/progress';
+import { courseUnlocked, kindName, perkText, EVOLVE_XP, MAXED_EMBERS, MAX_STARS, MILESTONES, STAR_NAMES, milestoneText, WARM_PRICE, WARM_SHARE, activeDragon, canWarmWithEmbers, offersWarmth, eggProgress, hatchNest, randomDragonName, basketGroups, swapNestEgg, warmWithEmbers, nearestFreeEgg, keysToHatch } from '../../game/progress';
 import { UNITS } from '../../content/lessons';
 import { lessons } from './lessons';
 import { go, persist, profile } from '../app';
@@ -157,13 +157,14 @@ export const nest = (root: HTMLElement): (() => void) => {
               'div',
               { class: 'row center' },
               button('▶ Race to hatch', () => go(nextHatchRace()), 'btn big glow-btn'),
-              button(h('span', {}, icon(EMBER_ICON), ` +${Math.round(WARM_SHARE * 100)}% warmth · ${WARM_PRICE}`), () => {
+              // Nearly hatched: only the race button, so embers are not spent on a few keys.
+              !offersWarmth(p) ? null : button(h('span', {}, icon(EMBER_ICON), ` +${Math.round(WARM_SHARE * 100)}% warmth · ${WARM_PRICE}`), () => {
                 if (!warmWithEmbers(p)) return;
                 sfx.coin();
                 persist();
                 go(nest);
               }, 'btn ghost', canWarmWithEmbers(p) ? { title: `Use ${WARM_PRICE} embers to add ${Math.round(WARM_SHARE * 100)}% warmth` } : { disabled: true, title: `Costs ${WARM_PRICE} embers` }),
-              canWarmWithEmbers(p) ? null : h('small', { class: 'warm-need' }, `Need ${Math.max(1, WARM_PRICE - p.embers)} more 🔥`),
+              canWarmWithEmbers(p) || !offersWarmth(p) ? null : h('small', { class: 'warm-need' }, `Need ${Math.max(1, WARM_PRICE - p.embers)} more 🔥`),
             ),
       )
     : emptyNest();

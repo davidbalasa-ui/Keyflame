@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canBuyEgg } from '../src/game/collection';
 import { MARKINGS, TRIBES, dragonSvg } from '../src/game/dragons';
-import { EVOLVE_XP, MAXED_EMBERS, MAX_STARS, WARM_PRICE, eggProgress, hatchNest, lookHolder, tribeMaxed, warmWithEmbers } from '../src/game/progress';
+import { EVOLVE_XP, MAXED_EMBERS, MAX_STARS, WARM_PRICE, eggProgress, hatchNest, keysToHatch, lookHolder, offersWarmth, tribeMaxed, warmWithEmbers } from '../src/game/progress';
 import { createProfile, normalizeProfile, type OwnedDragon, type Profile } from '../src/save/store';
 
 // Before seasons start, so no season colors are rolled.
@@ -92,5 +92,16 @@ describe('ember warming', () => {
     p.nest.warmth = 0;
     p.embers = WARM_PRICE - 1;
     expect(warmWithEmbers(p)).toBe(false);
+  });
+
+  it('is not offered to an egg that is nearly hatched, so embers are not wasted on a few keys', () => {
+    const p = createProfile('Brave Comet');
+    p.nest = { tribe: 'tidefin', warmth: 0, seed: 1 };
+    expect(offersWarmth(p)).toBe(true);
+    const need = keysToHatch(p);
+    p.nest.warmth = Math.floor(need * 0.89);
+    expect(offersWarmth(p)).toBe(true);
+    p.nest.warmth = Math.ceil(need * 0.9);
+    expect(offersWarmth(p)).toBe(false);
   });
 });

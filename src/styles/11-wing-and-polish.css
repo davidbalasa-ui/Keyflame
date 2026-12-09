@@ -124,6 +124,8 @@ body.reduced-motion .aerie-back .cel-glow, body.reduced-motion .aerie-back .twin
 /* Stars never get cut off: the name shortens first. */
 .dc-name-wrap { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .dc-stars { flex-shrink: 0; white-space: nowrap; letter-spacing: -0.08em; }
+/* Two cards across on a phone: a tighter chip so a long name like Zephyrspark shows whole. */
+@media (max-width: 480px) { .dragon-card .dc-rename { padding: 6px 9px; gap: 4px; font-size: 0.92rem; } }
 .modal.rename .name-pickers { margin: 8px 0 16px; }
 body.reduced-motion .tap-hand, body.reduced-motion .ready-ring, body.reduced-motion .glow-btn, body.reduced-motion .up-arrow { animation: none; }
 .fine.warn { color: var(--gold); }
@@ -401,4 +403,9 @@ body.reduced-motion .hatch-ring { display: none; }
   .nest-hero > .nest-keys { margin: 0; }
   .nest-hero > .row { margin-top: 10px; }
   .nest-hero > .row .btn.big { padding-top: 10px; padding-bottom: 10px; }
+}
+/* Four result tiles on a phone sit two and two, never three with one left alone below. */
+@media (max-width: 480px) {
+  .lesson-result:not(.result-math):not(.rt-result) .lr-card:first-child:nth-last-child(4),
+  .lesson-result:not(.result-math):not(.rt-result) .lr-card:first-child:nth-last-child(4) ~ .lr-card { flex-basis: 40%; }
 }

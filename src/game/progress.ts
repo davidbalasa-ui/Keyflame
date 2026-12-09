@@ -459,6 +459,10 @@ export const WARM_PRICE = 100;
 /** Share of a whole egg that one ember warming adds. */
 export const WARM_SHARE = 0.25;
 
+/** The nest stops offering ember warming from here: an egg a few keys from hatching would waste the embers. */
+export const WARM_OFFER_BELOW = 0.9;
+export const offersWarmth = (p: Profile): boolean => !!p.nest && eggProgress(p) < WARM_OFFER_BELOW;
+
 export function canWarmWithEmbers(p: Profile): boolean {
   return !!p.nest && eggProgress(p) < 1 && p.embers >= WARM_PRICE;
 }

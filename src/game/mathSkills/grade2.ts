@@ -1,6 +1,6 @@
 // Grade 2 skills: adding and taking away to 1000, place value, time, coins, arrays, graphs.
 
-import { choice, columnSteps, int, pick, show } from './num';
+import { choice, columnSteps, count, int, pick, show } from './num';
 import type { MathSkill, Problem } from './types';
 
 const num = (value: number, steps: string[], text: string, big?: string, extra: Partial<Problem> = {}): Problem => ({
@@ -93,10 +93,10 @@ export const GRADE2: MathSkill[] = [
       const t = int(r, 0, 9);
       const o = int(r, 0, 9);
       const n = h * 100 + t * 10 + o;
-      if (lv === 0) return num(n, [`${h} hundreds = ${h * 100}, ${t} tens = ${t * 10}, ${o} ones = ${o}.`, `${h * 100} + ${t * 10} + ${o} = ${n}`], 'What number do the blocks show?', undefined, { visual: { kind: 'blocks', hundreds: h, tens: t, ones: o } });
+      if (lv === 0) return num(n, [`${count(h, 'hundred')} = ${h * 100}, ${count(t, 'ten')} = ${t * 10}, ${count(o, 'one')} = ${o}.`, `${h * 100} + ${t * 10} + ${o} = ${n}`], 'What number do the blocks show?', undefined, { visual: { kind: 'blocks', hundreds: h, tens: t, ones: o } });
       const place = pick(r, ['hundreds', 'tens', 'ones'] as const);
       const digit = place === 'hundreds' ? h : place === 'tens' ? t : o;
-      return num(digit, [`${n}: ${h} hundreds, ${t} tens, ${o} ones.`, `${digit}`], `What digit is in the ${place} place?`, show(n));
+      return num(digit, [`${n}: ${count(h, 'hundred')}, ${count(t, 'ten')}, ${count(o, 'one')}.`, `${digit}`], `What digit is in the ${place} place?`, show(n));
     },
   },
   {
@@ -134,7 +134,7 @@ export const GRADE2: MathSkill[] = [
       const m = lv === 0 ? pick(r, [0, 30]) : 5 * int(r, 0, 11);
       const t = `${h}:${String(m).padStart(2, '0')}`;
       const wrong = [`${(h % 12) + 1}:${String(m).padStart(2, '0')}`, `${h}:${String((m + 15) % 60).padStart(2, '0')}`, `${m / 5 || 12}:${String(h * 5 % 60).padStart(2, '0')}`];
-      return { text: 'What time does the clock show?', visual: { kind: 'clock', h, m }, answer: choice(r, t, wrong), steps: [`The short hand points to the hour: ${h}.`, `The long hand: count by 5s to ${m} minutes.`, t] };
+      return { text: 'What time does the clock show?', visual: { kind: 'clock', h, m }, answer: choice(r, t, wrong), steps: [`The short hand points to the hour: ${h}.`, m === 0 ? 'The long hand points straight up to 12: 0 minutes.' : `The long hand: count by 5s to ${m} minutes.`, t] };
     },
   },
   {

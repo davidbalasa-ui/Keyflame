@@ -107,3 +107,5 @@
 
 /* The Keep me sheet: a hatched dragon shows bigger than an egg does. */
 .keep-sheet .modal-egg:not(.egg) { width: 150px; }
+/* A guest's dragon from an earlier visit: whoever holds the device now can start fresh. */
+.keep-sheet .keep-not-mine { display: block; min-height: 44px; margin: 8px auto 0; }

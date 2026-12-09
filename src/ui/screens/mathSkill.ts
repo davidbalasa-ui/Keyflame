@@ -14,7 +14,7 @@ import { drillPoints, recordDrill } from '../../game/progress';
 import { go, persist, profile } from '../app';
 import { button, h, keepFocus, replay, svg } from '../dom';
 import { drillResult, drillState, growthMeter } from '../drillParts';
-import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
+import { answerArea, padKey, problemCard, type AnswerArea, fitCard } from '../mathAnswer';
 import { sfx } from '../sound';
 import { canSpeak, hush, speak } from '../speech';
 import { speakMath, speakSteps } from '../../game/mathSpeech';
@@ -32,12 +32,12 @@ export function skillRecord(skillId: string): SkillRecord {
   return (all[skillId] ??= newRecord());
 }
 
-/** The SmartScore dial: a number and a bar with the Challenge Zone marked. */
+/** The score dial (SmartScore; kids just see "Score"): a number and a bar with a star at the end, the tricky zone (90+) marked. */
 export function scoreBar(score: number): { el: HTMLElement; set: (s: number, delta?: number) => void } {
   const num = h('strong', { class: 'ss-num' });
   const fill = h('span', { class: 'ss-fill' });
   const pill = h('span', { class: 'ss-delta', 'aria-hidden': 'true' });
-  const el = h('div', { class: 'smartscore', role: 'status' }, h('small', { class: 'ss-label' }, 'SmartScore'), num, h('span', { class: 'ss-bar', 'aria-hidden': 'true' }, fill, h('span', { class: 'ss-zone' })), pill);
+  const el = h('div', { class: 'smartscore', role: 'status' }, h('small', { class: 'ss-label' }, 'Score'), num, h('span', { class: 'ss-bar', 'aria-hidden': 'true' }, fill, h('span', { class: 'ss-zone' })), h('span', { class: 'ss-star', 'aria-hidden': 'true' }, '⭐'), pill);
   const set = (s: number, delta = 0): void => {
     if (delta) {
       // A quick +10 or −4 shows how far one answer moved the score.
@@ -49,7 +49,7 @@ export function scoreBar(score: number): { el: HTMLElement; set: (s: number, del
     fill.style.width = `${s}%`;
     el.classList.toggle('zone', s >= CHALLENGE);
     el.classList.toggle('done', s >= MASTERED);
-    el.setAttribute('aria-label', `SmartScore ${s} of 100`);
+    el.setAttribute('aria-label', s >= MASTERED ? 'Score 100. Star earned' : `Score ${s} of 100`);
   };
   set(score);
   return { el, set };
@@ -168,6 +168,9 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     hintLine.textContent = `💡 ${problem.steps[0]}`;
     hintLine.hidden = false;
     hintBtn.hidden = true;
+    // The hint must be seen: make room for it, and bring it into view if the card still scrolls.
+    fitCard(cardHost);
+    hintLine.scrollIntoView({ block: 'nearest' });
   };
   const padHost = h('div', { class: 'mp-pad-host' });
   const howTo = h('div', { class: 'mp-howto', hidden: true, 'aria-live': 'polite' });
@@ -305,6 +308,7 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     padHost.parentElement?.classList.remove('tools-open');
     toolsBtn.setAttribute('aria-pressed', 'false');
     toolsBtn.hidden = !toolsFor();
+    fitCard(cardHost);
     cardHost.scrollTop = 0;
     drawHear();
     keepFocus(cardHost);

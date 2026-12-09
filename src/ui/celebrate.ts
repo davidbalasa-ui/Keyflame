@@ -18,7 +18,7 @@ export interface RewardCard {
   tone?: 'ember' | 'warm' | 'gold' | 'egg' | 'grow';
   /** The egg's own card (warmth, ready to hatch): it always keeps its place on the results. */
   slot?: 'egg';
-  /** How big a moment this is. The biggest one is shown; the others fold behind "+N more". */
+  /** How big a moment this is. The biggest one is shown; the others fold behind "+N rewards". */
   rank?: number;
 }
 
@@ -26,7 +26,7 @@ export interface RewardCard {
 export const MAX_REWARDS = 3;
 
 /**
- * Which reward cards to show right away and which to fold behind "+N more": the first card
+ * Which reward cards to show right away and which to fold behind "+N rewards": the first card
  * (embers), the egg's card, and the biggest of the rest. Nothing is ever dropped.
  */
 export function pickRewards<T extends { slot?: 'egg'; rank?: number }>(rewards: T[]): { shown: T[]; more: T[] } {
@@ -239,12 +239,14 @@ export function celebration(info: CelebrationInfo): HTMLElement {
   const foldedCards = cards.filter((c) => c.folded);
   // The rest of the rewards wait behind one small button, so the card stays short.
   const moreBtn = foldedCards.length
-    ? button(`+${foldedCards.length} more`, () => {
+    ? button(`+${foldedCards.length} ${foldedCards.length === 1 ? 'reward' : 'rewards'}`, () => {
         for (const c of foldedCards) {
           c.card.classList.add('in');
           if (typeof c.reward.value === 'number') c.valueEl.textContent = `${c.reward.prefix ?? '+'}${c.reward.value}`;
         }
         moreBtn!.replaceWith(...foldedCards.map((c) => c.card));
+        // The cards that just opened show whole, above the button bar.
+        showAboveBar(foldedCards[foldedCards.length - 1].card);
       }, 'btn ghost small cel-more')
     : null;
 

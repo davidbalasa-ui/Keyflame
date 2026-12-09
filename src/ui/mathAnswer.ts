@@ -12,11 +12,31 @@ import { sfx } from './sound';
 export function problemCard(p: Problem, cls = ''): HTMLElement {
   return h(
     'div',
-    { class: `mp-card ${cls}` },
+    { class: `mp-card ${cls}`, tabindex: '0', role: 'group', 'aria-label': 'Question' },
     h('p', { class: 'mp-text' }, p.text),
     p.big ? h('div', { class: 'mp-big' }, ...p.big.split('\n').map((line) => h('div', {}, line))) : null,
-    p.visual ? svg(visualSvg(p.visual), 'mp-visual') : null,
+    p.visual ? svg(visualSvg(p.visual), `mp-visual mv-${p.visual.kind}`) : null,
   );
+}
+
+/**
+ * Keeps the whole question in view on a small screen. In practice the hint and the answer box
+ * always show; the question (words and picture) takes the room that is left. When that is too
+ * little, the picture shrinks until it fits. It never shrinks past what a kid can still read
+ * (graphs and grids have small numbers): then the question scrolls inside its card instead.
+ * Call it after the card's content changes (a new problem, a hint, a note under the answer).
+ */
+export function fitCard(host: HTMLElement): void {
+  // Not on the page yet (the first problem is drawn before the screen is added): fit once it is.
+  if (!host.isConnected) return void requestAnimationFrame(() => host.isConnected && fitCard(host));
+  const card = host.querySelector<HTMLElement>('.mp-card');
+  const v = card?.querySelector<HTMLElement>(':scope > .mp-visual');
+  if (!card || !v) return;
+  v.style.maxHeight = '';
+  const over = Math.max(host.scrollHeight - host.clientHeight, card.scrollHeight - card.clientHeight);
+  const least = /mv-(bars|grid)\b/.test(v.className) ? 140 : /mv-(clock|numberLine)\b/.test(v.className) ? 96 : 120;
+  if (over > 0) v.style.maxHeight = `${Math.max(least, Math.floor(v.getBoundingClientRect().height - over))}px`;
+  card.scrollTop = 0;
 }
 
 const pretty = (t: string): string => t.replace(/-/g, '−').replace(/,/g, ', ');
@@ -96,8 +116,12 @@ export function answerArea(p: Problem, onAnswer: (right: boolean, given: string)
     [n('7'), n('8'), n('9')],
     [{ k: 'back', label: '⌫', cls: 'tp-back', aria: 'Delete' }, n('0'), { k: 'enter', label: '✓', cls: 'tp-enter', aria: 'Check' }],
   ];
-  if (extras.length) rows.splice(3, 0, extras.map((k) => ({ k, label: labels[k], cls: 'tp-extra', aria: names[k] })));
-  const pad = tapPad(rows, (k) => void press(k), `number-pad math-pad${extras.length ? ' has-extras' : ''}`);
+  const extraKeys = extras.map((k) => ({ k, label: labels[k], cls: 'tp-extra', aria: names[k] }));
+  // One extra key (a/b, point, minus or comma) sits beside 0, so the pad keeps four rows and the
+  // question keeps its room on a phone. Two or more get a row of their own.
+  if (extraKeys.length === 1) rows[3].splice(2, 0, extraKeys[0]);
+  else if (extraKeys.length) rows.splice(3, 0, extraKeys);
+  const pad = tapPad(rows, (k) => void press(k), `number-pad math-pad${extraKeys.length > 1 ? ' has-extras' : extraKeys.length ? ' has-extra' : ''}`);
   return {
     display,
     pad,

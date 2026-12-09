@@ -11,6 +11,7 @@ import { feedbackPage } from './feedbackPage';
 import { withTabs } from '../tabBar';
 import { chooseSimpleArt, simpleArtOn } from '../artSpeed';
 import { riderLabel } from '../../game/wing';
+import { recoverSection } from '../rescueSave';
 
 type BoolSetting = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
 
@@ -96,7 +97,7 @@ export const settings = (root: HTMLElement): (() => void) => {
         'section',
         {},
         h('h2', {}, 'Backup'),
-        h('p', {}, isGuest() ? 'You’re playing as a guest, so your dragons last until this tab closes. Tap your picture on Home and pick Keep me to save them.' : 'Your progress is saved on this device only. Make a backup code to move it to another device, or to keep it safe if the browser is cleared.'),
+        h('p', {}, isGuest() ? 'You’re playing as a guest. Your dragons stay on this device once one has hatched. Tap your picture on Home and pick Keep me to name your rider.' : 'Your progress is saved on this device only. Make a backup code to move it to another device, or to keep it safe if the browser is cleared.'),
         !isGuest() && isAppleTouch() && !isInstalled() ? h('p', { class: 'fine warn' }, 'Safari clears saves after a week away. Add Keyflame to your Home Screen to keep them.') : '',
         button('Make a backup code', () => {
           code.value = exportBackupCode(p);
@@ -128,6 +129,7 @@ export const settings = (root: HTMLElement): (() => void) => {
         h('div', { class: 'row' }, button('Restore from a backup', () => root.append(parentGate(() => restore(root))), 'btn ghost')),
       ),
       offlineSection(),
+      recoverSection((then) => root.append(parentGate(then)), () => go(settings)),
       h(
         'section',
         {},

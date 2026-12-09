@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LADDER, PLACEMENT_SIZE, TOP, gradeAt, justAnswer, justPick, levelAt, newClimb, placementAnswer, placementDone, placementPick, placementResult, startPlacement, START_CHIPS } from '../src/game/mathClimb';
+import { GENTLE_FIRST, GENTLE_SKILLS, PLAIN_FIRST, answerFormats, gentleCap, isGentle, LADDER, PLACEMENT_SIZE, TOP, gradeAt, justAnswer, justPick, levelAt, newClimb, placementAnswer, placementDone, placementPick, placementResult, startPlacement, START_CHIPS } from '../src/game/mathClimb';
 import { SKILLS } from '../src/game/mathSkills/catalog';
 import type { SkillRecord } from '../src/game/smartScore';
 
@@ -37,8 +37,10 @@ describe('Just Play warm-up', () => {
     while (!placementDone(pl)) {
       const at = pl.x;
       const { skill, level } = placementPick(pl, rand);
-      expect(skill.grade).toBe(gradeAt(at));
-      expect(level).toBe(levelAt(at));
+      if (n >= GENTLE_FIRST) {
+        expect(skill.grade).toBe(gradeAt(at));
+        expect(level).toBe(levelAt(at));
+      }
       expect(seen.has(skill.id)).toBe(false);
       seen.add(skill.id);
       placementAnswer(pl, n % 2 === 0);
@@ -50,6 +52,7 @@ describe('Just Play warm-up', () => {
   it('gets harder after a right answer and easier after a wrong one', () => {
     const pl = startPlacement('4');
     const x0 = pl.x;
+    pl.n = GENTLE_FIRST;
     placementAnswer(pl, true);
     expect(pl.x).toBeGreaterThan(x0);
     const x1 = pl.x;
@@ -70,6 +73,84 @@ describe('Just Play warm-up', () => {
   it('all right climbs high, all wrong starts at the bottom', () => {
     expect(place('3', TOP)).toBeGreaterThanOrEqual(TOP - 2);
     expect(place('6', -1)).toBe(0);
+  });
+});
+
+describe('Just Play warm-up: a gentle start for every grade chip', () => {
+  const gradeIndex = (x: number): number => Math.floor(x / 3);
+
+  it('the easy-win skills exist, in grades 2 to 8', () => {
+    for (const [g, ids] of Object.entries(GENTLE_SKILLS)) {
+      expect(ids.length).toBeGreaterThanOrEqual(GENTLE_FIRST);
+      for (const id of ids) expect(SKILLS.find((s) => s.id === id)?.grade).toBe(g);
+    }
+  });
+
+  for (const chip of START_CHIPS) {
+    it(`chip ${chip.label}: the first two are whole-number easy wins from the grade below (or Grade 2's start)`, () => {
+      const from = LADDER[Math.max(0, gradeIndex(chip.x) - 1)];
+      for (let seed = 1; seed <= 60; seed++) {
+        const rand = seeded(seed);
+        const pl = startPlacement(chip.id);
+        const ids: string[] = [];
+        for (let i = 0; i < GENTLE_FIRST; i++) {
+          const q = placementPick(pl, rand);
+          expect(q.skill.grade).toBe(from);
+          expect(LADDER.indexOf(q.skill.grade)).toBeLessThanOrEqual(gradeIndex(chip.x));
+          expect(q.level).toBe(0);
+          expect(isGentle(q.problem, gentleCap(from)), `${q.skill.id}: ${q.problem.text} ${q.problem.big ?? ''}`).toBe(true);
+          expect(q.intro).toEqual([]);
+          ids.push(q.skill.id);
+          placementAnswer(pl, true);
+        }
+        expect(new Set(ids).size).toBe(GENTLE_FIRST);
+        // Two easy wins do not move the start; the climb begins on the chip grade's starting problems.
+        expect(pl.x).toBe(gradeIndex(chip.x) * 3);
+        const q3 = placementPick(pl, rand);
+        expect(q3.skill.grade).toBe(LADDER[gradeIndex(chip.x)]);
+        expect(q3.level).toBe(0);
+      }
+    });
+
+    it(`chip ${chip.label}: whole numbers or taps for the first four, and every new answer format is shown first`, () => {
+      for (let seed = 1; seed <= 60; seed++) {
+        const rand = seeded(seed * 7);
+        const pl = startPlacement(chip.id);
+        const shown = new Set<string>();
+        let n = 0;
+        while (!placementDone(pl)) {
+          const at = pl.x;
+          const q = placementPick(pl, rand);
+          const formats = answerFormats(q.problem);
+          if (n < PLAIN_FIRST) expect(formats, `${q.skill.id} as question ${n + 1}`).toEqual([]);
+          // A format never seen in this warm-up comes with its how-to-type line; a seen one does not repeat it.
+          expect(q.intro).toEqual(formats.filter((f) => !shown.has(f)));
+          for (const f of formats) shown.add(f);
+          // Typed fractions only where the grade at that step teaches fractions.
+          if (formats.includes('frac')) expect(SKILLS.some((s) => s.grade === gradeAt(at) && (s.strand === 'Fractions' || s.id === q.skill.id))).toBe(true), expect(q.skill.grade).not.toBe('2');
+          placementAnswer(pl, (seed + n) % 3 !== 0);
+          n++;
+        }
+        expect(n).toBe(PLACEMENT_SIZE);
+      }
+    });
+  }
+
+  it('a miss on an easy win only starts the climb one step lower', () => {
+    const pl = startPlacement('3');
+    placementAnswer(pl, false);
+    placementAnswer(pl, true);
+    expect(pl.x).toBe(2);
+    expect(pl.flipped).toBe(false);
+  });
+
+  it('a Grade 2 kid never opens with three-digit sums', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const pl = startPlacement('2');
+      const q = placementPick(pl, seeded(seed));
+      expect(q.skill.grade).toBe('2');
+      expect((`${q.problem.text} ${q.problem.big ?? ''}`.match(/\d+/g) ?? []).every((d) => Number(d) <= 60)).toBe(true);
+    }
   });
 });
 
