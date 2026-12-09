@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex" />
 <meta name="theme-color" content="#1b1536" />
 <title>Page not found: Keyflame</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23241c47%22/%3E%3Cpath d=%22M32 8c6 10 16 16 16 30a16 16 0 0 1-32 0c0-8 4-12 7-16 1 6 4 8 6 8-2-8 0-15 3-22z%22 fill=%22%23ff7a1a%22/%3E%3C/svg%3E" />
 <style>
   html, body { height: 100%; }
   body { font-family: system-ui, sans-serif; margin: 0; padding: 24px 16px; box-sizing: border-box; line-height: 1.5; background: #1b1536; color: #fdf8ff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
@@ -31,10 +31,14 @@
 <script>
   // A near miss goes to the page it meant: /math/privacy.html, /Math, /spell and so on.
   (function () {
-    var path = location.pathname.toLowerCase();
+    // On a project address (name.github.io/keyflame/) the game lives one folder down.
+    var base = /\.github\.io$/.test(location.hostname) ? '/' + location.pathname.split('/')[1] : '';
+    var links = { home: '/', math: '/math/', spelling: '/spelling/' };
+    for (var id in links) document.getElementById(id).setAttribute('href', base + links[id]);
+    var path = location.pathname.slice(base.length).toLowerCase();
     var file = /(privacy|terms)(\.html)?\/?$/.exec(path);
     var to = file ? '/' + file[1] + '.html' : /^\/(math|maths)\/?$/.test(path) ? '/math/' : /^\/(spelling|spell)\/?$/.test(path) ? '/spelling/' : /^\/tour\/?$/.test(path) ? '/tour/' : '';
-    if (to && to !== location.pathname) location.replace(to + location.hash);
+    if (to && base + to !== location.pathname) location.replace(base + to + location.hash);
   })();
 </script>
 </body>

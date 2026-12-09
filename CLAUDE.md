@@ -27,7 +27,7 @@ Classroom/feedback/usage use Supabase (`supabase/migrations/`, applied on push t
   - logic: `npx vitest run tests/<area>.test.ts` (whole suite `npm test`, about 20 s)
   - layout/CSS: `npm run build && npm run check:overflow` (3 min) or `check:nav` (1 min)
   - kid flows (lessons, races, hatch): `check:flows` (1 min); typing feel: `check:typing`
-  - classroom: `check:classroom`; sounds: `check:sounds`; a11y: `check:a11y` (needs `npm i --no-save playwright axe-core`)
+  - classroom: `check:classroom`; sounds: `check:sounds`; a11y: `check:a11y` (needs `npm i --no-save playwright axe-core`); offline, deploy, 404, share tags: `check:offline` (20 s; `OLD_DIST=<older build>` adds the deploy run)
   - CI runs all of them in Chromium and WebKit on every PR, so a local run of the one that matters is enough.
 - Screenshots: take only the screens the change touches, at the sizes it affects, at deviceScaleFactor 1 when only you look at them. Don't view a full capture set. Keep shots out of git (`review-shots/` is ignored); put files for David or Astra in project files.
 - Astra (Agent Bridge) review: only for new screens or features, with 3 to 6 screenshots of what changed. Batch small fixes into one review; don't queue one per fix.
