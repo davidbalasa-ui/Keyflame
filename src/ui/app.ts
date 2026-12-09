@@ -1,6 +1,6 @@
 // App state and screen switching.
 
-import { LS_KEY, MAX_PROFILES, loadedSaveStamp, saveStampOf, NAME_ADJECTIVES, NAME_NOUNS, createProfile, loadSave, normalizeProfile, writeSave, type InputMode, type Profile, type SaveData } from '../save/store';
+import { LS_KEY, MAX_PROFILES, loadedSaveStamp, saveStampOf, NAME_ADJECTIVES, NAME_NOUNS, createProfile, loadSave, normalizeProfile, onLateSave, writeSave, type InputMode, type Profile, type SaveData } from '../save/store';
 import { setSoundEnabled, wireAudioUnlock } from './sound';
 import { grantSupporter } from '../game/supporter';
 import { countUsage } from './usage';
@@ -22,7 +22,26 @@ let state: AppState;
 /** Minutes of play before the game suggests a break. */
 export const BREAK_AFTER_MIN = 20;
 
+/**
+ * The device's database answered only after the game had started without its save (Safari can
+ * take that long). Its riders join this visit instead of being written over by it.
+ */
+function adoptLateSave(late: SaveData): void {
+  if (!state || stale) return;
+  const here = new Set(state.save.profiles.map((p) => p.id));
+  const back = late.profiles.filter((p) => !here.has(p.id)).slice(0, MAX_PROFILES - state.save.profiles.length);
+  if (!back.length) return;
+  state.save.profiles.push(...back);
+  // A guest still on a home screen has nothing to lose: open again as the rider who played last.
+  const atRest = isGuest() && !!state.root.querySelector('.hub.home, .math-home, .spell-home');
+  if (atRest && back.some((p) => p.id === late.activeId)) {
+    state.save.activeId = late.activeId;
+    void persistNow().then(() => location.reload());
+  } else void persistNow();
+}
+
 export async function startApp(root: HTMLElement, first: Screen): Promise<void> {
+  onLateSave(adoptLateSave);
   state = { save: await loadSave(), root, cleanup: null, sessionStart: Date.now(), breakShown: false, guest: null };
   const visit = readGuest();
   state.guest = visit?.guest ?? null;

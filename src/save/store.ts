@@ -509,6 +509,11 @@ function inTime<T>(work: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+/** Drops the open connection, so the next read or write opens a new one (tests swap the database). */
+export function forgetDb(): void {
+  dbOpen = null;
+}
+
 async function idbGet(): Promise<unknown> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
@@ -520,12 +525,23 @@ async function idbGet(): Promise<unknown> {
   });
 }
 
-async function idbPut(value: SaveData): Promise<void> {
+/**
+ * Writes the save. Answers with the copy it wrote over when that copy is newer than
+ * `known` (a save this page never saw: another tab's, or one a slow database only now
+ * gave up), so the caller can set it aside instead of losing it.
+ */
+async function idbPut(value: SaveData, known: number): Promise<unknown> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(value, KEY);
-    tx.oncomplete = () => resolve();
+    const store = tx.objectStore(STORE);
+    let unseen: unknown = null;
+    const before = store.get(KEY);
+    before.onsuccess = () => {
+      if (stampOf(before.result) > known) unseen = before.result;
+    };
+    store.put(value, KEY);
+    tx.oncomplete = () => resolve(unseen);
     tx.onerror = () => reject(tx.error);
     // A full disk aborts the write without an error event.
     tx.onabort = () => reject(tx.error);
@@ -579,17 +595,100 @@ export function pickSave(copies: unknown[]): { save: SaveData; stamp: number; da
     .sort((a, b) => b.stamp - a.stamp || a.i - b.i);
   const damaged = read.find((c) => !c.sound)?.raw ?? null;
   const best = read.find((c) => c.sound) ?? [...read].sort((a, b) => (b.save?.profiles.length ?? -1) - (a.save?.profiles.length ?? -1))[0];
-  return { save: best?.save ?? emptySave(), stamp: best ? best.stamp : 0, damaged: best?.sound && read[0] === best ? null : damaged };
+    // The copy played may itself have lost a dragon in the reading: that is damage to set aside too.
+  const whole = !!best?.save && readWhole(best.raw, best.save);
+  return { save: best?.save ?? emptySave(), stamp: best ? best.stamp : 0, damaged: best?.sound && read[0] === best ? (whole ? null : best.raw) : damaged };
 }
 
-/** Keeps a save that would not read, word for word, unless a recent one is already kept. */
+/** True when reading a stored copy kept every dragon of the riders it kept. */
+function readWhole(raw: unknown, save: SaveData): boolean {
+  const before = (raw as Partial<SaveData> | null)?.profiles;
+  if (!Array.isArray(before)) return false;
+  return save.profiles.every((p) => {
+    const was = before.find((x) => x && typeof x === 'object' && (x as Profile).id === p.id) as Partial<Profile> | undefined;
+    return !Array.isArray(was?.dragons) || was.dragons.length === p.dragons.length;
+  });
+}
+
+interface Rescue {
+  at: number;
+  save: string;
+}
+
+function readRescues(): Rescue[] {
+  try {
+    const kept = JSON.parse(localStorage.getItem(RESCUE_KEY) ?? 'null') as unknown;
+    // Older versions kept one copy, not a list.
+    const all = Array.isArray(kept) ? kept : kept ? [kept] : [];
+    return all.filter((r): r is Rescue => !!r && typeof r.at === 'number' && typeof r.save === 'string' && Date.now() - r.at < RESCUE_KEEP_MS);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Keeps a save that would not read (or that was about to be written over unseen), word for
+ * word. Two are kept for 30 days: the first one set aside, which is never pushed out by a
+ * later one, and the latest.
+ */
 function keepRescue(text: string): void {
   try {
-    const old = JSON.parse(localStorage.getItem(RESCUE_KEY) ?? 'null') as { at?: number } | null;
-    if (old && typeof old.at === 'number' && Date.now() - old.at < RESCUE_KEEP_MS) return;
-    localStorage.setItem(RESCUE_KEY, JSON.stringify({ at: Date.now(), save: text }));
+    const kept = readRescues();
+    if (kept.some((r) => r.save === text)) return;
+    localStorage.setItem(RESCUE_KEY, JSON.stringify([...kept.slice(0, 1), { at: Date.now(), save: text }]));
   } catch {
     // No room or no storage: nothing more can be done here.
+  }
+}
+
+function keepRescueOf(raw: unknown): void {
+  try {
+    keepRescue(JSON.stringify(raw));
+  } catch {
+    // Not something JSON can hold; leave it.
+  }
+}
+
+/**
+ * The riders in the saves set aside on this device, newest first, for a grown-up to bring
+ * back. `riders` is empty for a copy too damaged to read (its text is still kept).
+ */
+export function rescuedSaves(): { at: number; riders: Profile[] }[] {
+  return readRescues()
+    .map((r) => {
+      try {
+        return { at: r.at, riders: migrate(JSON.parse(r.save)).profiles };
+      } catch {
+        return { at: r.at, riders: [] };
+      }
+    })
+    .sort((a, b) => b.at - a.at);
+}
+
+/** The newest save this page has read or written: anything newer in storage is not its own. */
+let knownStamp = 0;
+/** False until the database has answered once: until then a save may sit in it unseen, whatever its stamp. */
+let sawDb = false;
+/** The stamps of the saves this page wrote. */
+const wrote = new Set<number>();
+let onLate: ((late: SaveData) => void) | null = null;
+/**
+ * Called if the database answers only after the game gave up waiting for it and started
+ * without its save. The late save is already set aside; the game can take its riders in.
+ */
+export function onLateSave(fn: ((late: SaveData) => void) | null): void {
+  onLate = fn;
+}
+
+function lateArrived(raw: unknown): void {
+  // Not this page's own save read back, and not one older than what it opened with.
+  if (!raw || wrote.has(stampOf(raw)) || (loadedStamp > 0 && stampOf(raw) <= loadedStamp)) return;
+  keepRescueOf(raw);
+  try {
+    const late = migrate(raw);
+    if (late.profiles.length) onLate?.(late);
+  } catch {
+    // Unreadable: the set-aside copy is all there is.
   }
 }
 
@@ -605,25 +704,27 @@ export async function loadSave(): Promise<SaveData> {
     // Corrupt or blocked; the IndexedDB copy may still be good.
     lsBroken = !!lsText;
   }
+  const reading = idbGet();
+  let gaveUp = false;
   try {
-    fromDb = await inTime(idbGet(), fromLs ? DB_WAIT_MS : DB_WAIT_ALONE_MS);
+    fromDb = await inTime(reading, fromLs ? DB_WAIT_MS : DB_WAIT_ALONE_MS);
   } catch {
     // IndexedDB unavailable (private mode in some browsers) or not answering; fall through.
+    gaveUp = true;
   }
+  sawDb = !gaveUp;
   // localStorage is written first and at once, so after a quick reload it can be newer than
   // IndexedDB (whose write may not have finished). The newer copy wins; on a tie,
   // localStorage, since every save writes it first.
   const { save, stamp, damaged } = pickSave([fromLs, fromDb]);
   loadedStamp = stamp;
+  knownStamp = stamp;
   // The next save writes over both copies, so a copy that did not read is set aside first.
   if (lsBroken && lsText) keepRescue(lsText);
-  else if (damaged) {
-    try {
-      keepRescue(JSON.stringify(damaged));
-    } catch {
-      // Not something JSON can hold; leave it.
-    }
-  }
+  else if (damaged) keepRescueOf(damaged);
+  // A database that answers after all may hold the real save (localStorage was empty, or
+  // full when that save was written). The next write would erase it unseen.
+  if (gaveUp) reading.then(lateArrived, () => undefined);
   return save;
 }
 
@@ -644,15 +745,29 @@ function askPersist(data: SaveData): void {
 export async function writeSave(data: SaveData): Promise<void> {
   askPersist(data);
   const copy = { ...(JSON.parse(JSON.stringify(data)) as SaveData), writtenAt: Date.now() };
+  // Saves from before stamps were added count as stamp 0, so -1 catches those too.
+  const known = sawDb || knownStamp > 0 ? knownStamp : -1;
+  knownStamp = Math.max(knownStamp, copy.writtenAt);
+  wrote.add(copy.writtenAt);
   // localStorage first: it is written before this returns, so a reload right after a save
   // (say, just after "Keep me") can't lose it.
+  let lsKept = true;
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(copy));
   } catch {
     // Storage full or blocked; IndexedDB below may still work.
+    lsKept = false;
   }
   try {
-    await inTime(idbPut(copy), DB_WAIT_ALONE_MS);
+    const unseen = await inTime(idbPut(copy, known), DB_WAIT_ALONE_MS);
+    // The first word from a database that was too slow to load from: what it held is the
+    // save this visit should have opened with.
+    if (unseen && !sawDb) lateArrived(unseen);
+    else if (unseen) keepRescueOf(unseen);
+    sawDb = true;
+    // An old copy left in a full localStorage would be loaded as if it were the save the
+    // next time the database is slow to answer, and then written over the real one.
+    if (!lsKept && saveStampOf(localStorage.getItem(LS_KEY)) < copy.writtenAt) localStorage.removeItem(LS_KEY);
   } catch {
     // ignore, localStorage above still keeps a copy
   }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LS_KEY, RESCUE_KEY, createProfile, loadSave, migrate, normalizeProfile, pickSave, writeSave } from '../src/save/store';
+import { LS_KEY, RESCUE_KEY, createProfile, forgetDb, loadSave, migrate, normalizeProfile, onLateSave, pickSave, rescuedSaves, writeSave, type SaveData } from '../src/save/store';
 
 const rider = (id: string, name: string, embers = 0) => ({ ...JSON.parse(JSON.stringify(createProfile(name))), id, embers });
 const saveOf = (writtenAt: number, ...profiles: unknown[]) => ({ version: 1, activeId: null, writtenAt, profiles });
@@ -81,6 +81,7 @@ describe('choosing between the two stored copies', () => {
 describe('loading on a device', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
+    forgetDb();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -111,13 +112,17 @@ describe('loading on a device', () => {
     vi.stubGlobal('indexedDB', undefined);
     const data = await loadSave();
     expect(data.profiles).toEqual([]);
-    expect(JSON.parse(ls.data.get(RESCUE_KEY)!).save).toBe(cut);
+    expect(JSON.parse(ls.data.get(RESCUE_KEY)!)[0].save).toBe(cut);
     // Playing on writes a new save; the set-aside copy stays, also after another bad load.
     data.profiles.push(createProfile('New Kid'));
     await writeSave(data);
     ls.data.set(LS_KEY, '{oops');
     await loadSave();
-    expect(JSON.parse(ls.data.get(RESCUE_KEY)!).save).toBe(cut);
+    ls.data.set(LS_KEY, '{oops again');
+    await loadSave();
+    // The first copy set aside is never pushed out; the second place holds the latest.
+    const kept = JSON.parse(ls.data.get(RESCUE_KEY)!) as { save: string }[];
+    expect(kept.map((r) => r.save)).toEqual([cut, '{oops again']);
   });
   it('a full localStorage does not stop loading or saving', async () => {
     vi.stubGlobal('localStorage', fakeStorage(true));
@@ -125,5 +130,176 @@ describe('loading on a device', () => {
     const data = await loadSave();
     data.profiles.push(createProfile('Kid'));
     await expect(writeSave(data)).resolves.toBeUndefined();
+  });
+});
+
+/**
+ * A stand-in IndexedDB holding one value. `openAfter` delays the first open (a slow or stuck
+ * Safari database); every answer comes on a later tick, as in a browser.
+ */
+function fakeDb(start: unknown = undefined, openAfter = 0) {
+  const box = { value: start, puts: 0 };
+  let opens = 0;
+  const later = (fn: () => void, ms = 0) => setTimeout(fn, ms);
+  const db = {
+    onversionchange: null,
+    onclose: null,
+    close: () => undefined,
+    transaction: () => {
+      const tx: { oncomplete?: () => void; onerror?: () => void; onabort?: () => void; error: null; objectStore: () => unknown } = {
+        error: null,
+        objectStore: () => ({
+          get: () => {
+            const req: { result?: unknown; onsuccess?: () => void } = {};
+            later(() => {
+              req.result = box.value === undefined ? undefined : JSON.parse(JSON.stringify(box.value));
+              req.onsuccess?.();
+            });
+            return req;
+          },
+          put: (v: unknown) => {
+            later(() => {
+              box.value = JSON.parse(JSON.stringify(v));
+              box.puts++;
+            }, 1);
+            later(() => tx.oncomplete?.(), 2);
+          },
+        }),
+      };
+      return tx;
+    },
+  };
+  const indexedDB = {
+    open: () => {
+      const req: { result?: unknown; onsuccess?: () => void } = {};
+      later(() => {
+        req.result = db;
+        req.onsuccess?.();
+      }, opens++ ? 0 : openAfter);
+      return req;
+    },
+  };
+  return { box, indexedDB };
+}
+
+describe('saves the page has not seen are never written over unseen', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    onLateSave(null);
+    forgetDb();
+  });
+  const names = () => rescuedSaves().flatMap((r) => r.riders.map((p) => p.name));
+
+  it('ordinary play sets nothing aside', async () => {
+    const ls = fakeStorage();
+    const { box, indexedDB } = fakeDb(saveOf(5, rider('a', 'Brave Flyer', 3)));
+    ls.data.set(LS_KEY, JSON.stringify(saveOf(5, rider('a', 'Brave Flyer', 3))));
+    vi.stubGlobal('localStorage', ls);
+    vi.stubGlobal('indexedDB', indexedDB);
+    const loading = loadSave();
+    await vi.advanceTimersByTimeAsync(50);
+    const data = await loading;
+    for (let i = 0; i < 3; i++) {
+      data.profiles[0].embers += 1;
+      const w = writeSave(data);
+      await vi.advanceTimersByTimeAsync(50);
+      await w;
+    }
+    expect(box.puts).toBe(3);
+    expect((box.value as SaveData).profiles[0].embers).toBe(6);
+    expect(ls.data.has(RESCUE_KEY)).toBe(false);
+  });
+
+  it('a database that answers after the wait: the guest save does not erase the real riders', async () => {
+    for (const stamp of [7, undefined]) {
+      const ls = fakeStorage();
+      // Safari cleared localStorage or it never held the save; the database is very slow to open.
+      const real = { version: 1, activeId: 'a', writtenAt: stamp, profiles: [rider('a', 'Brave Flyer', 40)] };
+      const { box, indexedDB } = fakeDb(real, 20000);
+      vi.stubGlobal('localStorage', ls);
+      vi.stubGlobal('indexedDB', indexedDB);
+      const late: SaveData[] = [];
+      onLateSave((s) => late.push(s));
+      const loading = loadSave();
+      await vi.advanceTimersByTimeAsync(15001);
+      const data = await loading;
+      expect(data.profiles).toEqual([]);
+      // The kid plays as a guest: the game saves its rider-less save.
+      const w = writeSave(data);
+      await vi.advanceTimersByTimeAsync(6000);
+      await w;
+      expect(late.map((s) => s.profiles[0].name)).toEqual(['Brave Flyer']);
+      expect(names()).toContain('Brave Flyer');
+      expect(rescuedSaves()[0].riders[0].embers).toBe(40);
+      // The game takes the riders in and saves again: the database holds them once more.
+      data.profiles.push(...late[0].profiles);
+      const w2 = writeSave(data);
+      await vi.advanceTimersByTimeAsync(50);
+      await w2;
+      expect((box.value as SaveData).profiles[0].name).toBe('Brave Flyer');
+      vi.unstubAllGlobals();
+      forgetDb();
+    }
+  });
+
+  it('a save another tab wrote is set aside before this page writes over it', async () => {
+    const ls = fakeStorage();
+    const { box, indexedDB } = fakeDb(saveOf(5, rider('a', 'Brave Flyer', 3)));
+    vi.stubGlobal('localStorage', ls);
+    vi.stubGlobal('indexedDB', indexedDB);
+    const loading = loadSave();
+    await vi.advanceTimersByTimeAsync(50);
+    const data = await loading;
+    box.value = saveOf(Date.now() + 1000, rider('a', 'Brave Flyer', 99));
+    const w = writeSave(data);
+    await vi.advanceTimersByTimeAsync(50);
+    await w;
+    expect(rescuedSaves()[0].riders[0].embers).toBe(99);
+  });
+
+  it('a full localStorage does not leave an old copy to be loaded over newer progress', async () => {
+    const ls = fakeStorage();
+    const { indexedDB } = fakeDb(saveOf(5, rider('a', 'Brave Flyer', 3)));
+    ls.data.set(LS_KEY, JSON.stringify(saveOf(5, rider('a', 'Brave Flyer', 3))));
+    const full = { ...ls, setItem: () => { throw new Error('QuotaExceededError'); } };
+    vi.stubGlobal('localStorage', full);
+    vi.stubGlobal('indexedDB', indexedDB);
+    const loading = loadSave();
+    await vi.advanceTimersByTimeAsync(50);
+    const data = await loading;
+    data.profiles[0].embers = 50;
+    const w = writeSave(data);
+    await vi.advanceTimersByTimeAsync(50);
+    await w;
+    expect(ls.data.has(LS_KEY)).toBe(false);
+    // Next visit: with no old copy to hurry it, the load waits for the database.
+    const again = loadSave();
+    await vi.advanceTimersByTimeAsync(50);
+    expect((await again).profiles[0].embers).toBe(50);
+  });
+
+  it('keeps the old localStorage copy when the database could not take the save either', async () => {
+    const ls = fakeStorage();
+    ls.data.set(LS_KEY, JSON.stringify(saveOf(5, rider('a', 'Brave Flyer', 3))));
+    vi.stubGlobal('localStorage', { ...ls, setItem: () => { throw new Error('QuotaExceededError'); } });
+    vi.stubGlobal('indexedDB', undefined);
+    const data = await loadSave();
+    data.profiles[0].embers = 50;
+    await writeSave(data);
+    expect(ls.data.has(LS_KEY)).toBe(true);
+  });
+
+  it('a dragon lost in the reading is set aside with its save, and the rider still opens', async () => {
+    const ls = fakeStorage();
+    const hurt = rider('a', 'Brave Flyer');
+    hurt.dragons = [{ id: 'd1', tribe: 'emberback', palette: 0, name: 'Cinder', xp: 5, hatchedAt: 1 }, { tribe: 'tidefin', palette: 1, name: 'No Id', xp: 900, hatchedAt: 2 }];
+    ls.data.set(LS_KEY, JSON.stringify(saveOf(5, hurt)));
+    vi.stubGlobal('localStorage', ls);
+    vi.stubGlobal('indexedDB', undefined);
+    const data = await loadSave();
+    expect(data.profiles[0].dragons.map((d) => d.name)).toEqual(['Cinder']);
+    expect(ls.data.get(RESCUE_KEY)).toContain('No Id');
   });
 });
