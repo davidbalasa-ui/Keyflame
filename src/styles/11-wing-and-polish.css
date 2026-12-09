@@ -385,7 +385,7 @@ body.reduced-motion .hatch-ring { display: none; }
 .dragon-card .pet-btn { width: 100%; max-width: 190px; }
 .egg-goals[hidden] { display: none; }
 .fold-head { margin: 0; font-size: 1rem; }
-.fold-btn { width: 100%; justify-content: center; }
+.fold-btn { width: 100%; justify-content: center; min-height: 44px; }
 .fold-btn[aria-expanded='true'] { margin-bottom: 10px; }
 .fold-btn::after { content: '▾'; margin-left: 8px; display: inline-block; }
 .fold-btn[aria-expanded='true']::after { transform: rotate(180deg); }
