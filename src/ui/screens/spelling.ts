@@ -20,7 +20,9 @@ import { noteGoalWord } from '../../game/goals';
 import { finishBar } from '../finishBar';
 import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { sfx } from '../sound';
-import { powerDragon, runeCarveSvg, runeSvg } from '../spellFx';
+import { powerArt, powerDragon, runeCarveSvg, runeSvg, waitingEgg } from '../spellFx';
+import { petButton } from '../dragonPet';
+import { dragonSvg, stageFor } from '../../game/dragons';
 import { hub, refreshEmbers, topBar } from './hub';
 
 export { canSpeak, sayWord } from '../speech';
@@ -126,6 +128,49 @@ function shortTip(word: string): string {
 
 // ---------- The tower ----------
 
+/** The tower drawing's sizes in px (drawn 1:1, so the floor buttons line up with their bands). */
+const T = { w: 172, left: 74, wide: 92, roof: 48, floor: 46, base: 20 };
+
+/** The tower as SVG. `floors` runs top to bottom; each window is 0 dark, 1 started or 2 lit. `at` is the row with the dragon's ledge. */
+function towerSvg(floors: number[][], at: number, names: number[]): string {
+  const { w, left: x0, wide, roof, floor: fh, base } = T;
+  const x1 = x0 + wide;
+  const bottom = roof + floors.length * fh;
+  const line = '#0b0f2a';
+  const bands = floors
+    .map((wins, i) => {
+      const y = roof + i * fh;
+      const pitch = Math.min(12, (wide - 26) / wins.length);
+      const wx = x0 + 22 + (wide - 26 - pitch * wins.length) / 2;
+      const windows = wins
+        .map((v, n) => {
+          const x = wx + n * pitch + (pitch - 8) / 2;
+          const arch = `M${x.toFixed(1)} ${y + 31} v-10 a4 4 0 0 1 8 0 v10Z`;
+          return (v === 2 ? `<ellipse cx="${(x + 4).toFixed(1)}" cy="${y + 24}" rx="8" ry="11" fill="#66d9e8" opacity="0.3"/>` : '') + `<path d="${arch}" fill="${v === 2 ? '#c5f6fa' : v === 1 ? '#5c7cfa' : '#10153c'}" stroke="${line}" stroke-width="1.6" stroke-linejoin="round"/>`;
+        })
+        .join('');
+      const done = wins.every((v) => v === 2);
+      // A few bricks so the wall reads as stone, then the floor's ledge.
+      const bricks = `<path d="M${x0 + 6} ${y + 40} h12 M${x1 - 30} ${y + 40} h14 M${x0 + 30} ${y + 12} h12 M${x1 - 20} ${y + 13} h10" stroke="#2a3375" stroke-width="2" stroke-linecap="round"/>`;
+      return `${bricks}<text x="${x0 + 13}" y="${y + 32}" text-anchor="middle" font-size="15" font-weight="700" fill="${done ? '#ffd43b' : '#c5d0ff'}">${names[i]}</text>${windows}<rect x="${x0 - 4}" y="${y - 3}" width="${wide + 8}" height="6" rx="3" fill="#5c6fd6" stroke="${line}" stroke-width="2"/>`;
+    })
+    .join('');
+  const ly = roof + (at + 1) * fh - 7;
+  const ledge = at >= 0 ? `<path d="M${x0 - 2} ${ly + 7} L${x0 - 2} ${ly + 22} L${x0 - 30} ${ly + 7}Z" fill="#34408a" stroke="${line}" stroke-width="2" stroke-linejoin="round"/><rect x="6" y="${ly}" width="${x0 - 4}" height="8" rx="4" fill="#5c6fd6" stroke="${line}" stroke-width="2"/>` : '';
+  const mid = x0 + wide / 2;
+  return `<svg viewBox="0 0 ${w} ${bottom + base}" width="${w}" height="${bottom + base}" aria-hidden="true" font-family="inherit">
+<ellipse cx="${mid}" cy="${bottom + base - 5}" rx="${wide * 0.8}" ry="6" fill="#0b0f2a" opacity="0.6"/>
+<rect x="${x0}" y="${roof}" width="${wide}" height="${bottom - roof}" fill="#3b4aa0" stroke="${line}" stroke-width="3"/>
+<rect x="${x1 - 20}" y="${roof + 1.5}" width="18.5" height="${bottom - roof - 3}" fill="#2f3b8f"/>
+${bands}
+<path d="M${x0 - 8} ${bottom} h${wide + 16} v${base - 8} h-${wide + 16}Z" fill="#4a5bb5" stroke="${line}" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="${mid}" cy="14" r="15" fill="#66d9e8" opacity="0.28"/>
+<path d="M${x0 - 10} ${roof} L${mid} 12 L${x1 + 10} ${roof}Z" fill="#7048e8" stroke="${line}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M${mid} 14 L${x1 + 7} ${roof - 1.5} L${mid + 14} ${roof - 1.5}Z" fill="#5f3dc4"/>
+<circle cx="${mid}" cy="12" r="7" fill="#e3fafc" stroke="${line}" stroke-width="2"/><circle cx="${mid - 2}" cy="10" r="2.2" fill="#fff"/>
+${ledge}</svg>`;
+}
+
 export const spellingHome = (root: HTMLElement): (() => void) => {
   document.body.classList.add(...THEME);
   const p = profile();
@@ -134,7 +179,6 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
   const sug = suggestedUnit(st, from);
   let open = st.level && unitById(st.level) ? unitById(st.level)!.floor : currentFloor(st, from);
   const d = activeDragon(p);
-  const dragon = powerDragon(d, 'rt-hero', 'flap bob');
   const next = d ? nextPower(d) : null;
   const pw = powerBar(p, st);
 
@@ -167,30 +211,44 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
     );
   };
 
-  const tower = h('div', { class: 'rt-tower' });
+  // The tower is one drawing: a floor for each grade band, a window for each rune (lit once it
+  // is carved), and the dragon sitting on a ledge at the floor Go is working on. Each floor is
+  // a real button laid over its band; the open floor's doors stand beside the tower.
+  const tower = h('div', { class: 'rt-tower-row' });
+  const tops = [...FLOORS].reverse();
+  const H = T.roof + tops.length * T.floor + T.base;
+  const yOf = (f: number): number => T.roof + tops.indexOf(f) * T.floor;
+  const perchArt = d ? svg(powerArt(d, dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'idle', d.skin, d.marking, d.stars, 'full', { pose: 'sit' }), { sit: true, blast: true, noAura: true }), 'rt-perch-art') : null;
+  // A close crop of the sitting dragon, so it reads at ledge size.
+  perchArt?.querySelector('svg')?.setAttribute('viewBox', '62 14 150 128');
+  const perch = d && perchArt ? petButton(perchArt, d, 'rt-perch') : h('span', { class: 'rt-perch rt-perch-egg', 'aria-hidden': 'true' }, waitingEgg());
+  perch.style.top = `${yOf(sug.floor) + T.floor - 7 - 66}px`;
   const draw = (): void => {
+    const units = unitsOnFloor(open);
     tower.replaceChildren(
-      h('div', { class: 'rt-beacon', 'aria-hidden': 'true' }),
-      ...[...FLOORS].reverse().map((f) => {
-        const units = unitsOnFloor(f);
-        const lit = units.filter((u) => isMastered(st, u)).length;
-        const head = button(
-          h(
-            'span',
-            { class: 'rt-floor-in' },
-            h('strong', {}, `Floor ${f}`),
-            h('span', { class: 'rt-windows', 'aria-hidden': 'true' }, ...units.map((u) => h('span', { class: `rt-win${isMastered(st, u) ? ' lit' : unitStats(st, u).seen > 0 ? ' warm' : ''}` }))),
-          ),
-          () => {
-            sfx.click();
-            open = open === f ? 0 : f;
-            draw();
-          },
-          `rt-floor-btn${f === open ? ' open' : ''}`,
-          { 'aria-expanded': String(f === open), 'aria-label': `Floor ${f}. ${lit} of ${units.length} runes` },
-        );
-        return h('section', { class: `rt-floor${f === open ? ' open' : ''}` }, head, f === open ? h('div', { class: 'level-grid rt-doors' }, ...units.map(door)) : null);
-      }),
+      h(
+        'div',
+        { class: 'rt-tower', style: `min-height:${H}px` },
+        svg(towerSvg(tops.map((f) => unitsOnFloor(f).map((u) => (isMastered(st, u) ? 2 : unitStats(st, u).seen > 0 ? 1 : 0))), tops.indexOf(sug.floor), tops), 'rt-tower-art'),
+        ...tops.map((f) => {
+          const all = unitsOnFloor(f);
+          const lit = all.filter((u) => isMastered(st, u)).length;
+          return button(
+            '',
+            () => {
+              sfx.click();
+              open = f;
+              draw();
+              tower.querySelector<HTMLElement>('.rt-floor-btn.open')?.focus();
+            },
+            `rt-floor-btn${f === open ? ' open' : ''}`,
+            { 'aria-pressed': String(f === open), 'aria-label': `Floor ${f}. ${lit} of ${all.length} runes`, style: `top:${yOf(f)}px;height:${T.floor}px` },
+          );
+        }),
+        perch,
+        h('small', { class: 'rt-runes' }, `${st.runes?.length ?? 0}/${SPELL_UNITS.length} runes`),
+      ),
+      h('section', { class: 'rt-side', 'aria-label': `Floor ${open}` }, h('strong', { class: 'rt-side-head', 'aria-hidden': 'true' }, `Floor ${open}`), h('div', { class: 'level-grid rt-doors' }, ...units.map(door))),
     );
   };
   draw();
@@ -219,13 +277,11 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
       h(
         'div',
         { class: 'rt-hero-row' },
-        dragon.el,
         h(
           'div',
           { class: 'rt-hero-side' },
           // The power line is a button: it opens the list of powers.
           button(h('span', { class: 'rt-power-in' }, pw.el, h('small', { class: 'rt-next' }, next ? `Next: ${next.icon} ${next.name}` : 'All powers', h('span', { class: 'rt-chev', 'aria-hidden': 'true' }, ' ›'))), () => (sfx.click(), openPowers(root, p, st)), 'rt-power-btn', { 'aria-label': 'See powers' }),
-          h('small', { class: 'rt-runes' }, `${st.runes?.length ?? 0}/${SPELL_UNITS.length} runes`),
         ),
       ),
       goBtn,
@@ -234,7 +290,6 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
       tower,
     ),
   );
-  dragon.el.addEventListener('click', () => dragon.blast(true));
   return () => {
     live = false;
     document.querySelector('.rt-powers-back')?.remove();
