@@ -404,3 +404,8 @@ body.reduced-motion .hatch-ring { display: none; }
   .nest-hero > .row { margin-top: 10px; }
   .nest-hero > .row .btn.big { padding-top: 10px; padding-bottom: 10px; }
 }
+/* Four result tiles on a phone sit two and two, never three with one left alone below. */
+@media (max-width: 480px) {
+  .lesson-result:not(.result-math):not(.rt-result) .lr-card:first-child:nth-last-child(4),
+  .lesson-result:not(.result-math):not(.rt-result) .lr-card:first-child:nth-last-child(4) ~ .lr-card { flex-basis: 40%; }
+}
