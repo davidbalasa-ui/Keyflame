@@ -17,7 +17,7 @@ import { eggToBuy } from '../../game/collection';
 import { raceMap } from './race';
 import { seasonButton } from './seasonPage';
 import { wing } from './wing';
-import { openRiders } from './riders';
+import { offerKeepOnHome, openRiders } from './riders';
 import { riderLabel } from '../../game/wing';
 import { mathHome } from './math';
 import { DRAGON_ICON, EGG_ICON, EMBER_ICON } from '../../game/art/icons';
@@ -228,7 +228,7 @@ export const hub = (root: HTMLElement): (() => void) => {
       ),
     );
     root.append(modal);
-  }
+  } else offerKeepOnHome(root);
   return () => {
     stopTabs();
     document.body.classList.remove('hub-fit');

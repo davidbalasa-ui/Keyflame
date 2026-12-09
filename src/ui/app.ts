@@ -1,6 +1,7 @@
 // App state and screen switching.
 
-import { LS_KEY, MAX_PROFILES, loadedSaveStamp, saveStampOf, NAME_ADJECTIVES, NAME_NOUNS, createProfile, loadSave, normalizeProfile, onLateSave, writeSave, type InputMode, type Profile, type SaveData } from '../save/store';
+import { LS_KEY, MAX_PROFILES, loadedSaveStamp, saveStampOf, NAME_ADJECTIVES, NAME_NOUNS, createProfile, loadSave, onLateSave, writeSave, type InputMode, type Profile, type SaveData } from '../save/store';
+import { readGuestVisit, writeGuestVisit } from '../save/guest';
 import { setSoundEnabled, wireAudioUnlock } from './sound';
 import { grantSupporter } from '../game/supporter';
 import { countUsage } from './usage';
@@ -43,8 +44,12 @@ function adoptLateSave(late: SaveData): void {
 export async function startApp(root: HTMLElement, first: Screen): Promise<void> {
   onLateSave(adoptLateSave);
   state = { save: await loadSave(), root, cleanup: null, sessionStart: Date.now(), breakShown: false, guest: null };
-  const visit = readGuest();
-  state.guest = visit?.guest ?? null;
+  const visit = readGuestVisit(tabStore(), deviceStore());
+  // A guest who is already a saved rider here (kept in another tab) is not a guest again.
+  const saved = !!visit?.guest && state.save.profiles.some((x) => x.id === visit.guest?.id);
+  state.guest = saved ? null : (visit?.guest ?? null);
+  guestAsked = visit?.asked ?? false;
+  guestReturned = visit?.returned ?? false;
   // Straight into the game: the guest of this visit, else the rider who played last,
   // else a brand new guest. Nobody has to pick or type anything to start flying.
   if (visit?.active && state.guest) state.save.activeId = state.guest.id;
@@ -87,24 +92,51 @@ export function isGuest(): boolean {
   return !!state.guest && state.save.activeId === state.guest.id;
 }
 
-const GUEST_KEY = 'keyflame-guest';
-
-function readGuest(): { guest: Profile | null; active: boolean } | null {
+// Storage can be blocked (private modes): then the guest lasts until the page reloads.
+const storeOf = (get: () => Storage): Storage | null => {
   try {
-    const raw = JSON.parse(sessionStorage.getItem(GUEST_KEY) ?? 'null') as { guest?: unknown; active?: boolean } | null;
-    return raw ? { guest: normalizeProfile(raw.guest), active: raw.active === true } : null;
+    return get();
   } catch {
     return null;
   }
-}
+};
+const tabStore = (): Storage | null => storeOf(() => sessionStorage);
+const deviceStore = (): Storage | null => storeOf(() => localStorage);
+let guestAsked = false;
+let guestReturned = false;
+let goneGuestId: string | undefined;
 
 function writeGuest(): void {
-  try {
-    if (state.guest) sessionStorage.setItem(GUEST_KEY, JSON.stringify({ guest: state.guest, active: isGuest() }));
-    else sessionStorage.removeItem(GUEST_KEY);
-  } catch {
-    // Blocked storage: the guest lasts until the page reloads.
-  }
+  writeGuestVisit(tabStore(), deviceStore(), state.guest, isGuest(), guestAsked, goneGuestId);
+}
+
+/** True when the guest has a dragon and nobody has answered Keep me in this visit. */
+export const keepUnanswered = (): boolean => isGuest() && !guestAsked && profile().dragons.length > 0 && roomForRider();
+
+/** Keep me was answered (kept, or Not now): it is not offered again in this visit. */
+export function answerKeep(): void {
+  guestAsked = true;
+  writeGuest();
+}
+
+/** The guest came back from an earlier visit, so whoever holds the device may be someone new. */
+export const guestCameBack = (): boolean => guestReturned && isGuest();
+
+/**
+ * "Not my dragon": the guest from an earlier visit stays on the device as a rider (their
+ * dragons are never thrown away) and a brand new guest starts.
+ */
+export function startFreshGuest(): void {
+  const old = state.guest;
+  if (!old || !roomForRider()) return;
+  state.save.profiles.push(old);
+  goneGuestId = old.id;
+  state.guest = createProfile(randomRiderName());
+  state.save.activeId = state.guest.id;
+  guestAsked = false;
+  guestReturned = false;
+  void persistNow();
+  applySettings();
 }
 
 const anyOf = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
@@ -112,8 +144,11 @@ export const randomRiderName = (): string => `${anyOf(NAME_ADJECTIVES)} ${anyOf(
 
 /** Plays as this visit's guest (or as `next`, who becomes it), making one if there isn't one yet. */
 export function playAsGuest(next?: Profile): Profile {
-  if (next) state.guest = next;
-  else if (!state.guest) state.guest = createProfile(randomRiderName());
+  if (next) {
+    state.guest = next;
+    guestAsked = false;
+    guestReturned = false;
+  } else if (!state.guest) state.guest = createProfile(randomRiderName());
   state.save.activeId = state.guest.id;
   writeGuest();
   applySettings();
@@ -126,6 +161,7 @@ export function keepGuest(name?: string): Profile | null {
   if (!g || roomForRider() === false) return null;
   if (name) g.name = name;
   state.save.profiles.push(g);
+  goneGuestId = g.id;
   state.guest = null;
   state.save.activeId = g.id;
   applyPendingSupporter();
@@ -184,6 +220,7 @@ window.addEventListener('storage', (e) => {
 document.addEventListener('visibilitychange', reloadIfStale);
 // Leaving or reloading the page: write any save still waiting for its short delay.
 window.addEventListener('pagehide', () => {
+  if (state) writeGuest();
   if (pending !== undefined && state && !stale) void persistNow();
 });
 

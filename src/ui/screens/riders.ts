@@ -5,7 +5,7 @@ import { dragonSvg, eggSvg, stageFor } from '../../game/dragons';
 import { activeDragon } from '../../game/progress';
 import { riderLabel } from '../../game/wing';
 import { NAME_ADJECTIVES, NAME_NOUNS, type Profile } from '../../save/store';
-import { go, isGuest, keepGuest, playAsGuest, profile, roomForRider, saveData, switchRider } from '../app';
+import { answerKeep, go, guestCameBack, isGuest, keepGuest, keepUnanswered, startFreshGuest, playAsGuest, profile, roomForRider, saveData, switchRider } from '../app';
 import { button, h, svg } from '../dom';
 import { diceButton, randomOf, wordPicker } from '../picker';
 import { sfx } from '../sound';
@@ -52,17 +52,28 @@ export function openRiders(root: HTMLElement = document.getElementById('app') ??
 }
 
 /**
- * Offers a guest the Keep me sheet right after a hatch: a guest's dragons last only until the
- * tab closes, and a first dragon that is gone the next day is the worst kind of wasted hatch.
- * One tap on "Not now" puts it away. Does nothing for saved riders or on a full device.
+ * Offers a guest the Keep me sheet right after a hatch. The dragon is already kept on this
+ * device; this is where the guest picks a rider name. One tap on "Not now" puts it away.
+ * Does nothing for saved riders or on a full device.
  */
 export function offerKeepAfterHatch(dragonName: string, after: () => void): void {
   if (!isGuest() || !roomForRider()) return;
   keepPicker(document.getElementById('app') ?? document.body, { title: `Keep ${dragonName}?`, note: 'Pick your rider name to save your dragons here.', back: 'Not now', after });
 }
 
+/**
+ * Home asks again while the question is still open: the sheet was lost to a reload, or the
+ * guest's dragon was waiting on the device from an earlier visit (then whoever is here now
+ * can also say it isn't theirs and start fresh).
+ */
+export function offerKeepOnHome(root: HTMLElement): void {
+  if (!keepUnanswered() || root.querySelector('.keep-sheet')) return;
+  const d = activeDragon(profile()) ?? profile().dragons[0];
+  keepPicker(root, { title: `Keep ${d.name}?`, note: 'Pick your rider name to save your dragons here.', back: 'Not now', notMine: guestCameBack() });
+}
+
 /** Saves the guest as a rider on this device, with a name from preset words. */
-function keepPicker(root: HTMLElement, opts: { title?: string; note?: string; back?: string; after?: () => void } = {}): void {
+function keepPicker(root: HTMLElement, opts: { title?: string; note?: string; back?: string; after?: () => void; notMine?: boolean } = {}): void {
   // Names come from preset parts so kids never type personal information.
   const [a0, n0] = profile().name.split(' ');
   let adj = NAME_ADJECTIVES.includes(a0) ? a0 : randomOf(NAME_ADJECTIVES);
@@ -94,7 +105,7 @@ function keepPicker(root: HTMLElement, opts: { title?: string; note?: string; ba
       h(
         'div',
         { class: 'row' },
-        button(opts.back ?? 'Back', () => modal.remove(), 'btn ghost'),
+        button(opts.back ?? 'Back', () => (answerKeep(), modal.remove()), 'btn ghost'),
         button('Keep me', () => {
           if (keepGuest(`${adj} ${noun}`)) {
             sfx.coin();
@@ -104,6 +115,13 @@ function keepPicker(root: HTMLElement, opts: { title?: string; note?: string; ba
           }
         }),
       ),
+      opts.notMine
+        ? button('Not my dragon', () => {
+            startFreshGuest();
+            modal.remove();
+            go(hub);
+          }, 'btn ghost small keep-not-mine')
+        : null,
     ),
   );
   root.append(modal);
