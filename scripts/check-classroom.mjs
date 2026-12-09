@@ -262,6 +262,20 @@ try {
   check(boardNames === 'Ava,Ben', `the teacher's board shows the students' names (${boardNames})`);
   await phone.waitForFunction(() => document.querySelectorAll('.class-board li').length === 2, null, { timeout: 8000 }).catch(() => undefined);
   check(!/Ava|Ben/.test((await phone.locator('.class-board').allTextContents()).join(' ')), 'a kid’s board shows only preset rider names');
+  // The teacher picks what the board ranks; kids' boards stay as they are.
+  const modeBtn = (name) => teacher.locator('.board-mode').getByRole('button', { name, exact: true });
+  check((await modeBtn('Fastest').getAttribute('aria-pressed')) === 'true', 'the class board starts on Fastest');
+  await modeBtn('Most races').click();
+  await teacher.waitForFunction(() => document.querySelectorAll('.class-board li').length === 2 && [...document.querySelectorAll('.class-board .cb-wpm')].every((e) => /^\d+ races?$/.test(e.textContent)), null, { timeout: 5000 });
+  check((await modeBtn('Most races').getAttribute('aria-pressed')) === 'true', 'Most races ranks the board by races flown');
+  await modeBtn('Most improved').click();
+  await teacher.waitForFunction(() => document.querySelector('.board-panel .board-empty') || [...document.querySelectorAll('.class-board .cb-wpm')].every((e) => /^\+\d+ WPM$/.test(e.textContent)), null, { timeout: 5000 });
+  check(!/-\d/.test(await teacher.locator('.tab-live .board-panel').first().textContent()), 'Most improved lists only riders who got faster');
+  check(await teacher.evaluate(() => [...document.querySelectorAll('.board-mode button')].every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 44)), 'the board buttons are big enough to tap');
+  await shot(teacher, '6b-board-most-improved');
+  await modeBtn('Fastest').click();
+  await teacher.waitForFunction(() => [...document.querySelectorAll('.class-board .cb-wpm')].length === 2 && [...document.querySelectorAll('.class-board .cb-wpm')].every((e) => /^\d+ WPM$/.test(e.textContent)), null, { timeout: 5000 });
+  check(true, 'Fastest brings the speeds back');
   check(await phone.locator('.rematch-wait').isHidden(), 'no "Waiting for your teacher" after a race kids started themselves');
   await shot(teacher, '8-teacher-board');
 
@@ -283,6 +297,14 @@ try {
   await teacher.waitForSelector('.rider-sheet .activity-list li');
   check((await teacher.locator('.rider-sheet .badge-qr').count()) === 1, 'the teacher’s rider sheet shows the badge’s QR code');
   check(/Class race/.test(await teacher.locator('.rider-sheet .activity-list').textContent()), 'Ava’s history shows the class race');
+  // A lost card: one student's badge card again, from their sheet.
+  await teacher.click('.rider-sheet .rs-print-card');
+  await teacher.waitForSelector('.print-sheet .badge-card');
+  const oneCard = await teacher.locator('.print-sheet .badge-card').allTextContents();
+  check(oneCard.length === 1 && oneCard[0].includes('Ava') && oneCard[0].includes(`Secret word${wordFor(1)}`) && (await teacher.locator('.print-sheet .badge-card .bc-qr').count()) === 1, 'Print this card makes just Ava’s card, with her word and QR code');
+  check(await teacher.locator('.print-bar').getByRole('button', { name: 'Print' }).isVisible(), 'the card opens over the rider sheet, ready to print');
+  await shot(teacher, '8b2-print-one-card');
+  await teacher.locator('.print-bar').getByRole('button', { name: 'Close' }).click();
   await teacher.fill('.rider-sheet .label-input', 'Ava R');
   await teacher.waitForTimeout(600);
   await shot(teacher, '8b-teacher-rider-sheet');
@@ -369,7 +391,15 @@ try {
   check(true, 'the teacher’s button becomes Race again');
   await shot(teacher, '8b-teacher-race-again');
   await shot(ipad, '8c-ipad-waiting');
-  await teacher.click('.tab-live .race-classmates');
+  // The next race runs on the projector view: Big screen, then its own Start race.
+  await teacher.click('.lobby-race .big-screen-btn');
+  await teacher.waitForSelector('.bigscreen .bs-lane');
+  const chipNames = await teacher.locator('.teacher .roster-chip:not(.absent) .roster-name').allTextContents();
+  const laneNames = await teacher.locator('.bs-name').allTextContents();
+  check(laneNames.length === 2 && laneNames.every((n) => chipNames.includes(n)), `Big screen lines up both riders under the teacher’s own names (${laneNames.join(', ')})`);
+  await teacher.click('.bs-start');
+  await teacher.waitForFunction(() => /^[123]$/.test(document.querySelector('.bs-count')?.textContent ?? ''));
+  check(true, 'Big screen counts down');
   await Promise.all([ipad.waitForSelector('.type-text', { timeout: 5000 }), phone.waitForSelector('.type-text', { timeout: 5000 })]);
   await ipad.waitForSelector('.cel-banner', { state: 'detached', timeout: 5000 });
   check(true, 'Race again takes the rider from the results straight into the next race');
@@ -378,6 +408,16 @@ try {
   await keyType(ipad, await raceText(ipad), 20);
   await ipad.waitForSelector('.cel-banner', { timeout: 10000 });
   await phone.click('header.top-bar > .btn:first-child >> nth=0');
+  await teacher.waitForSelector('.bs-podium:not([hidden]) .bs-step.place-1');
+  check(chipNames.includes(await teacher.locator('.bs-step.place-1 .bs-step-name').textContent()), 'Big screen ends on a podium with the winner’s name');
+  const bsFits = await teacher.evaluate(() => {
+    const box = document.querySelector('.bigscreen').getBoundingClientRect();
+    return [...document.querySelectorAll('.bs-lane, .bs-head > *, .bs-podium > *')].every((e) => { const b = e.getBoundingClientRect(); return !b.width || (b.left >= box.left - 1 && b.right <= box.right + 1 && b.top >= box.top - 1 && b.bottom <= box.bottom + 1); });
+  });
+  check(bsFits, 'everything on the Big screen fits the screen');
+  await shot(teacher, '8d-big-screen-podium');
+  await teacher.locator('.bs-podium').getByRole('button', { name: 'Close' }).click();
+  check((await teacher.locator('.bigscreen').count()) === 0, 'Close takes the Big screen away');
   await phone.waitForSelector('.race-classmates');
   await teacher.waitForSelector('.watch.over');
   check(true, 'the rematch finishes');
@@ -465,6 +505,31 @@ try {
   await mathTab.goto(`http://localhost:${PORT}/math/`);
   await mathTab.waitForSelector('.class-week:not([hidden])', { timeout: 6000 }).catch(() => {});
   check(/Our class solved \d+ this week/.test((await mathTab.locator('.class-week').textContent().catch(() => '')) ?? ''), 'Ben sees how many his class solved this week');
+  // The teacher sets a class goal for the week: one shared bar for Ben, then one cheer when the class gets there.
+  await teacher.locator('.tw-goal').getByRole('button', { name: '100 problems' }).click();
+  await teacher.waitForFunction(() => / of 100 solved/.test(document.querySelector('.tw-note')?.textContent ?? ''), null, { timeout: 5000 });
+  check((await teacher.locator('.tw-goal [aria-pressed=true]').textContent()) === '100', 'the teacher sets a class goal of 100 for the week');
+  await shot(teacher, '8p-teacher-week-goal');
+  await mathTab.reload();
+  await mathTab.waitForSelector('.class-goal .cg-bar', { timeout: 6000 });
+  check(/\d+ of 100 solved/.test(await mathTab.locator('.cg-count').textContent()), 'Ben sees the class goal as one shared bar');
+  check((await mathTab.locator('.class-cheer').count()) === 0, 'no cheer before the class gets there');
+  await api.db.exec(`update class_week_counts set solved = 120 where class_code = '${code}'`);
+  await mathTab.reload();
+  await mathTab.waitForSelector('.class-cheer', { timeout: 6000 });
+  check(/Our class did it/.test(await mathTab.locator('.class-cheer h2').textContent()), 'the first open after the class reaches the goal brings one dragon cheer');
+  await mathTab.waitForTimeout(400);
+  await shot(mathTab, '8q-class-goal-cheer');
+  await mathTab.locator('.class-cheer').getByRole('button', { name: 'Hooray!' }).click();
+  check(/Goal reached/.test(await mathTab.locator('.cg-count').textContent()), 'the bar shows the goal as reached');
+  await shot(mathTab, '8r-class-goal-reached');
+  await mathTab.reload();
+  await mathTab.waitForSelector('.class-goal .cg-bar', { timeout: 6000 });
+  await mathTab.waitForTimeout(1800);
+  check((await mathTab.locator('.class-cheer').count()) === 0, 'the cheer comes only once');
+  await teacher.locator('.tw-goal').getByRole('button', { name: 'No goal' }).click();
+  await teacher.waitForFunction(() => /solved this week/.test(document.querySelector('.tw-note')?.textContent ?? ''), null, { timeout: 5000 });
+  check((await teacher.locator('.tw-goal [aria-pressed=true]').textContent()) === 'Off', 'Off takes the class goal away again');
   if (SHOTS) {
     await teacher.locator('.ts-help').screenshot({ path: `${SHOTS}/8i-teacher-hand.png` });
     await teacher.locator('.ts-panel').screenshot({ path: `${SHOTS}/8j-teacher-sticky.png` });

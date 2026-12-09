@@ -344,3 +344,56 @@ body.teacher-mode .student-list { min-height: 0; }
   body.teacher-mode .tm-backdrop-wrap { display: none; }
 }
 
+
+/* Big screen: the class race for the projector. A fixed overlay, so it also works where
+   there is no element full screen (iPad Safari). Only transform and opacity move. */
+.watch-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.watch-head h2 { margin: 0; }
+.big-screen-btn { min-height: 44px; }
+.bigscreen { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 8px; padding: 10px max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left)); color: #fdf8ff; font-family: 'Fredoka', ui-rounded, 'Segoe UI', system-ui, sans-serif; background: linear-gradient(180deg, #120d2b 0%, #24195a 60%, #3a2468 100%); overflow: hidden; }
+.bigscreen:fullscreen { width: 100%; height: 100%; }
+.bs-head { display: flex; align-items: center; gap: 12px; flex: none; min-height: 48px; }
+.bigscreen .bs-head h2 { margin: 0; font-size: 1.5rem; font-weight: 600; white-space: nowrap; color: #ffd43b; text-transform: none; letter-spacing: 0; }
+.bs-status { flex: 1; min-width: 0; color: #c3b8e8; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bigscreen .btn { min-height: 44px; font-size: 1.05rem; flex: none; }
+.bigscreen .btn.ghost { color: #fdf8ff; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.06); }
+.bigscreen .btn[disabled] { opacity: 0.5; }
+.bs-stage { position: relative; flex: 1; min-height: 0; display: flex; }
+.bs-lanes { flex: 1; min-height: 0; list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 1), var(--lh, 48px)); gap: 2px 28px; align-content: center; }
+.bs-lanes.empty::before { content: 'Riders show up here when they open the class.'; grid-column: 1 / -1; text-align: center; color: #c3b8e8; font-size: 1.3rem; }
+.bs-lane { display: grid; grid-template-columns: minmax(0, clamp(5.5em, 22%, 10em)) minmax(0, 1fr); align-items: center; gap: 8px; min-height: 0; height: var(--lh, 48px); font-size: clamp(13px, calc(var(--lh, 48px) * 0.42), 30px); }
+.bs-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.bs-lane.done .bs-name { color: #ffd43b; }
+.bs-track { position: relative; height: 100%; min-width: 0; border-bottom: 2px dashed rgba(255, 255, 255, 0.16); border-right: 4px solid rgba(255, 212, 59, 0.75); }
+.bs-run { position: absolute; left: 0; top: 0; bottom: 0; right: calc(var(--lh, 48px) * 1.15); transition: transform 0.26s linear; will-change: transform; pointer-events: none; }
+.bs-art { position: absolute; left: 0; top: 0; height: 100%; width: calc(var(--lh, 48px) * 1.15); }
+.bs-art svg { width: 100%; height: 100%; display: block; }
+.bs-tag { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); padding-right: 4px; font-size: 0.9em; white-space: nowrap; color: #c3b8e8; }
+.bs-count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: min(38vh, 30vw); font-weight: 700; color: #ffd43b; text-shadow: 0 6px 0 rgba(0, 0, 0, 0.35); pointer-events: none; }
+.bs-count:empty { display: none; }
+.bs-podium { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(14, 9, 36, 0.93); border-radius: 16px; text-align: center; animation: bs-in 0.4s ease-out both; }
+.bigscreen .bs-podium h3 { margin: 0; font-size: clamp(1.6rem, 5vh, 2.6rem); color: #ffd43b; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.bs-steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-end; justify-content: center; gap: 14px; }
+.bs-step { display: flex; flex-direction: column; align-items: center; width: min(26vw, 230px); min-width: 0; animation: bs-in 0.5s ease-out both; }
+.bs-step.place-2 { animation-delay: 0.15s; }
+.bs-step.place-3 { animation-delay: 0.3s; }
+.bs-step-art { width: min(24vh, 200px); }
+.bs-step-art svg { width: 100%; height: auto; display: block; }
+.bs-step-name { max-width: 100%; font-size: clamp(1.1rem, 3.4vh, 1.8rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bs-step-wpm { color: #c3b8e8; font-size: 1.05rem; }
+.bs-block { display: flex; align-items: flex-start; justify-content: center; width: 100%; margin-top: 6px; padding-top: 4px; font-size: clamp(1.8rem, 5vh, 2.8rem); border-radius: 12px 12px 0 0; background: linear-gradient(180deg, #5a45b8, #3a2e74); height: 9vh; }
+.bs-step.place-1 .bs-block { height: 15vh; background: linear-gradient(180deg, #d9a521, #8a5f0c); }
+.bs-step.place-3 .bs-block { height: 6vh; }
+.bs-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+@keyframes bs-in { from { opacity: 0; transform: translateY(18px); } }
+.bigscreen.calm .bs-run { transition: none; }
+.bigscreen.calm .bs-podium, .bigscreen.calm .bs-step { animation: none; }
+@media (prefers-reduced-motion: reduce) { .bs-run { transition: none; } .bs-podium, .bs-step { animation: none; } }
+
+/* What the teacher's board ranks: Fastest, Most improved, Most races. */
+.board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg.board-mode { flex-wrap: nowrap; max-width: 100%; }
+.seg.board-mode .seg-btn { min-height: 44px; padding: 6px 14px; white-space: nowrap; }
+@media (max-width: 520px) { .seg.board-mode { flex-wrap: wrap; } .seg.board-mode .seg-btn { padding: 6px 10px; } }
+
+.rs-print-card { min-height: 44px; margin-top: 8px; align-self: flex-start; }
