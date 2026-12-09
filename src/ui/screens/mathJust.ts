@@ -2,9 +2,11 @@
 // after each right answer and easier after each wrong one, then play an endless mix that keeps
 // climbing. Only the grade chip and scores are kept, and only on this device.
 
-import { START_CHIPS, newClimb, placementAnswer, placementDone, placementPick, placementResult, startPlacement, PLACEMENT_SIZE } from '../../game/mathClimb';
+import { START_CHIPS, type AnswerFormat, newClimb, placementAnswer, placementDone, placementPick, placementResult, startPlacement, PLACEMENT_SIZE } from '../../game/mathClimb';
+import { answerText } from '../../game/mathSkills/num';
 import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
 import { dragonSvg, stageFor } from '../../game/dragons';
+import type { Problem } from '../../game/mathSkills/types';
 import { today } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h, svg } from '../dom';
@@ -79,7 +81,18 @@ export const gradePick = (root: HTMLElement): (() => void) => {
   return () => document.body.classList.remove('theme-math');
 };
 
-/** Ten questions that find a good starting step. No steps shown on a miss: it just moves on. */
+/** How to type an answer the first time its keys show up in the warm-up. */
+const FORMAT_TIPS: Record<AnswerFormat, string> = {
+  frac: 'Fractions: for 1/4 tap 1, then a/b, then 4.',
+  decimal: 'Use the . key for numbers like 2.5.',
+  negative: 'Use the − key for numbers below zero, like −3.',
+  pair: 'Two numbers: tap the , key between them, like 3, 5.',
+};
+
+/**
+ * Ten questions that find a good starting step. The first two are easy wins. A right answer
+ * glows with a ✓; a miss shows "Not yet" and the answer for a moment, then moves on.
+ */
 export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
   const p = profile();
   const st = drillState(p, 'math');
@@ -91,6 +104,7 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
   const padHost = h('div', { class: 'mp-pad-host' });
   const main = h('main', { class: 'drill-play math-play skill-play warm-up' });
   let area: AnswerArea;
+  let current: Problem;
   let right = 0;
   let busy = false;
   let timer = 0;
@@ -100,14 +114,15 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
     if (placementDone(pl)) return finish();
     busy = false;
     dots.mark(pl.n, 'now');
-    const { skill, level } = placementPick(pl, Math.random);
-    const problem = skill.gen(Math.random, level);
+    const { problem, intro } = placementPick(pl, Math.random);
+    current = problem;
     area = answerArea(problem, onAnswer);
-    cardHost.replaceChildren(problemCard(problem), area.display ?? '');
+    const tips = intro.map((f) => h('p', { class: 'wu-tip' }, h('span', { 'aria-hidden': 'true' }, '💡 '), FORMAT_TIPS[f]));
+    cardHost.replaceChildren(problemCard(problem), ...tips, area.display ?? '');
     padHost.replaceChildren(area.pad);
     cardHost.scrollTop = 0;
   };
-  const onAnswer = (ok: boolean): void => {
+  const onAnswer = (ok: boolean, _given = '', skipped = false): void => {
     if (busy) return;
     busy = true;
     area.lock(true);
@@ -119,11 +134,19 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
       meter.update(drillPoints(right, 0));
       sfx.coin();
       cardHost.classList.add('right');
-    } else sfx.click();
+      cardHost.append(h('div', { class: 'wu-note wu-yes', role: 'status' }, h('span', { 'aria-hidden': 'true' }, '✓ '), 'Yes!'));
+    } else {
+      sfx.click();
+      // No steps, no red: just the answer for a moment, so nobody is left guessing.
+      cardHost.classList.add('not-yet');
+      cardHost.append(h('div', { class: 'wu-note wu-notyet', role: 'status' }, skipped ? 'The answer: ' : 'Not yet. The answer: ', h('b', {}, answerText(current.answer))));
+    }
+    // A tall picture can push the note below the card's edge: bring it into view.
+    cardHost.scrollTop = cardHost.scrollHeight;
     timer = window.setTimeout(() => {
-      cardHost.classList.remove('right');
+      cardHost.classList.remove('right', 'not-yet');
       next();
-    }, ok ? 600 : 350);
+    }, ok ? 700 : 1700);
   };
   const save = (): number => {
     done = true;
@@ -155,7 +178,7 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
   window.addEventListener('keydown', onKeyDown);
 
   main.append(
-    h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, 'Warm-up'), dots.el, button('Skip ›', () => !busy && onAnswer(false), 'btn ghost small wu-skip', { 'aria-label': 'Skip this one' })),
+    h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, 'Warm-up'), dots.el, button('Skip ›', () => !busy && onAnswer(false, '', true), 'btn ghost small wu-skip', { 'aria-label': 'Skip this one' })),
     meter.el,
     h('div', { class: 'mp-stage' }, cardHost),
     padHost,
