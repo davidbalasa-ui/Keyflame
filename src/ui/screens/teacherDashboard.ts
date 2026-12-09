@@ -244,7 +244,9 @@ function riderSheet(t: TeacherClass, row: Row, changed: () => void): HTMLElement
         'div',
         { class: 'rs-qr' },
         cardQr(t, row.badge, row.student),
-        h('div', { class: 'rs-word' }, h('small', { class: 'fine' }, 'Secret word'), h('strong', {}, badgeWord(t.key, row.badge)), h('small', { class: 'fine' }, 'On the card. A new device needs it to join as this badge.')),
+        h('div', { class: 'rs-word' }, h('small', { class: 'fine' }, 'Secret word'), h('strong', {}, badgeWord(t.key, row.badge)), h('small', { class: 'fine' }, 'On the card. A new device needs it to join as this badge.'),
+          // A lost card: this one student's card again, the same as on the class sheet of cards.
+          button('🖨 Print this card', () => badgeCards(t, { [row.badge]: row.student || `Badge ${row.badge}` }), 'btn ghost small rs-print-card')),
       ),
       // Family wings often share one device: join this badge here without typing the card.
       isFamily(t)

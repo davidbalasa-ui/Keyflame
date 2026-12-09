@@ -395,3 +395,5 @@ body.teacher-mode .student-list { min-height: 0; }
 .seg.board-mode { flex-wrap: nowrap; max-width: 100%; }
 .seg.board-mode .seg-btn { min-height: 44px; padding: 6px 14px; white-space: nowrap; }
 @media (max-width: 520px) { .seg.board-mode { flex-wrap: wrap; } .seg.board-mode .seg-btn { padding: 6px 10px; } }
+
+.rs-print-card { min-height: 44px; margin-top: 8px; align-self: flex-start; }

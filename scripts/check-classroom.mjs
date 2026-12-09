@@ -297,6 +297,14 @@ try {
   await teacher.waitForSelector('.rider-sheet .activity-list li');
   check((await teacher.locator('.rider-sheet .badge-qr').count()) === 1, 'the teacher’s rider sheet shows the badge’s QR code');
   check(/Class race/.test(await teacher.locator('.rider-sheet .activity-list').textContent()), 'Ava’s history shows the class race');
+  // A lost card: one student's badge card again, from their sheet.
+  await teacher.click('.rider-sheet .rs-print-card');
+  await teacher.waitForSelector('.print-sheet .badge-card');
+  const oneCard = await teacher.locator('.print-sheet .badge-card').allTextContents();
+  check(oneCard.length === 1 && oneCard[0].includes('Ava') && oneCard[0].includes(`Secret word${wordFor(1)}`) && (await teacher.locator('.print-sheet .badge-card .bc-qr').count()) === 1, 'Print this card makes just Ava’s card, with her word and QR code');
+  check(await teacher.locator('.print-bar').getByRole('button', { name: 'Print' }).isVisible(), 'the card opens over the rider sheet, ready to print');
+  await shot(teacher, '8b2-print-one-card');
+  await teacher.locator('.print-bar').getByRole('button', { name: 'Close' }).click();
   await teacher.fill('.rider-sheet .label-input', 'Ava R');
   await teacher.waitForTimeout(600);
   await shot(teacher, '8b-teacher-rider-sheet');
