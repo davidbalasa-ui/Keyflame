@@ -16,6 +16,7 @@ import { happyFor, petButton } from '../dragonPet';
 import { chirp, wakeVoice } from '../dragonVoice';
 import { CONFETTI, TRAIL_COLORS, attachField } from '../particles';
 import { powerArt } from '../spellFx';
+import { growthMarks } from '../drillParts';
 import { claimNewAchievements, earnedIds } from '../../game/achievements';
 import { medalSvg } from './achievementsPage';
 import { hub, icon, refreshEmbers, topBar } from './hub';
@@ -230,6 +231,7 @@ export const nest = (root: HTMLElement): (() => void) => {
                     : button(h('span', { class: 'dc-name-wrap' }, h('span', { class: 'dc-name' }, d.name), d.stars ? h('span', { class: 'stars dc-stars', 'aria-label': `${d.stars} evolution stars` }, '★'.repeat(d.stars)) : null), () => (sfx.click(), renameSheet(d)), 'dc-rename', { 'aria-label': `Rename ${d.name}` }),
                   h('small', {}, isStarglint(d) ? 'Supporter dragon' : `${paletteFor(d.tribe, d.palette).name} ${kindName(d)}`),
                   h('small', {}, growthText(d)),
+                  growthMarks(d),
                   h('small', { class: 'perk' }, perkText(d)),
                   isStarglint(d)
                     ? h('label', { class: 'toggle small' }, h('input', { type: 'checkbox', checked: d.noHints === true, onchange: () => ((d.noHints = !d.noHints), persist(), go(nest)) }), 'No key hints')

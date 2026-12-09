@@ -26,6 +26,7 @@ import { seasonAt } from '../../content/seasons';
 import { happyFor, petButton } from '../dragonPet';
 import { spellingHome } from './spelling';
 import { powerArt } from '../spellFx';
+import { growthMarkText } from '../drillParts';
 
 /** A small picture in the game's own style, where an emoji used to be. */
 export const icon = (markup: string, cls = ''): HTMLElement => h('span', { class: `kf-icon ${cls}`.trim(), 'aria-hidden': 'true', html: markup });
@@ -147,7 +148,7 @@ export const hub = (root: HTMLElement): (() => void) => {
       // A class or family: the wing page has the badge, its QR code and wing races.
       button(h('span', { class: 'chip-in' }, icon(DRAGON_ICON), p.classBadge ? `Wing #${p.classBadge}` : 'Join a wing'), () => (sfx.click(), go(wing)), 'hero-chip class-chip'),
       h('span', { class: 'hero-chip embers-chip', 'aria-label': `${p.embers} embers` }, icon(EMBER_ICON), h('span', { class: 'ember-count' }, String(p.embers))),
-      h('span', { class: 'hero-chip name-chip', 'aria-hidden': 'true' }, d ? d.name : heroLabel),
+      h('span', { class: 'hero-chip name-chip', 'aria-hidden': 'true' }, d ? d.name : heroLabel, d && growthMarkText(d) ? h('small', { class: 'growth-marks' }, growthMarkText(d)) : null),
       // The visible way into the nest. With a dragon to pet it is a button of its own; otherwise taps fall through to the cave.
       petting
         ? button(h('span', { class: 'chip-in' }, ...eggChip), openNest, 'hero-chip egg-chip tap' + (buyNow ? ' ready pulse' : ''), { 'aria-label': buyNow ? 'Get an egg' : 'Nest' })

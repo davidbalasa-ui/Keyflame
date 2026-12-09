@@ -137,6 +137,10 @@ body.reduced-motion .pw-sparkles path { animation: none; }
 @keyframes breath { 0% { opacity: 0; transform: scaleX(0.2); } 25% { opacity: 1; transform: scaleX(1); } 70% { opacity: 0.9; } 100% { opacity: 0; transform: scaleX(1.1); } }
 @keyframes bolt { 0% { opacity: 1; } 25% { opacity: 0.3; } 50% { opacity: 1; } 100% { opacity: 0; } }
 .pd-egg { display: grid; place-items: center; }
+/* Strength (Math) and Power (Spelling) as a small mark on the nest card and by the home dragon's name. */
+.growth-marks { font-weight: 700; white-space: nowrap; }
+.dragon-card .growth-marks { color: #99e9f2; }
+.name-chip .growth-marks { margin-left: 8px; font-size: 0.85em; opacity: 0.95; }
 /* Powers drawn inside the dragon's own art on home, in the nest and in a race (ui/spellFx.ts
    powerArt). The marks and aura are still: no filter, no animation. Only the breath plays, once. */
 .pw-blast svg.dragon, .cel-dragon-art svg.dragon { overflow: visible; }

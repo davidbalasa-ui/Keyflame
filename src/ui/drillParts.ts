@@ -116,6 +116,20 @@ export const GROWTH_WORD: Record<DrillMode, { name: string; icon: string }> = {
   spelling: { name: 'Power', icon: '✨' },
 };
 
+/** What Math and Spelling have given a dragon, as text: "💪 4 · ✨ 7" ('' when it has neither yet). */
+export const growthMarkText = (d: { might?: number; spark?: number }, spoken = false): string =>
+  (['math', 'spelling'] as const)
+    .map((m) => ({ w: GROWTH_WORD[m], lv: growthLevel(d[m === 'math' ? 'might' : 'spark'] ?? 0) }))
+    .filter((x) => x.lv > 0)
+    .map((x) => (spoken ? `${x.w.name} ${x.lv}` : `${x.w.icon} ${x.lv}`))
+    .join(spoken ? ', ' : ' · ');
+
+/** The same as a small mark for the nest card and home: Strength and Power show outside Math and Spelling too. */
+export function growthMarks(d: { might?: number; spark?: number }, cls = ''): HTMLElement | null {
+  const text = growthMarkText(d);
+  return text ? h('small', { class: `growth-marks ${cls}`.trim() }, h('span', { 'aria-hidden': 'true' }, text), h('span', { class: 'sr-only' }, growthMarkText(d, true))) : null;
+}
+
 /**
  * The dragon this round grows, with its Strength (Math) or Power (Spelling) bar. It fills as
  * answers come in. A rider with no dragon yet sees an egg: the points wait for the first hatch.
