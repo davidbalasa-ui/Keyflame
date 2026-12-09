@@ -742,6 +742,10 @@ function askPersist(data: SaveData): void {
   }
 }
 
+/** True when the last save reached neither localStorage nor IndexedDB (private mode, storage off or full). */
+let saveBlocked = false;
+export const savesBlocked = (): boolean => saveBlocked;
+
 export async function writeSave(data: SaveData): Promise<void> {
   askPersist(data);
   const copy = { ...(JSON.parse(JSON.stringify(data)) as SaveData), writtenAt: Date.now() };
@@ -758,8 +762,10 @@ export async function writeSave(data: SaveData): Promise<void> {
     // Storage full or blocked; IndexedDB below may still work.
     lsKept = false;
   }
+  let dbKept = false;
   try {
     const unseen = await inTime(idbPut(copy, known), DB_WAIT_ALONE_MS);
+    dbKept = true;
     // The first word from a database that was too slow to load from: what it held is the
     // save this visit should have opened with.
     if (unseen && !sawDb) lateArrived(unseen);
@@ -771,6 +777,7 @@ export async function writeSave(data: SaveData): Promise<void> {
   } catch {
     // ignore, localStorage above still keeps a copy
   }
+  saveBlocked = !lsKept && !dbKept;
 }
 
 // Backup codes let a kid move progress to another device without an account.

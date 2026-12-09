@@ -38,6 +38,7 @@ jobs:
       - run: npm run check:sounds
       - run: npm run check:classroom
       - run: npm run check:learning
+      - run: npm run check:offline
   # The same checks in Safari's engine, since the classrooms use iPads.
   webkit:
     runs-on: ubuntu-latest

@@ -192,7 +192,7 @@ function restore(root: HTMLElement): void {
           const existing = save.profiles.findIndex((x) => x.id === p.id);
           // An older code never quietly replaces newer progress.
           const here = save.profiles[existing];
-          if (here && here.totals.embersEarned > p.totals.embersEarned && !confirm(`${riderLabel(here)} has more progress on this device than this backup. Replace it with the backup?`)) return;
+          if (here && (here.totals.embersEarned > p.totals.embersEarned || here.dragons.length > p.dragons.length) && !confirm(`${riderLabel(here)} has more progress on this device than this backup. Replace it with the backup?`)) return;
           if (existing >= 0) save.profiles[existing] = p;
           else if (!roomForRider()) {
             msg.textContent = 'This device already has 4 riders. Remove one first.';
