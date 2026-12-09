@@ -328,8 +328,8 @@ for (const size of SIZES) {
     // The tools start at the question's first number ("47 + 6" → 47).
     const big = ((await page.locator('.mp-big').first().textContent().catch(() => '')) || (await page.locator('.mp-text').first().textContent().catch(() => '')) || '').replace(/,/g, '');
     const first = Number((big.match(/\d+/) ?? ['0'])[0]);
-    await page.getByRole('button', { name: 'Jump on 10' }).click();
-    await page.getByRole('button', { name: 'Jump on 10' }).click();
+    await page.getByRole('button', { name: 'Jump on 10', exact: true }).click();
+    await page.getByRole('button', { name: 'Jump on 10', exact: true }).click();
     const at = (await page.locator('.mt-said').first().textContent()) ?? '';
     if (at !== `${first} → ${first + 20}`) failures.push(`${label}: number line says "${at}" after two +10 jumps from ${first}`);
     await page.getByRole('button', { name: '🧱 Blocks' }).click();
