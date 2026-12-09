@@ -123,7 +123,9 @@ body.theme-rune .spell-reveal { color: #99e9f2; }
 .pd.storm .pd-bolt { animation: bolt 0.8s steps(4, end); }
 @keyframes breath { 0% { opacity: 0; transform: scaleX(0.2); } 25% { opacity: 1; transform: scaleX(1); } 70% { opacity: 0.9; } 100% { opacity: 0; transform: scaleX(1.1); } }
 @keyframes bolt { 0% { opacity: 1; } 25% { opacity: 0.3; } 50% { opacity: 1; } 100% { opacity: 0; } }
-.pd-egg { font-size: 2rem; display: grid; place-items: center; }
+.pd-egg { display: grid; place-items: center; }
+.wait-egg { display: block; width: 62%; max-width: 110px; margin: 0 auto; }
+.wait-egg svg { display: block; width: 100%; height: auto; }
 .rt-result-dragon { max-width: 150px; margin: -8px auto 0; }
 .art svg.lr-rune { width: 26px; height: 32px; margin: 0 auto; color: #c5f6fa; filter: drop-shadow(0 0 5px #66d9e8); }
 
@@ -155,14 +157,13 @@ small.rt-ready { background: #273077; color: #e3fafc; }
 .rt-mean { min-height: 44px; }
 .rt-back { margin: 4px 0 0; font-size: 0.95rem; opacity: 0.85; text-align: center; }
 .rt-tiles .tp-back { width: clamp(52px, 13vw, 76px); }
-.pd-egg, .gm-egg { filter: grayscale(0.6); opacity: 0.8; }
 
 /* The dragon sits in the card, big enough to see its breath; the blast is aimed down at the slots. */
 .rt-top { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 0; }
 .rt-top .spell-tools { flex: 0 1 auto; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
 .rt-top .spell-tools:empty { display: none; }
 .rt-card-dragon { width: 120px; flex: none; }
-.rt-card-dragon.pd-egg { width: 64px; font-size: 2.4rem; }
+.rt-card-dragon.pd-egg { width: 64px; }
 .rt-card-dragon .pd-breath, .rt-card-dragon .pd-bolt { transform: rotate(38deg); }
 .rt-card-dragon.blast .pd-breath { animation-name: breathAim; }
 @keyframes breathAim { 0% { opacity: 0; transform: rotate(38deg) scaleX(0.2); } 25% { opacity: 1; transform: rotate(38deg) scaleX(1.5); } 70% { opacity: 0.9; transform: rotate(38deg) scaleX(1.6); } 100% { opacity: 0; transform: rotate(38deg) scaleX(1.7); } }

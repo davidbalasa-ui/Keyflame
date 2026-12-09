@@ -105,3 +105,5 @@
 .cl-card.on .cl-dot::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
 .cl-text { min-width: 0; overflow-wrap: anywhere; }
 
+/* The Keep me sheet: a hatched dragon shows bigger than an egg does. */
+.keep-sheet .modal-egg:not(.egg) { width: 150px; }

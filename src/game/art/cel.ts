@@ -65,6 +65,8 @@ export type Pose = 'fly' | 'sit';
 export interface DragonLook {
   mood?: Mood;
   pose?: Pose;
+  /** Draw the mood faces even at race size (the rider's own racer, so it can look set or glad). */
+  faces?: boolean;
 }
 
 export interface Age {
@@ -96,6 +98,8 @@ export interface Ctx {
   detail: Detail;
   /** False at race size: skip fine texture. */
   fine: boolean;
+  /** The mood faces are drawn: always at full size, at race size only when asked. */
+  faces: boolean;
   /** True for the hatch reveal and Codex close-up: add the extra detail. */
   portrait: boolean;
   /** Outline ink. */
@@ -287,6 +291,7 @@ export function celDragon(tribe: string, art: TribeArt, p: Palette, stage: Stage
     A,
     detail,
     fine,
+    faces: fine || look.faces === true,
     portrait: detail === 'portrait',
     line,
     shade: mix(dk(p.body, 0.3), '#3a1f7a', 0.28),
@@ -301,7 +306,7 @@ export function celDragon(tribe: string, art: TribeArt, p: Palette, stage: Stage
   const parts = art.draw(c);
   const cls = `dragon cel cel-${tribe} ${extraClass}${sit ? ' sit' : ''}${mood === 'calm' ? '' : ` mood-${mood}`}`;
   const at = art.mouth ?? MOUTH;
-  const face = fine ? happyMouth(Array.isArray(at) ? at : at[stage], line, mood) : '';
+  const face = c.faces ? happyMouth(Array.isArray(at) ? at : at[stage], line, mood) : '';
   const head = `<g class="head"><g transform="translate(-184 -52)">${parts.head}${face}${crowned(extras.head, art.crown?.[stage])}</g></g>`;
   return `<svg class="${cls}" viewBox="-26 -12 266 162" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>${parts.defs ?? ''}</defs>${extras.behind ?? ''}
@@ -325,6 +330,6 @@ export function celEye(c: Ctx, cx: number, cy: number, iris: string, lidFill = c
   if (c.fine) s += `<circle cx="${f(cx - 0.6)}" cy="${f(cy + 1 + r * 0.45)}" r="${f(r * 0.12)}" fill="#fff" opacity="0.9"/>`;
   if (c.portrait) s += `<path d="M${f(ix - ir * 0.7)} ${f(iy + ir * 0.35)} a${f(ir * 0.8)} ${f(ir * 0.8)} 0 0 0 ${f(ir * 1.4)} 0" stroke="${lt(iris, 0.45)}" stroke-width="0.8" fill="none" opacity="0.7"/>`;
   s += `<ellipse class="lid" cx="${cx}" cy="${cy}" rx="${f(r + 1)}" ry="${f(r + 1.5)}" fill="${lidFill}" stroke="${c.line}" stroke-width="1.2"/>`;
-  if (c.fine) s += faceOverlay(cx, cy, r, lidFill, c.line, c.mood);
+  if (c.faces) s += faceOverlay(cx, cy, r, lidFill, c.line, c.mood);
   return s;
 }

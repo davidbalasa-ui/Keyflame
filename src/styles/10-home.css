@@ -147,6 +147,7 @@ body.has-tabs:not(.hub-fit) .top-bar > .btn:first-child { visibility: visible; }
 /* Nest and Codex tabs inside the big dragon button's screen */
 .seg-tabs { display: flex; gap: 6px; padding: 5px; margin: 0 auto 14px; width: 100%; max-width: 420px; box-sizing: border-box; border-radius: 999px; background: var(--bg-2); border: 2px solid var(--line); }
 .seg { flex: 1; font: inherit; font-weight: 600; font-size: 1.05rem; color: var(--muted); background: none; border: none; padding: 9px 12px; border-radius: 999px; cursor: pointer; }
+.seg-in { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .seg.on { color: #2a1200; background: linear-gradient(180deg, var(--ember-2), var(--ember)); box-shadow: 0 3px 0 #b34700; }
 .seg.ping { animation: pulse 1.2s ease-in-out infinite; color: var(--gold); }
 

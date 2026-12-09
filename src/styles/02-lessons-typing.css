@@ -98,7 +98,7 @@ body.kb-pinned main { padding-top: 8px; }
 body.kb-pinned main > h1, body.kb-pinned .race-head h1 { font-size: 1.15rem; margin: 0; }
 body.kb-pinned .race-head { gap: 4px 12px; }
 body.kb-pinned .race-head .live-stats, body.kb-pinned .race-head .stats { margin: 0; font-size: 0.9em; }
-body.kb-pinned .perk-line, body.kb-pinned .new-keys { display: none; }
+body.kb-pinned .new-keys { display: none; }
 body.kb-pinned .lane { height: 44px; }
 body.kb-pinned .racer { --rw: 78px; top: -8px; }
 body.kb-pinned .racer-name { font-size: 9px; }
@@ -154,11 +154,10 @@ body.kb-pinned .type-text { --type-size: 22px; padding: 10px 14px; max-height: c
   #app.kb-typing > main > h1, #app.kb-typing .race-head h1 { font-size: 1.3rem; margin: 0; }
   #app.kb-typing .race-head .live-stats { margin: 0; }
   #app.kb-typing .racer-name { font-size: 9px; }
-  #app.kb-typing .perk-line { margin: 2px 0 0; font-size: 0.85em; }
   #app.kb-typing .finger-coach { width: 84px; height: 41px; }
 }
 @media (min-width: 601px) and (max-height: 480px) {
-  #app.kb-typing .perk-line, #app.kb-typing .racer-name { display: none; }
+  #app.kb-typing .racer-name { display: none; }
   #app.kb-typing .race-head { gap: 2px 12px; }
   #app.kb-typing .new-keys { margin: 0 0 2px; }
   #app.kb-typing .live-stats { margin: 0; }
