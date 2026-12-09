@@ -176,6 +176,16 @@ export function estimateProgress(tick: Tick | null, now: number, done: boolean, 
   return Math.min(0.985, tick.progress + ahead);
 }
 
+/**
+ * Lanes on the projector view: one column up to 10 racers, two up to 30, three beyond, so a
+ * whole class fits on a 1024x768 screen.
+ */
+export function bigScreenGrid(racers: number): { cols: number; rows: number } {
+  const n = Math.max(1, Math.floor(racers));
+  const cols = n <= 10 ? 1 : n <= 30 ? 2 : 3;
+  return { cols, rows: Math.ceil(n / cols) };
+}
+
 /** How often to send progress: slower in big races to stay well inside the free plan. */
 export function tickEvery(racers: number): number {
   return Math.max(1000, Math.round((racers * racers * 1000) / 60));

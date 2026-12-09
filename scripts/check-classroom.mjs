@@ -369,7 +369,15 @@ try {
   check(true, 'the teacher’s button becomes Race again');
   await shot(teacher, '8b-teacher-race-again');
   await shot(ipad, '8c-ipad-waiting');
-  await teacher.click('.tab-live .race-classmates');
+  // The next race runs on the projector view: Big screen, then its own Start race.
+  await teacher.click('.lobby-race .big-screen-btn');
+  await teacher.waitForSelector('.bigscreen .bs-lane');
+  const chipNames = await teacher.locator('.teacher .roster-chip:not(.absent) .roster-name').allTextContents();
+  const laneNames = await teacher.locator('.bs-name').allTextContents();
+  check(laneNames.length === 2 && laneNames.every((n) => chipNames.includes(n)), `Big screen lines up both riders under the teacher’s own names (${laneNames.join(', ')})`);
+  await teacher.click('.bs-start');
+  await teacher.waitForFunction(() => /^[123]$/.test(document.querySelector('.bs-count')?.textContent ?? ''));
+  check(true, 'Big screen counts down');
   await Promise.all([ipad.waitForSelector('.type-text', { timeout: 5000 }), phone.waitForSelector('.type-text', { timeout: 5000 })]);
   await ipad.waitForSelector('.cel-banner', { state: 'detached', timeout: 5000 });
   check(true, 'Race again takes the rider from the results straight into the next race');
@@ -378,6 +386,16 @@ try {
   await keyType(ipad, await raceText(ipad), 20);
   await ipad.waitForSelector('.cel-banner', { timeout: 10000 });
   await phone.click('header.top-bar > .btn:first-child >> nth=0');
+  await teacher.waitForSelector('.bs-podium:not([hidden]) .bs-step.place-1');
+  check(chipNames.includes(await teacher.locator('.bs-step.place-1 .bs-step-name').textContent()), 'Big screen ends on a podium with the winner’s name');
+  const bsFits = await teacher.evaluate(() => {
+    const box = document.querySelector('.bigscreen').getBoundingClientRect();
+    return [...document.querySelectorAll('.bs-lane, .bs-head > *, .bs-podium > *')].every((e) => { const b = e.getBoundingClientRect(); return !b.width || (b.left >= box.left - 1 && b.right <= box.right + 1 && b.top >= box.top - 1 && b.bottom <= box.bottom + 1); });
+  });
+  check(bsFits, 'everything on the Big screen fits the screen');
+  await shot(teacher, '8d-big-screen-podium');
+  await teacher.locator('.bs-podium').getByRole('button', { name: 'Close' }).click();
+  check((await teacher.locator('.bigscreen').count()) === 0, 'Close takes the Big screen away');
   await phone.waitForSelector('.race-classmates');
   await teacher.waitForSelector('.watch.over');
   check(true, 'the rematch finishes');

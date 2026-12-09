@@ -15,6 +15,7 @@ import { badgeCards, classSheet, progressPanel, readBackupFile, readRetired, rea
 import { classroomScene, teacherBackdropSvg } from '../teacherArt';
 import { MIN_PASSWORD, deriveKeys, newSalt, pullVault, pushVault, type VaultKeys } from '../../net/teacherVault';
 import { openClassLink, type ClassLink } from '../../net/classLink';
+import { openBigScreen, type RaceView } from '../bigScreen';
 import type { SessionSummary } from '../../engine/typing';
 import type { InputMode } from '../../save/store';
 import { go, inputMode, isGuest, profile, saveData, type Screen } from '../app';
@@ -493,6 +494,8 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
   document.body.classList.add('teacher-mode');
   let link: ClassLink | null = null;
   let raf = 0;
+  /** Closes the projector view, while it is up. */
+  let bigClose: (() => void) | null = null;
   let tab: 'live' | 'progress' = 'live';
   let progress: { stop: () => void } | null = null;
   const fam = (readTeacher()?.kind ?? teacherKind) === 'family';
@@ -761,6 +764,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
 
   async function show(t: TeacherSave, startTab: 'live' | 'progress' = tab): Promise<void> {
     main.replaceChildren(h('p', { class: 'fine' }, 'Connecting…'));
+    bigClose?.();
     link?.close();
     try {
       link = await openClassLink(t.code, { id: randomId(), name: 'Teacher', look: null, role: 'teacher', status: 'lobby', touch: false, since: Date.now() });
@@ -774,12 +778,16 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
     // Names from this device's own list, by badge number. They are never sent anywhere.
     const realName = (badge: number | null | undefined): string | undefined => (badge ? readRoster()[badge] || undefined : undefined);
     const nameOf = (m: Member): string => realName(m.badge) ?? m.name;
+    /** The newest race on this screen, for the projector view. */
+    let current: RaceView | null = null;
     /** True once a race has finished here: the button then offers the next one. */
     let raced = false;
-    const racersNow = (): Member[] => (raced ? rematchRacers(l.members()) : teacherRacers(l.members()));
-    const raceBtn = button('Start a race for everyone', () => {
+    const racersNow = (): Member[] => (raced || current?.over() ? rematchRacers(l.members()) : teacherRacers(l.members()));
+    let starting = false;
+    const startRace = (): void => {
       const racers = racersNow();
-      if (racers.length < 1) return;
+      if (racers.length < 1 || starting) return;
+      starting = true;
       sfx.click();
       for (const old of races.querySelectorAll('.watch.over')) old.remove();
       const race = { ...newRace(racers), byTeacher: true };
@@ -788,8 +796,25 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
       void startClassRace(t, race.raceId, race.racers)
         .then((ok) => (ok ? l.startRace(race) : alert('Can’t start the race. Check the Wi-Fi and try again.')))
         .catch(() => alert('Can’t start the race. Check the Wi-Fi and try again.'))
-        .finally(() => (raceBtn.disabled = false));
-    }, 'btn race-classmates');
+        .finally(() => {
+          starting = false;
+          raceBtn.disabled = false;
+        });
+    };
+    const raceBtn = button('Start a race for everyone', startRace, 'btn race-classmates');
+    const showBig = (): void => {
+      if (bigClose) return;
+      bigClose = openBigScreen({
+        racers: racersNow,
+        current: () => current,
+        nameOf,
+        art: memberArt,
+        start: startRace,
+        onChange: (cb) => l.onChange(cb),
+        closed: () => (bigClose = null),
+      });
+    };
+    const bigBtn = button('📺 Big screen', showBig, 'btn ghost big-screen-btn');
     const races = h('div', { class: 'teacher-races' });
     const clearBtn = button('Clear', () => {
       if (!confirm(`Clear every race from the ${wingW} board?`)) return;
@@ -811,15 +836,15 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
       raceBtn.disabled = racersNow().length < 1;
     };
 
-    l.onRace((race) =>
-      races.prepend(
-        watchRace(l, race, nameOf, () => {
-          board.refresh();
-          raced = true;
-          render();
-        }),
-      ),
-    );
+    l.onRace((race) => {
+      const w = watchRace(l, race, nameOf, () => {
+        board.refresh();
+        raced = true;
+        render();
+      }, showBig);
+      current = w.view;
+      races.prepend(w);
+    });
 
     const newCode = async (): Promise<void> => {
       if (!confirm(`Give this ${wingW} a new code? The old code stops working, so print new badge cards. Kids type the new code once; their badge numbers and words stay the same, and so does their progress.`)) return;
@@ -869,7 +894,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
     const live = h(
       'div',
       { class: 'tab-live' },
-      h('div', { class: 'lobby-race' }, raceBtn, count),
+      h('div', { class: 'lobby-race' }, raceBtn, bigBtn, count),
       roster,
       races,
       board.el,
@@ -941,6 +966,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
   return () => {
     document.body.classList.remove('teacher-mode');
     cancelAnimationFrame(raf);
+    bigClose?.();
     clearTimeout(syncTimer);
     progress?.stop();
     link?.close();
@@ -948,7 +974,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
 };
 
 /** The teacher's view of one race: a bar per rider and the finish order. */
-function watchRace(link: ClassLink, race: RaceStart, nameOf: (m: Member) => string, finished: () => void): HTMLElement {
+function watchRace(link: ClassLink, race: RaceStart, nameOf: (m: Member) => string, finished: () => void, bigScreen?: () => void): HTMLElement & { view: RaceView } {
   const byId = new Map(link.members().map((m) => [m.id, m]));
   const ticks = new Map<string, Tick>();
   const done = new Map<string, { ms: number; wpm: number }>();
@@ -961,7 +987,8 @@ function watchRace(link: ClassLink, race: RaceStart, nameOf: (m: Member) => stri
     rows.set(id, { bar, tag });
     list.append(h('li', {}, m ? memberArt(m, 'wb-art') : null, h('span', { class: 'wb-name' }, m ? nameOf(m) : 'Classmate'), h('span', { class: 'wb-track' }, bar), tag));
   }
-  const el = h('section', { class: 'watch' }, h('h2', {}, 'Live race'), list) as HTMLElement & { step?: () => void };
+  const startedAt = performance.now();
+  const el = h('section', { class: 'watch' }, h('div', { class: 'watch-head' }, h('h2', {}, 'Live race'), bigScreen ? button('📺 Big screen', bigScreen, 'btn ghost small big-screen-btn') : null), list) as unknown as HTMLElement & { step?: () => void; view: RaceView };
   const room = link.joinRace(race.raceId, {
     tick: (id, progress, ms) => ticks.set(id, { progress, ms, at: performance.now() }),
     done: (id, ms, wpm) => {
@@ -982,7 +1009,11 @@ function watchRace(link: ClassLink, race: RaceStart, nameOf: (m: Member) => stri
     const here = new Set(members.map((m) => m.id));
     for (const m of members) if (m.status === 'racing') seenRacing.add(m.id);
     const quit = (id: string): boolean => seenRacing.has(id) && members.some((m) => m.id === id && (m.status === 'lobby' || m.status === 'waiting'));
-    for (const id of race.racers) if (!done.has(id) && quit(id) && rows.get(id)) rows.get(id)!.tag.textContent = 'Left';
+    for (const id of race.racers) {
+      if (done.has(id) || !rows.get(id)) continue;
+      if (quit(id)) rows.get(id)!.tag.textContent = 'Left';
+      if (quit(id) || !here.has(id)) leftIds.add(id);
+    }
     if (over || !race.racers.every((id) => done.has(id) || !here.has(id) || quit(id))) return;
     over = true;
     offMembers();
@@ -993,9 +1024,20 @@ function watchRace(link: ClassLink, race: RaceStart, nameOf: (m: Member) => stri
     window.setTimeout(finished, 1500);
   };
   const offMembers = link.onChange(checkOver);
+  const progressOf = (id: string, now: number): number => estimateProgress(ticks.get(id) ?? null, now, done.has(id), tickEvery(race.racers.length));
   el.step = () => {
     const now = performance.now();
-    for (const [id, r] of rows) r.bar.style.width = `${(estimateProgress(ticks.get(id) ?? null, now, done.has(id), tickEvery(race.racers.length)) * 100).toFixed(1)}%`;
+    for (const [id, r] of rows) r.bar.style.width = `${(progressOf(id, now) * 100).toFixed(1)}%`;
+  };
+  const leftIds = new Set<string>();
+  el.view = {
+    race,
+    startedAt,
+    member: (id) => byId.get(id),
+    progress: progressOf,
+    finishers: () => [...done.entries()].map(([id, d]) => ({ id, wpm: d.wpm })),
+    left: (id) => leftIds.has(id),
+    over: () => over,
   };
   // Old races fold away so the board stays in view.
   window.setTimeout(() => {

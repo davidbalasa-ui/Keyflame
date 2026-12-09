@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CODE_LETTERS, MAX_QUICK_RACERS, classRaceText, classRiderName, estimateProgress, isClassCode, newRace, normalizeCode, placeFor, quickRacers, raceHost, spacedCode,
-  teacherRacers, tickEvery, waitingRiders, type Member, attendance, rematchRacers,
+  teacherRacers, tickEvery, waitingRiders, type Member, attendance, rematchRacers, bigScreenGrid,
 } from '../src/game/classroom';
 import { isSafeText } from '../src/content/safety';
 import { typableOnTouch } from '../src/content/keyboard';
@@ -125,5 +125,22 @@ describe('teacher live view', () => {
   it('takes riders on the results screen into a rematch', () => {
     const members = [m('t', 'lobby', undefined, 'teacher'), m('a', 'done', 1), m('b', 'lobby', 2), m('c', 'racing', 3)];
     expect(rematchRacers(members).map((x) => x.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('big screen lanes', () => {
+  it('uses one column for a small race and two for a whole class', () => {
+    expect(bigScreenGrid(0)).toEqual({ cols: 1, rows: 1 });
+    expect(bigScreenGrid(1)).toEqual({ cols: 1, rows: 1 });
+    expect(bigScreenGrid(10)).toEqual({ cols: 1, rows: 10 });
+    expect(bigScreenGrid(11)).toEqual({ cols: 2, rows: 6 });
+    expect(bigScreenGrid(30)).toEqual({ cols: 2, rows: 15 });
+  });
+  it('never needs more than 15 rows up to 45 racers', () => {
+    for (let n = 1; n <= 45; n++) {
+      const g = bigScreenGrid(n);
+      expect(g.rows).toBeLessThanOrEqual(15);
+      expect(g.cols * g.rows).toBeGreaterThanOrEqual(n);
+    }
   });
 });
