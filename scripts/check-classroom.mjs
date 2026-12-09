@@ -270,7 +270,7 @@ try {
   check((await modeBtn('Most races').getAttribute('aria-pressed')) === 'true', 'Most races ranks the board by races flown');
   await modeBtn('Most improved').click();
   await teacher.waitForFunction(() => document.querySelector('.board-panel .board-empty') || [...document.querySelectorAll('.class-board .cb-wpm')].every((e) => /^\+\d+ WPM$/.test(e.textContent)), null, { timeout: 5000 });
-  check(!/-\d/.test(await teacher.locator('.board-panel').textContent()), 'Most improved lists only riders who got faster');
+  check(!/-\d/.test(await teacher.locator('.tab-live .board-panel').first().textContent()), 'Most improved lists only riders who got faster');
   check(await teacher.evaluate(() => [...document.querySelectorAll('.board-mode button')].every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 44)), 'the board buttons are big enough to tap');
   await shot(teacher, '6b-board-most-improved');
   await modeBtn('Fastest').click();
@@ -497,6 +497,31 @@ try {
   await mathTab.goto(`http://localhost:${PORT}/math/`);
   await mathTab.waitForSelector('.class-week:not([hidden])', { timeout: 6000 }).catch(() => {});
   check(/Our class solved \d+ this week/.test((await mathTab.locator('.class-week').textContent().catch(() => '')) ?? ''), 'Ben sees how many his class solved this week');
+  // The teacher sets a class goal for the week: one shared bar for Ben, then one cheer when the class gets there.
+  await teacher.locator('.tw-goal').getByRole('button', { name: '100 problems' }).click();
+  await teacher.waitForFunction(() => / of 100 solved/.test(document.querySelector('.tw-note')?.textContent ?? ''), null, { timeout: 5000 });
+  check((await teacher.locator('.tw-goal [aria-pressed=true]').textContent()) === '100', 'the teacher sets a class goal of 100 for the week');
+  await shot(teacher, '8p-teacher-week-goal');
+  await mathTab.reload();
+  await mathTab.waitForSelector('.class-goal .cg-bar', { timeout: 6000 });
+  check(/\d+ of 100 solved/.test(await mathTab.locator('.cg-count').textContent()), 'Ben sees the class goal as one shared bar');
+  check((await mathTab.locator('.class-cheer').count()) === 0, 'no cheer before the class gets there');
+  await api.db.exec(`update class_week_counts set solved = 120 where class_code = '${code}'`);
+  await mathTab.reload();
+  await mathTab.waitForSelector('.class-cheer', { timeout: 6000 });
+  check(/Our class did it/.test(await mathTab.locator('.class-cheer h2').textContent()), 'the first open after the class reaches the goal brings one dragon cheer');
+  await mathTab.waitForTimeout(400);
+  await shot(mathTab, '8q-class-goal-cheer');
+  await mathTab.locator('.class-cheer').getByRole('button', { name: 'Hooray!' }).click();
+  check(/Goal reached/.test(await mathTab.locator('.cg-count').textContent()), 'the bar shows the goal as reached');
+  await shot(mathTab, '8r-class-goal-reached');
+  await mathTab.reload();
+  await mathTab.waitForSelector('.class-goal .cg-bar', { timeout: 6000 });
+  await mathTab.waitForTimeout(1800);
+  check((await mathTab.locator('.class-cheer').count()) === 0, 'the cheer comes only once');
+  await teacher.locator('.tw-goal').getByRole('button', { name: 'No goal' }).click();
+  await teacher.waitForFunction(() => /solved this week/.test(document.querySelector('.tw-note')?.textContent ?? ''), null, { timeout: 5000 });
+  check((await teacher.locator('.tw-goal [aria-pressed=true]').textContent()) === 'Off', 'Off takes the class goal away again');
   if (SHOTS) {
     await teacher.locator('.ts-help').screenshot({ path: `${SHOTS}/8i-teacher-hand.png` });
     await teacher.locator('.ts-panel').screenshot({ path: `${SHOTS}/8j-teacher-sticky.png` });
