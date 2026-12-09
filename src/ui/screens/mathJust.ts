@@ -11,7 +11,7 @@ import { today } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h, svg } from '../dom';
 import { drillState, growthMeter, roundDots } from '../drillParts';
-import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
+import { answerArea, fitCard, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { climbBadge } from '../mathFeed';
 import { sheet } from '../picker';
 import { sfx } from '../sound';
@@ -120,6 +120,7 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
     const tips = intro.map((f) => h('p', { class: 'wu-tip' }, h('span', { 'aria-hidden': 'true' }, '💡 '), FORMAT_TIPS[f]));
     cardHost.replaceChildren(problemCard(problem), ...tips, area.display ?? '');
     padHost.replaceChildren(area.pad);
+    fitCard(cardHost);
     cardHost.scrollTop = 0;
   };
   const onAnswer = (ok: boolean, _given = '', skipped = false): void => {
@@ -141,7 +142,8 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
       cardHost.classList.add('not-yet');
       cardHost.append(h('div', { class: 'wu-note wu-notyet', role: 'status' }, skipped ? 'The answer: ' : 'Not yet. The answer: ', h('b', {}, answerText(current.answer))));
     }
-    // A tall picture can push the note below the card's edge: bring it into view.
+    // A tall picture can push the note below the card's edge: make room, then bring it into view.
+    fitCard(cardHost);
     cardHost.scrollTop = cardHost.scrollHeight;
     timer = window.setTimeout(() => {
       cardHost.classList.remove('right', 'not-yet');

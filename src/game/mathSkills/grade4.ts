@@ -144,8 +144,8 @@ export const GRADE4: MathSkill[] = [
       const n = hund ? int(r, 1, 99) : int(r, 1, 9);
       const d = hund ? 100 : 10;
       const dec = show(n / d);
-      if (r() < 0.5) return num(n / d, [`${n}/${d} means ${n} ${hund ? 'hundredths' : 'tenths'}.`, dec], 'Write as a decimal.', `${n}/${d}`, { answer: { kind: 'num', value: n / d, keys: ['.'] } });
-      return { text: 'Write as a fraction with 10 or 100 on the bottom.', big: dec, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: [`${dec} is ${n} ${hund ? 'hundredths' : 'tenths'}.`, `${n}/${d}`] };
+      if (r() < 0.5) return num(n / d, [`${n}/${d} means ${n} ${hund ? 'hundredth' : 'tenth'}${n === 1 ? '' : 's'}.`, dec], 'Write as a decimal.', `${n}/${d}`, { answer: { kind: 'num', value: n / d, keys: ['.'] } });
+      return { text: 'Write as a fraction with 10 or 100 on the bottom.', big: dec, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: [`${dec} is ${n} ${hund ? 'hundredth' : 'tenth'}${n === 1 ? '' : 's'}.`, `${n}/${d}`] };
     },
   },
   {

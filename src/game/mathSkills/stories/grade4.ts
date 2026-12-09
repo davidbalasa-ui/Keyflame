@@ -91,7 +91,7 @@ export const STORIES4: Record<string, Story> = {
     const d = pick(r, [2, 3, 4, 5, 6, 8]);
     const w = int(r, 1, 5);
     const n = int(r, 1, d - 1);
-    return { text: `${c.Name} has ${w} whole ${c.w.pie}${w === 1 ? '' : 's'} and ${n}/${d} of another, all cut in ${d}ths.\nHow many slices is that, as a fraction like 7/3?`, big: `${w} ${n}/${d}`, answer: { kind: 'frac', n: w * d + n, d, keys: ['/'] }, steps: [`${w} whole ${w === 1 ? 'pie' : 'pies'} = ${w} × ${d} = ${w * d} slices.`, `${w * d} + ${n} = ${w * d + n}`, `${w * d + n}/${d}`] };
+    return { text: `${c.Name} has ${w} whole ${c.w.pie}${w === 1 ? '' : 's'} and ${n}/${d} of another, all cut into ${d} equal slices.\nHow many slices is that, as a fraction like 7/3?`, big: `${w} ${n}/${d}`, answer: { kind: 'frac', n: w * d + n, d, keys: ['/'] }, steps: [`${w} whole ${w === 1 ? 'pie' : 'pies'} = ${w} × ${d} = ${w * d} slices.`, `${w * d} + ${n} = ${w * d + n}`, `${w * d + n}/${d}`] };
   },
   'g4-frac-whole': (r, _lv, c) => {
     const d = pick(r, [2, 3, 4, 5, 6, 8, 10]);
@@ -104,8 +104,8 @@ export const STORIES4: Record<string, Story> = {
     const n = hund ? int(r, 1, 99) : int(r, 1, 9);
     const d = hund ? 100 : 10;
     const dec = show(n / d);
-    if (r() < 0.5) return { text: `${c.Name} has flown ${n}/${d} of the way to ${c.w.home}.\nWrite it as a decimal.`, big: `${n}/${d}`, answer: { kind: 'num', value: n / d, keys: ['.'] }, steps: [`${n}/${d} means ${n} ${hund ? 'hundredths' : 'tenths'}.`, dec] };
-    return { text: `${c.Name}'s bucket is ${dec} full of ${c.w.water}.\nWrite it as a fraction with 10 or 100 on the bottom.`, big: dec, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: [`${dec} is ${n} ${hund ? 'hundredths' : 'tenths'}.`, `${n}/${d}`] };
+    if (r() < 0.5) return { text: `${c.Name} has flown ${n}/${d} of the way to ${c.w.home}.\nWrite it as a decimal.`, big: `${n}/${d}`, answer: { kind: 'num', value: n / d, keys: ['.'] }, steps: [`${n}/${d} means ${n} ${hund ? 'hundredth' : 'tenth'}${n === 1 ? '' : 's'}.`, dec] };
+    return { text: `${c.Name}'s bucket is ${dec} full of ${c.w.water}.\nWrite it as a fraction with 10 or 100 on the bottom.`, big: dec, answer: { kind: 'frac', n, d, keys: ['/'] }, steps: [`${dec} is ${n} ${hund ? 'hundredth' : 'tenth'}${n === 1 ? '' : 's'}.`, `${n}/${d}`] };
   },
   'g4-dec-compare': (r, _lv, c) => {
     const a = int(r, 1, 99) / (r() < 0.5 ? 10 : 100);

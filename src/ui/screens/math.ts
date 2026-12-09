@@ -15,7 +15,7 @@ import { sfx } from '../sound';
 import { GRADES, gradeLabel, skillById, skillsIn } from '../../game/mathSkills/catalog';
 import { flushCheckin, flushSkillFlags, flushSkillScores, refreshAssignments } from '../classMath';
 import type { GradeId, MathSkill } from '../../game/mathSkills/types';
-import { MASTERED, type SkillRecord } from '../../game/smartScore';
+import { CHALLENGE, MASTERED, type SkillRecord } from '../../game/smartScore';
 import { sheet } from '../picker';
 import { mathSkill, scoreBar } from './mathSkill';
 import { meteorDefense } from './meteor';
@@ -64,20 +64,22 @@ function playSheet(skill: MathSkill, rec: SkillRecord | undefined, from: HTMLEle
     go(screen);
   };
   const score = rec?.s ?? 0;
+  const starDone = !!rec && (!!rec.mastered || rec.best >= MASTERED);
   const meteor = button(
     h('span', { class: 'play-pick-in' }, h('span', { class: 'play-pick-icon', 'aria-hidden': 'true' }, '☄️'), h('strong', {}, 'Meteor Defense'), h('small', {}, 'Blast falling rocks')),
     () => pick(meteorDefense(skill.id, () => go(mathHome))),
     'btn play-pick pick-meteor',
   );
   const practice = button(
-    h('span', { class: 'play-pick-in' }, h('span', { class: 'play-pick-icon', 'aria-hidden': 'true' }, '✏️'), h('strong', {}, 'Practice'), h('small', {}, 'Race to 100')),
+    h('span', { class: 'play-pick-in' }, h('span', { class: 'play-pick-icon', 'aria-hidden': 'true' }, '✏️'), h('strong', {}, 'Practice'), h('small', {}, 'Climb to 100')),
     () => pick(mathSkill(skill.id, () => go(mathHome))),
     'btn play-pick pick-practice',
   );
   const close = sheet(
     h('div', { class: 'ps-title skill-sheet-title' }, h('strong', {}, skill.title), h('small', {}, `${gradeLabel(skill.grade)} · ${skill.sample}`)),
     h('div', { class: 'skill-sheet-score' }, scoreBar(score).el),
-    h('p', { class: 'ss-legend' }, h('span', { class: 'ss-legend-zone' }, '90+ Challenge Zone'), ' · ⭐ 100 = mastered'),
+    // Few words, no jargon: what the bar is for, and a cheer once the hardest questions start.
+    h('p', { class: 'ss-legend' }, starDone ? 'You earned the star! ⭐' : score >= CHALLENGE ? h('span', { class: 'ss-legend-zone' }, 'Tricky zone! Almost a star') : 'Get to 100 for a star ⭐'),
     h('div', { class: 'play-picks' }, meteor, practice),
     from,
   );
@@ -99,7 +101,7 @@ function skillTile(s: MathSkill, skills: Record<string, SkillRecord>, target?: n
     ),
     () => (sfx.click(), playSheet(s, rec, b)),
     `skill-tile${rec?.mastered || (rec?.best ?? 0) >= MASTERED ? ' mastered' : ''}${atGoal ? ' at-goal' : ''}`,
-    { 'aria-label': `${s.title}${rec?.n ? `, SmartScore ${rec.s}` : ''}${target !== undefined ? `, goal ${target}${atGoal ? ', reached' : ''}` : ''}` },
+    { 'aria-label': `${s.title}${rec?.n ? `, score ${rec.s}` : ''}${target !== undefined ? `, goal ${target}${atGoal ? ', reached' : ''}` : ''}` },
   );
   return b;
 }
