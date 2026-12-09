@@ -546,6 +546,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     showPlace(placeNum, false);
     setMood(placeNum === 1 ? 'happy' : 'calm');
     statsText.textContent = `${Math.round(sum.wpm)} WPM · ${pct(sum.accuracy)} accuracy`;
+    // The egg meter counts the last key too (before the race is saved: it adds to the nest's warmth itself).
+    egg.update(view.session.correct);
     // A tap keyboard race switches to 'keyboard' if real keys were used, so records stay fair.
     const typedWith = view.input;
     const prevBest = isTouch(typedWith) ? p.totals.bestTouchWpm : p.totals.bestWpm;

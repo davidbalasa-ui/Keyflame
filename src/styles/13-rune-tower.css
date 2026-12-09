@@ -76,6 +76,8 @@ body.theme-rune .spell-reveal { color: #99e9f2; }
 .rt-side .level-in strong { font-size: 0.78rem; line-height: 1.1; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
 .rt-side .level-bar { grid-column: 1 / -1; width: 100%; height: 5px; margin-top: 3px; }
 @media (min-width: 700px) { .rt-side .rt-doors { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; } .rt-tower-row { gap: 22px; } }
+/* A phone shows a seven-door floor whole: slightly tighter doors (still 50px tall) and rows. */
+@media (max-width: 480px) { .rt-home { gap: 9px; } .rt-side .rt-doors { gap: 5px; } .rt-side .level-tile { padding: 3px 8px 4px; } }
 .rt-windows { display: flex; gap: 6px; }
 .rt-win { width: 12px; height: 16px; border-radius: 6px 6px 2px 2px; background: #0b0f2a; border: 1px solid #364fc7; }
 .rt-win.warm { background: #3b4aa0; }

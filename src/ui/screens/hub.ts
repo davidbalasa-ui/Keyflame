@@ -93,7 +93,8 @@ export const hub = (root: HTMLElement): (() => void) => {
   const eggReady = !!p.nest && prog >= 1;
   const buyNow = eggToBuy(p);
 
-  const avatarArt = d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), 'home-avatar-art') : svg(eggSvg(p.nest?.tribe ?? 'emberback', prog, p.nest?.seed ?? 1), 'home-avatar-art egg');
+  // The small portrait wears the same Spelling powers (aura, rune marks) as the dragon in the cave.
+  const avatarArt = d ? svg(powerArt(d, dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars)), 'home-avatar-art') : svg(eggSvg(p.nest?.tribe ?? 'emberback', prog, p.nest?.seed ?? 1), 'home-avatar-art egg');
   const top = h(
     'header',
     { class: 'home-top' },
@@ -148,13 +149,14 @@ export const hub = (root: HTMLElement): (() => void) => {
       // A class or family: the wing page has the badge, its QR code and wing races.
       button(h('span', { class: 'chip-in' }, icon(DRAGON_ICON), p.classBadge ? `Wing #${p.classBadge}` : 'Join a wing'), () => (sfx.click(), go(wing)), 'hero-chip class-chip'),
       h('span', { class: 'hero-chip embers-chip', 'aria-label': `${p.embers} embers` }, icon(EMBER_ICON), h('span', { class: 'ember-count' }, String(p.embers))),
-      h('span', { class: 'hero-chip name-chip', 'aria-hidden': 'true' }, d ? d.name : heroLabel, d && growthMarkText(d) ? h('small', { class: 'growth-marks' }, growthMarkText(d)) : null),
+      h('span', { class: 'hero-chip name-chip', 'aria-hidden': 'true' }, h('span', { class: 'name-text' }, d ? d.name : heroLabel), d && growthMarkText(d) ? h('small', { class: 'growth-marks' }, growthMarkText(d)) : null),
       // The visible way into the nest. With a dragon to pet it is a button of its own; otherwise taps fall through to the cave.
       petting
         ? button(h('span', { class: 'chip-in' }, ...eggChip), openNest, 'hero-chip egg-chip tap' + (buyNow ? ' ready pulse' : ''), { 'aria-label': buyNow ? 'Get an egg' : 'Nest' })
         : h('span', { class: 'hero-chip egg-chip' + (eggReady || buyNow ? ' ready pulse' : ''), 'aria-hidden': 'true' }, ...eggChip),
       // A tapping finger until this rider has found the nest once.
-      (!p.nestSeen || eggReady || buyNow) ? h('span', { class: 'hero-hand' }, tapHand()) : null,
+      // (A ready egg already has its own finger on it: one hand, never two.)
+      ((!p.nestSeen && !eggReady) || buyNow) ? h('span', { class: 'hero-hand' }, tapHand()) : null,
     ),
   );
   if (dragonArt && bubble) {

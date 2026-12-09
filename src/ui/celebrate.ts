@@ -245,6 +245,8 @@ export function celebration(info: CelebrationInfo): HTMLElement {
           if (typeof c.reward.value === 'number') c.valueEl.textContent = `${c.reward.prefix ?? '+'}${c.reward.value}`;
         }
         moreBtn!.replaceWith(...foldedCards.map((c) => c.card));
+        // The cards that just opened show whole, above the button bar.
+        showAboveBar(foldedCards[foldedCards.length - 1].card);
       }, 'btn ghost small cel-more')
     : null;
 
