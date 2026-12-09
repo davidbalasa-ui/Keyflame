@@ -11,6 +11,7 @@ import { feedbackPage } from './feedbackPage';
 import { withTabs } from '../tabBar';
 import { chooseSimpleArt, simpleArtOn } from '../artSpeed';
 import { riderLabel } from '../../game/wing';
+import { recoverSection } from '../rescueSave';
 
 type BoolSetting = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
 
@@ -128,6 +129,7 @@ export const settings = (root: HTMLElement): (() => void) => {
         h('div', { class: 'row' }, button('Restore from a backup', () => root.append(parentGate(() => restore(root))), 'btn ghost')),
       ),
       offlineSection(),
+      recoverSection((then) => root.append(parentGate(then)), () => go(settings)),
       h(
         'section',
         {},
