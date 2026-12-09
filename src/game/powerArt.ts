@@ -25,6 +25,32 @@ export function runePath(i: number): string {
 }
 
 
+/** Rune ink for each mark, as [line, glow]: cyan, then gold, then a rainbow. */
+const RAINBOW: Array<[string, string]> = [['#c5f6fa', '#3bc9db'], ['#ffec99', '#ffa94d'], ['#ffdeeb', '#f783ac'], ['#d3f9d8', '#69db7c'], ['#e5dbff', '#9775fa']];
+export function runeInks(d: Pick<OwnedDragon, 'spark'>): { kind: 'cyan' | 'gold' | 'rainbow'; of: (n: number) => [string, string] } {
+  if (hasPower(d, 'rainbow-runes')) return { kind: 'rainbow', of: (n) => RAINBOW[n % RAINBOW.length] };
+  if (hasPower(d, 'gold-runes')) return { kind: 'gold', of: () => ['#fff3bf', '#ffa94d'] };
+  return { kind: 'cyan', of: () => ['#e3fafc', '#3bc9db'] };
+}
+
+/** How far the breath reaches past the mouth and how wide it opens. */
+export const breathSize = (d: Pick<OwnedDragon, 'spark'>): { reach: number; spread: number } =>
+  hasPower(d, 'giant-breath') ? { reach: 112, spread: 38 } : hasPower(d, 'big-breath') ? { reach: 88, spread: 30 } : { reach: 50, spread: 16 };
+
+/** The bolt from the mouth; with Twin bolt, a second one forks below it. */
+export function boltPaths(d: Pick<OwnedDragon, 'spark' | 'tribe' | 'skin'>): string {
+  const [b1, b2] = boltOf(d).colors;
+  const zig = `M${MOUTH.x + 4} ${MOUTH.y} l26 -12 l16 16 l24 -18 l16 16 l26 -12`;
+  const one = `<path d="${zig}" fill="none" stroke="${b1}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="${zig}" fill="none" stroke="${b2}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+  return hasPower(d, 'twin-bolt') ? `${one}<g transform="translate(0 ${MOUTH.y * 2 + 10}) scale(1 -1)">${one}</g>` : one;
+}
+
+const STAR = 'M0 -7 L1.8 -1.8 L7 0 L1.8 1.8 L0 7 L-1.8 1.8 L-7 0 L-1.8 -1.8Z';
+const SPARKLE_AT = [[30, 34, 1], [150, 2, 0.8], [226, 100, 0.9], [58, 124, 0.7], [196, 6, 0.6]] as const;
+/** Sparkles around the dragon (Power step), or ''. */
+export const sparkleMarks = (d: Pick<OwnedDragon, 'spark'>): string =>
+  hasPower(d, 'sparkles') ? `<g class="pw-sparkles" fill="#fff9db">${SPARKLE_AT.map(([x, y, k]) => `<path transform="translate(${x} ${y}) scale(${k})" d="${STAR}"/>`).join('')}</g>` : '';
+
 let artId = 0;
 const STAGE_SCALE = { hatchling: 0.8, young: 0.9, adult: 1 } as const;
 const r1 = (n: number): string => n.toFixed(1);
@@ -62,27 +88,27 @@ export function powerArt(d: OwnedDragon, art: string, o: PowerArtOptions = {}): 
   const bright = hasPower(d, 'bright-aura');
   const aura =
     hasPower(d, 'aura') && !o.noAura
-      ? `<defs><radialGradient id="${id}a"><stop offset="0" stop-color="${b2}" stop-opacity="${bright ? 0.8 : 0.6}"/><stop offset="0.55" stop-color="${b1}" stop-opacity="${bright ? 0.4 : 0.28}"/><stop offset="1" stop-color="${b1}" stop-opacity="0"/></radialGradient></defs><ellipse class="pw-aura" cx="${sit ? 118 : 112}" cy="${sit ? 80 : 72}" rx="${bright ? 136 : 120}" ry="${bright ? 84 : 74}" fill="url(#${id}a)"/>`
+      ? `<defs><radialGradient id="${id}a"><stop offset="0" stop-color="${b2}" stop-opacity="${bright ? 0.8 : 0.6}"/><stop offset="0.55" stop-color="${b1}" stop-opacity="${bright ? 0.4 : 0.28}"/><stop offset="1" stop-color="${b1}" stop-opacity="0"/></radialGradient></defs><ellipse class="pw-aura" cx="${sit ? 118 : 112}" cy="${sit ? 80 : 72}" rx="${bright ? 136 : 120}" ry="${bright ? 84 : 74}" fill="url(#${id}a)"/>${hasPower(d, 'aura-ring') ? `<ellipse class="pw-ring" cx="${sit ? 118 : 112}" cy="${sit ? 80 : 72}" rx="118" ry="72" fill="none" stroke="${b2}" stroke-width="2.4" stroke-dasharray="2 9" stroke-linecap="round" opacity="0.8"/>` : ''}`
       : '';
-  const paths = runes.map((r, n) => `<path transform="translate(${FLANK[n][0]} ${FLANK[n][1]})" d="${runePath(runeIndex(r))}"/>`).join('');
-  const marks = paths
-    ? `<g class="pw-runes" transform="${frame}${lean}" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#3bc9db" stroke-width="6" opacity="0.4">${paths}</g><g stroke="#e3fafc" stroke-width="2.6">${paths}</g></g>`
+  const inks = runeInks(d);
+  const at = (n: number): string => `transform="translate(${FLANK[n][0]} ${FLANK[n][1]})"`;
+  const marks = runes.length
+    ? `<g class="pw-runes" transform="${frame}${lean}" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="6" opacity="0.4">${runes.map((r, n) => `<path ${at(n)} stroke="${inks.of(n)[1]}" d="${runePath(runeIndex(r))}"/>`).join('')}</g><g stroke-width="2.6">${runes.map((r, n) => `<path ${at(n)} stroke="${inks.of(n)[0]}" d="${runePath(runeIndex(r))}"/>`).join('')}</g></g>`
     : '';
   let fire = '';
   if (o.blast && hasPower(d, 'breath')) {
-    const big = hasPower(d, 'big-breath');
-    const reach = MOUTH.x + (big ? 76 : 46);
-    const spread = big ? 26 : 15;
-    const zig = `M${MOUTH.x + 4} ${MOUTH.y} l22 -11 l14 14 l20 -16 l14 14 l20 -10`;
+    const { reach, spread } = breathSize(d);
+    const end = MOUTH.x + reach;
     const head = sit ? `translate(${SIT.hip[0]} ${SIT.hip[1]}) rotate(${SIT.lean}) translate(${184 - SIT.hip[0]} ${52 - SIT.hip[1]}) rotate(${-SIT.lean - 6}) translate(-184 -52)` : '';
     fire =
       `<defs><linearGradient id="${id}b" x1="0" x2="1"><stop offset="0" stop-color="#fff3bf"/><stop offset="0.4" stop-color="${b1}"/><stop offset="1" stop-color="${b1}" stop-opacity="0"/></linearGradient></defs>` +
-      `<g transform="${frame}${head ? ` ${head}` : ''}"><g class="pd-breath"><path d="M${MOUTH.x} ${MOUTH.y} L${reach} ${MOUTH.y - spread} Q${reach + 12} ${MOUTH.y} ${reach} ${MOUTH.y + spread} Z" fill="url(#${id}b)"/>` +
+      `<g transform="${frame}${head ? ` ${head}` : ''}"><g class="pd-breath"><path d="M${MOUTH.x} ${MOUTH.y} L${end} ${MOUTH.y - spread} Q${end + 12} ${MOUTH.y} ${end} ${MOUTH.y + spread} Z" fill="url(#${id}b)"/>` +
       (hasPower(d, 'star-breath') ? `<g fill="#fff">${[0, 1, 2].map((n) => `<circle cx="${MOUTH.x + 16 + n * 18}" cy="${MOUTH.y + (n % 2 ? -5 : 5)}" r="2.4"/>`).join('')}</g>` : '') +
       `</g>` +
-      (hasPower(d, 'bolt') ? `<g class="pd-bolt"><path d="${zig}" fill="none" stroke="${b1}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="${zig}" fill="none" stroke="${b2}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g>` : '') +
+      (hasPower(d, 'bolt') ? `<g class="pd-bolt">${boltPaths(d)}</g>` : '') +
       `</g>`;
   }
-  return `${art.slice(0, open)}${aura}${art.slice(open, close)}${marks}${fire}</svg>`;
+  const extra = o.noAura ? '' : sparkleMarks(d);
+  return `${art.slice(0, open)}${aura}${art.slice(open, close)}${marks}${extra}${fire}</svg>`;
 }
 

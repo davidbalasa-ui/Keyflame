@@ -3,7 +3,7 @@
 // own viewBox around the normal dragon art, so every tribe and stage gets them.
 
 import { dragonSvg, eggSvg, stageFor } from '../game/dragons';
-import { FLANK, MOUTH, runePath } from '../game/powerArt';
+import { FLANK, MOUTH, boltPaths, breathSize, runeInks, runePath, sparkleMarks } from '../game/powerArt';
 import { runeIndex } from '../game/runeTower';
 import { boltOf, hasPower } from '../game/spellPowers';
 import type { OwnedDragon } from '../save/store';
@@ -75,25 +75,25 @@ let fxId = 0;
 export function powerDragon(d: OwnedDragon | null, cls = '', extraClass = 'flap'): PowerDragon {
   if (!d) return { el: h('div', { class: `pd pd-egg ${cls}`, 'aria-hidden': 'true' }, waitingEgg()), blast: () => undefined };
   const id = `pf${++fxId}`;
-  const big = hasPower(d, 'big-breath');
   const bolt = hasPower(d, 'bolt');
   const aura = hasPower(d, 'aura');
   const bright = hasPower(d, 'bright-aura');
   const stars = hasPower(d, 'star-breath');
   const [b1, b2] = boltOf(d).colors;
-  const reach = big ? 300 : 262;
-  const spread = big ? 30 : 16;
+  const size = breathSize(d);
+  const reach = MOUTH.x + size.reach;
+  const spread = size.spread;
+  const inks = runeInks(d);
   const behind = aura
-    ? `<svg class="pd-aura${bright ? ' bright' : ''}" viewBox="${VIEW}" aria-hidden="true"><defs><radialGradient id="${id}a"><stop offset="0" stop-color="${b2}" stop-opacity="0.75"/><stop offset="0.55" stop-color="${b1}" stop-opacity="0.35"/><stop offset="1" stop-color="${b1}" stop-opacity="0"/></radialGradient></defs><ellipse cx="112" cy="72" rx="${bright ? 150 : 128}" ry="${bright ? 96 : 82}" fill="url(#${id}a)"/></svg>`
+    ? `<svg class="pd-aura${bright ? ' bright' : ''}" viewBox="${VIEW}" aria-hidden="true"><defs><radialGradient id="${id}a"><stop offset="0" stop-color="${b2}" stop-opacity="0.75"/><stop offset="0.55" stop-color="${b1}" stop-opacity="0.35"/><stop offset="1" stop-color="${b1}" stop-opacity="0"/></radialGradient></defs><ellipse cx="112" cy="72" rx="${bright ? 150 : 128}" ry="${bright ? 96 : 82}" fill="url(#${id}a)"/>${hasPower(d, 'aura-ring') ? `<ellipse cx="112" cy="72" rx="124" ry="78" fill="none" stroke="${b2}" stroke-width="2.4" stroke-dasharray="2 9" stroke-linecap="round" opacity="0.8"/>` : ''}</svg>`
     : '';
   const runes = (d.runes ?? []).slice(-FLANK.length);
-  const marks = runes.map((r, n) => `<path transform="translate(${FLANK[n][0]} ${FLANK[n][1]})" d="${runePath(runeIndex(r))}"/>`).join('');
+  const marks = runes.map((r, n) => `<path transform="translate(${FLANK[n][0]} ${FLANK[n][1]})" stroke="${inks.of(n)[0]}" d="${runePath(runeIndex(r))}"/>`).join('');
   const breath = hasPower(d, 'breath')
     ? `<g class="pd-breath"><path d="M${MOUTH.x} ${MOUTH.y} L${reach} ${MOUTH.y - spread} Q${reach + 14} ${MOUTH.y} ${reach} ${MOUTH.y + spread} Z" fill="url(#${id}b)"/>${stars ? `<g fill="#fff">${[0, 1, 2, 3].map((n) => `<circle cx="${MOUTH.x + 18 + n * 20}" cy="${MOUTH.y + (n % 2 ? -6 : 6)}" r="2.4"/>`).join('')}</g>` : ''}</g>`
     : `<g class="pd-breath small"><circle cx="${MOUTH.x + 10}" cy="${MOUTH.y}" r="5" fill="#ffe066"/><circle cx="${MOUTH.x + 22}" cy="${MOUTH.y - 4}" r="3" fill="#fff3bf"/></g>`;
-  const zig = `M${MOUTH.x + 4} ${MOUTH.y} L${MOUTH.x + 30} ${MOUTH.y - 12} L${MOUTH.x + 46} ${MOUTH.y + 4} L${MOUTH.x + 70} ${MOUTH.y - 14} L${MOUTH.x + 86} ${MOUTH.y + 2} L${MOUTH.x + 112} ${MOUTH.y - 10}`;
-  const boltSvg = bolt ? `<g class="pd-bolt"><path d="${zig}" fill="none" stroke="${b1}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="${zig}" fill="none" stroke="${b2}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g>` : '';
-  const front = `<svg class="pd-front" viewBox="${VIEW}" aria-hidden="true"><defs><linearGradient id="${id}b" x1="0" x2="1"><stop offset="0" stop-color="#fff3bf"/><stop offset="0.4" stop-color="${b1}"/><stop offset="1" stop-color="${b1}" stop-opacity="0"/></linearGradient></defs>${crestMarks(d.crests)}${marks ? `<g class="pd-runes" fill="none" stroke="#c5f6fa" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${marks}</g>` : ''}${breath}${boltSvg}</svg>`;
+  const boltSvg = bolt ? `<g class="pd-bolt">${boltPaths(d)}</g>` : '';
+  const front = `<svg class="pd-front" viewBox="${VIEW}" aria-hidden="true"><defs><linearGradient id="${id}b" x1="0" x2="1"><stop offset="0" stop-color="#fff3bf"/><stop offset="0.4" stop-color="${b1}"/><stop offset="1" stop-color="${b1}" stop-opacity="0"/></linearGradient></defs>${crestMarks(d.crests)}${marks ? `<g class="pd-runes ${inks.kind}" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${marks}</g>` : ''}${sparkleMarks(d)}${breath}${boltSvg}</svg>`;
   const el = h(
     'div',
     { class: `pd ${cls}${aura ? ' has-aura' : ''}`, 'aria-hidden': 'true' },

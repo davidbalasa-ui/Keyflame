@@ -6,10 +6,10 @@
 
 import { FLOORS, SPELL_UNITS, unitById, unitsOnFloor, type SpellUnit } from '../../content/spellingWords';
 import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
-import { growthLevel, growthProgress, pointsFor } from '../../game/dragonGrowth';
+import { growthLevel, growthProgress } from '../../game/dragonGrowth';
 import { MY_WORD_MAX, addMyWord, currentFloor, didYouMean, dueWords, extraLists, isMastered, noteRunes, noteSpell, planRound, removeTricky, smartGo, startFloor, suggestedUnit, unitOfWord, unitStats, unscrambled, wasRemembered, type SpellList, type TowerQuestion } from '../../game/runeTower';
 import { letterMarks, spelledRight } from '../../game/spelling';
-import { boltOf, nextPower, powerLevel, powerList, powersBetween } from '../../game/spellPowers';
+import { boltOf, nextPower, powerLevel, powerList, powersGained, roundsToNext } from '../../game/spellPowers';
 import type { DrillProgress, OwnedDragon, Profile } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h, keepFocus, replay, svg } from '../dom';
@@ -78,6 +78,7 @@ function openPowers(root: HTMLElement, p: Profile, st: DrillProgress): void {
   // No dragon yet: the list shows what the first one will get.
   const show: OwnedDragon = d ?? ({ id: 'none', tribe: 'emberback', palette: 0, name: '', xp: 0, hatchedAt: 0, spark: st.bank ?? 0 } as OwnedDragon);
   const level = powerLevel(show);
+  const have0 = show.spark ?? 0;
   const dragon = powerDragon(d, 'modal-dragon rt-powers-dragon', 'flap');
   const close = (): void => {
     back.remove();
@@ -86,17 +87,20 @@ function openPowers(root: HTMLElement, p: Profile, st: DrillProgress): void {
   const onEsc = (e: KeyboardEvent): void => {
     if (e.key === 'Escape') close();
   };
-  const rows = powerList(show).map((pw) => {
-    const have = level >= pw.level;
+  // What the dragon has, then only the next three: a short list with the next thing in sight.
+  const all = powerList(show);
+  const rows = all.filter((pw, n) => pw.at <= have0 || all.filter((q) => q.at <= have0).length + 3 > n).map((pw) => {
+    const have = have0 >= pw.at;
     const row = button(
-      h('span', { class: 'rt-pw-in' }, h('span', { class: 'rt-pw-icon', 'aria-hidden': 'true' }, pw.icon), h('strong', {}, !d && pw.id === 'bolt' ? 'Bolt' : pw.name), h('small', {}, have ? '✓' : `Power ${pw.level}`)),
+      h('span', { class: 'rt-pw-in' }, h('span', { class: 'rt-pw-icon', 'aria-hidden': 'true' }, pw.icon), h('strong', {}, !d && pw.id === 'bolt' ? 'Bolt' : pw.name), h('small', {}, have ? '✓' : `${pw.at - have0} ✨`)),
       () => (sfx.click(), dragon.blast(pw.level >= 3)),
       `rt-pw${have ? ' have' : ''}`,
-      { disabled: !have || !d, 'aria-label': `${pw.name}: ${have ? 'earned' : `at Power ${pw.level}`}` },
+      { disabled: !have || !d, 'aria-label': `${pw.name}: ${have ? 'earned' : `${pw.at - have0} more points`}` },
     );
     return row;
   });
-  const left = level < 10 ? pointsFor(level + 1) - (show.spark ?? 0) : 0;
+  const nextUp = nextPower(show);
+  const rounds = roundsToNext(show);
   const back = h(
     'div',
     { class: 'modal-backdrop rt-powers-back' },
@@ -105,7 +109,7 @@ function openPowers(root: HTMLElement, p: Profile, st: DrillProgress): void {
       { class: 'modal rt-powers', role: 'dialog', 'aria-label': 'Powers' },
       dragon.el,
       h('h2', {}, d ? `✨ Power ${level}` : '✨ Powers'),
-      h('p', { class: 'rt-pw-note' }, d ? (left ? `${left} ✨ to Power ${level + 1}` : 'Top power!') : 'For your first dragon'),
+      h('p', { class: 'rt-pw-note' }, d ? (nextUp ? `Next: ${nextUp.icon} ${nextUp.name} · about ${rounds} ${rounds === 1 ? 'round' : 'rounds'}` : 'Every power earned!') : 'For your first dragon'),
       h('div', { class: 'rt-pw-list' }, ...rows),
       button('Close', () => (sfx.click(), close()), 'btn rt-pw-close'),
     ),
@@ -114,6 +118,9 @@ function openPowers(root: HTMLElement, p: Profile, st: DrillProgress): void {
   window.addEventListener('keydown', onEsc);
   root.append(back);
   (back.querySelector('.rt-pw-close') as HTMLElement).focus();
+  // The newest powers and the next ones are at the end of the list.
+  const listEl = back.querySelector('.rt-pw-list') as HTMLElement;
+  listEl.scrollTop = listEl.scrollHeight;
   if (d) setTimeout(() => dragon.blast(level >= 3), 350);
 }
 
@@ -281,7 +288,7 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
           'div',
           { class: 'rt-hero-side' },
           // The power line is a button: it opens the list of powers.
-          button(h('span', { class: 'rt-power-in' }, pw.el, h('small', { class: 'rt-next' }, next ? `Next: ${next.icon} ${next.name}` : 'All powers', h('span', { class: 'rt-chev', 'aria-hidden': 'true' }, ' ›'))), () => (sfx.click(), openPowers(root, p, st)), 'rt-power-btn', { 'aria-label': 'See powers' }),
+          button(h('span', { class: 'rt-power-in' }, pw.el, h('small', { class: 'rt-next' }, next && d ? `Next: ${next.icon} ${next.name} · about ${roundsToNext(d)} ${roundsToNext(d) === 1 ? 'round' : 'rounds'}` : 'All powers', h('span', { class: 'rt-chev', 'aria-hidden': 'true' }, ' ›'))), () => (sfx.click(), openPowers(root, p, st)), 'rt-power-btn', { 'aria-label': 'See powers' }),
         ),
       ),
       goBtn,
@@ -806,7 +813,7 @@ function result(
   const card = (icon: Node | string, value: string, label: string, cls = ''): HTMLElement =>
     h('div', { class: `lr-card ${cls}` }, typeof icon === 'string' ? h('span', { class: 'lr-icon', 'aria-hidden': 'true' }, icon) : icon, h('strong', {}, value), h('small', {}, label));
   const after = powerLevel(d);
-  const opened = d ? powersBetween(d, o.levelBefore, after) : [];
+  const opened = d ? powersGained(d, (d.spark ?? 0) - o.reward.points, d.spark ?? 0) : [];
   const levelUp = after > o.levelBefore;
   const unit = o.runes.length ? unitById(o.runes[0]) : null;
   // A floor is lit when the rune just carved was its last one.
@@ -834,7 +841,7 @@ function result(
   ];
   // How far the next power is, in rounds like this one.
   const np = d ? nextPower(d) : null;
-  const roundsLeft = np && d ? Math.max(1, Math.ceil((pointsFor(np.level) - (d.spark ?? 0)) / Math.max(o.reward.points, 40))) : 0;
+  const roundsLeft = d ? roundsToNext(d, Math.max(o.reward.points, 40)) : 0;
   const dragon = powerDragon(d, `modal-dragon rt-result-dragon${levelUp ? ' level-up' : ''}`, 'flap');
   const title = floorDone ? `Floor ${floorDone} lit!` : unit ? 'New rune!' : levelUp ? `Power ${after}!` : o.firstTry >= o.total - 1 ? 'Super speller!' : 'Round done!';
   // One big button. The others fold away behind More.

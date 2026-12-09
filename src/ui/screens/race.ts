@@ -286,6 +286,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   };
   // Spelling Power 4 gives the rider's dragon a rune trail. Only the colors change, never speed.
   const runeTrail = hasPower(me, 'trail');
+  const bigTrail = hasPower(me, 'big-trail');
   if (runeTrail) trailOf.set(meEl, RUNE_TRAIL);
 
   const fx = new ParticleField();
@@ -351,8 +352,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     if (!n) return;
     const t = tailOf(el);
     const k = t.w / 140;
-    // My rune trail: about one puff in three is a rune glyph instead of embers (never more particles).
-    if (el === meEl && runeTrail && Math.random() < 0.34) fx.emit(t.x, t.y, { count: 1, colors: RUNE_TRAIL, kind: 'rune', vx: -speed * k * 0.8, vy: -4, spread: 26 * k, size: Math.max(4.5, size * k * 1.1), life: 0.95 });
+    // My rune trail: about one puff in seven is a rune glyph instead of embers (never more particles).
+    if (el === meEl && runeTrail && Math.random() < (bigTrail ? 0.2 : 0.14)) fx.emit(t.x, t.y, { count: 1, colors: RUNE_TRAIL, kind: 'rune', vx: -speed * k * 0.8, vy: -4, spread: 26 * k, size: Math.max(4.5, size * k * 1.1) * (bigTrail ? 1.4 : 1), life: 0.95 });
     else fx.emit(t.x, t.y, { count: n, colors: trailOf.get(el) ?? CONFETTI, kind: 'ember', vx: -speed * k, vy: -6, spread: 36 * k, size: size * k, life: 0.75 });
   };
 
