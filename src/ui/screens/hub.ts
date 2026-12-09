@@ -19,12 +19,11 @@ import { seasonButton } from './seasonPage';
 import { wing } from './wing';
 import { offerKeepOnHome, openRiders } from './riders';
 import { riderLabel } from '../../game/wing';
-import { mathHome } from './math';
+import { mathHome, spellingHome } from '../lazyScreens';
 import { DRAGON_ICON, EGG_ICON, EMBER_ICON } from '../../game/art/icons';
 import { greetingFor } from '../../game/greeting';
 import { seasonAt } from '../../content/seasons';
 import { happyFor, petButton } from '../dragonPet';
-import { spellingHome } from './spelling';
 import { powerArt } from '../spellFx';
 import { growthMarkText } from '../drillParts';
 

@@ -225,6 +225,9 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
         sfx.crack();
         if (cracked) {
           replay(rock, 'crack');
+          // Say what is left, so the big one never looks like a miss.
+          bossTag.textContent = bossHp === 1 ? 'Cracked! 1 more hit' : `Cracked! ${bossHp} more hits`;
+          replay(bossTag, 'show');
           y = Math.max(0, y - 0.35);
           place();
           load();

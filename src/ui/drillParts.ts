@@ -183,13 +183,13 @@ export function drillResult(root: HTMLElement, p: Profile, mode: DrillMode, o: {
     ? [
         o.tile ? card(o.tile.icon, o.tile.value, o.tile.label) : null,
         card('⭐', `${o.firstTry}/${o.total}`, 'First try'),
-        !o.tile && o.climb && o.climb.to > o.climb.from ? card('📈', `${o.climb.from} → ${o.climb.to}`, 'SmartScore', 'climb') : null,
+        !o.tile && o.climb && o.climb.to > o.climb.from ? card('📈', `${o.climb.from} → ${o.climb.to}`, 'Score', 'climb') : null,
         card('🔥', `+${r.embers}`, 'Embers'),
       ]
     : [
         card('⭐', `${o.firstTry}/${o.total}`, 'First try'),
         // Then vs now: how far this round moved the skill's SmartScore.
-        o.climb && o.climb.to > o.climb.from ? card('📈', `${o.climb.from} → ${o.climb.to}`, 'SmartScore', 'climb') : null,
+        o.climb && o.climb.to > o.climb.from ? card('📈', `${o.climb.from} → ${o.climb.to}`, 'Score', 'climb') : null,
         card('🔥', `+${r.embers}`, 'Embers'),
         card(word.icon, `+${r.points}`, d ? word.name : 'For your first dragon'),
         levelUp ? card('🆙', `${word.name} ${r.levelAfter}`, d?.name ?? '', 'gold') : null,

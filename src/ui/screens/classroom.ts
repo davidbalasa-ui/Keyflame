@@ -11,7 +11,17 @@ import {
 } from '../../game/classroom';
 import { classBoard, classRaceOk, clearClassBoard, startClassRace, teacherBoard, teacherRiders, createClass, joinBadge, setWingKind, newClassCode, type BoardRow, type TeacherClass } from '../../net/classApi';
 import { reportToClass, riderSeat, setRiderSeat } from '../classTrack';
-import { badgeCards, classSheet, progressPanel, readBackupFile, readRetired, readRoster, saveBackupFile, writeRetired, writeRoster, type Roster } from './teacherDashboard';
+import { readBackupFile, readRetired, readRoster, writeRetired, writeRoster, type Roster } from '../rosterStore';
+
+// The teacher dashboard (badge cards, sheets, the Progress tab, math boards) loads when a teacher
+// opens it, not for every kid on first load. Once loaded, the buttons call it straight away.
+type Dash = typeof import('./teacherDashboard');
+let dashMod: Dash | null = null;
+const loadDash = (): Promise<Dash> => import('./teacherDashboard').then((m) => (dashMod = m));
+const withDash = (f: (d: Dash) => void): void => (dashMod ? f(dashMod) : void loadDash().then(f));
+const badgeCards = (...a: Parameters<Dash['badgeCards']>): void => withDash((d) => void d.badgeCards(...a));
+const classSheet = (...a: Parameters<Dash['classSheet']>): void => withDash((d) => void d.classSheet(...a));
+const saveBackupFile = (...a: Parameters<Dash['saveBackupFile']>): void => withDash((d) => void d.saveBackupFile(...a));
 import { classroomScene, teacherBackdropSvg } from '../teacherArt';
 import { MIN_PASSWORD, deriveKeys, newSalt, pullVault, pushVault, type VaultKeys } from '../../net/teacherVault';
 import { openClassLink, type ClassLink } from '../../net/classLink';
@@ -925,6 +935,7 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
     };
     const passwordBtn = button(t.vault ? (fam ? 'Change grown-up password' : 'Change teacher password') : fam ? 'Set a grown-up password' : 'Set a teacher password', setPassword, 'btn ghost small');
 
+    const { progressPanel } = dashMod ?? (await loadDash());
     progress?.stop();
     const prog = progressPanel(t, syncSoon);
     progress = prog;

@@ -10,7 +10,7 @@ import { today } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h } from '../dom';
 import { drillState, growthMeter, roundDots } from '../drillParts';
-import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
+import { answerArea, padKey, problemCard, type AnswerArea, fitCard } from '../mathAnswer';
 import { flushCheckin } from '../classMath';
 import { sfx } from '../sound';
 import { refreshEmbers, topBar } from './hub';
@@ -101,6 +101,7 @@ export const checkInRound = (root: HTMLElement): (() => void) => {
     area = answerArea(problem, onAnswer);
     cardHost.replaceChildren(problemCard(problem), area.display ?? '');
     padHost.replaceChildren(area.pad);
+    fitCard(cardHost);
     cardHost.scrollTop = 0;
   };
   const onAnswer = (ok: boolean): void => {

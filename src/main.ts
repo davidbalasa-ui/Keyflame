@@ -15,8 +15,7 @@ import { wingScreen } from './ui/screens/wing';
 import { JOIN_PARAM, joinFromUrl, type WingSeat } from './game/wing';
 import { startArtSpeed } from './ui/artSpeed';
 import { countVisit, watchUsage } from './ui/usage';
-import { mathHome } from './ui/screens/math';
-import { spellingHome } from './ui/screens/spelling';
+import { mathHome, spellingHome } from './ui/lazyScreens';
 import { startZoomLock } from './ui/zoomLock';
 
 startZoomLock();

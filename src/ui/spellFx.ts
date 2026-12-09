@@ -4,7 +4,7 @@
 
 import { dragonSvg, eggSvg, stageFor } from '../game/dragons';
 import { FLANK, MOUTH, boltPaths, breathSize, runeInks, runePath, sparkleMarks } from '../game/powerArt';
-import { runeIndex } from '../game/runeTower';
+import { runeIndex } from '../game/runeIds';
 import { boltOf, hasPower } from '../game/spellPowers';
 import type { OwnedDragon } from '../save/store';
 import { h, svg } from './dom';

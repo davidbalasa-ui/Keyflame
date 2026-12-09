@@ -109,8 +109,8 @@ export function visualSvg(v: Visual): string {
       const Y = (y: number): number => 210 - (y - lo) * cell;
       let lines = '';
       for (let i = 0; i <= span; i++) {
-        lines += `<line x1="${X(lo + i)}" y1="${Y(lo)}" x2="${X(lo + i)}" y2="${Y(lo + span)}" stroke="#3a2e74"/><line x1="${X(lo)}" y1="${Y(lo + i)}" x2="${X(lo + span)}" y2="${Y(lo + i)}" stroke="#3a2e74"/>`;
-        if ((lo + i) % (span > 10 ? 2 : 1) === 0) lines += txt(X(lo + i), (v.centered ? Y(0) : Y(lo)) + 16, String(lo + i), 10) + (lo + i !== 0 || !v.centered ? txt((v.centered ? X(0) : X(lo)) - 6, Y(lo + i) + 4, String(lo + i), 10, 'end') : '');
+        lines += `<line x1="${X(lo + i)}" y1="${Y(lo)}" x2="${X(lo + i)}" y2="${Y(lo + span)}" stroke="#4f7f86"/><line x1="${X(lo)}" y1="${Y(lo + i)}" x2="${X(lo + span)}" y2="${Y(lo + i)}" stroke="#4f7f86"/>`;
+        if ((lo + i) % (span > 10 ? 2 : 1) === 0) lines += txt(X(lo + i), (v.centered ? Y(0) : Y(lo)) + 18, String(lo + i), 13) + (lo + i !== 0 || !v.centered ? txt((v.centered ? X(0) : X(lo)) - 6, Y(lo + i) + 5, String(lo + i), 13, 'end') : '');
       }
       const ax = v.centered ? 0 : lo;
       lines += `<line x1="${X(lo)}" y1="${Y(ax)}" x2="${X(lo + span)}" y2="${Y(ax)}" stroke="${INK}" stroke-width="2"/><line x1="${X(ax)}" y1="${Y(lo)}" x2="${X(ax)}" y2="${Y(lo + span)}" stroke="${INK}" stroke-width="2"/>`;
@@ -125,13 +125,13 @@ export function visualSvg(v: Visual): string {
       for (let t = 0; t <= top; t += v.step) {
         const y = 160 - (t / top) * H;
         s += `<line x1="40" y1="${y}" x2="250" y2="${y}" stroke="#3a2e74"/>`;
-        if (top / v.step <= 12 || (t / v.step) % 2 === 0) s += txt(34, y + 4, String(t), 11, 'end');
+        if (top / v.step <= 12 || (t / v.step) % 2 === 0) s += txt(34, y + 4, String(t), top / v.step <= 8 ? 13 : 11, 'end');
       }
       const colors = ['#ff6b6b', '#4dabf7', '#51cf66', '#ffd43b', '#da77f2'];
       v.values.forEach((val, i) => {
         const h = (val / top) * H;
         const x = 55 + i * (190 / v.values.length);
-        s += `<rect x="${x}" y="${160 - h}" width="${190 / v.values.length - 14}" height="${h}" rx="4" fill="${colors[i % colors.length]}"/>${txt(x + (190 / v.values.length - 14) / 2, 178, v.labels[i], 12)}`;
+        s += `<rect x="${x}" y="${160 - h}" width="${190 / v.values.length - 14}" height="${h}" rx="4" fill="${colors[i % colors.length]}"/>${txt(x + (190 / v.values.length - 14) / 2, 179, v.labels[i], 13)}`;
       });
       return `<svg viewBox="0 0 260 185" role="img" aria-label="A bar graph">${s}<line x1="40" y1="160" x2="250" y2="160" stroke="${INK}" stroke-width="2"/></svg>`;
     }

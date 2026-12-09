@@ -99,3 +99,12 @@ body.reduced-motion .wd-dragon { animation: none; }
 .ci-next { display: grid; gap: 8px; width: min(100%, 420px); margin: 6px auto 12px; }
 .ci-skill { width: 100%; }
 .warm-done > h1:focus { outline: none; }
+
+/* Warm-up feedback: a quick ✓ on a right answer; on a miss, the answer for a moment in calm blue (never red). */
+.wu-note { padding: 4px 14px; border-radius: 999px; font-weight: 700; font-size: 1.05rem; background: #0b2328; }
+.wu-yes { color: #b2f2bb; border: 2px solid var(--good); }
+.wu-notyet { color: #d0ebff; border: 2px solid #74c0fc; }
+.wu-notyet b { color: #ffd43b; font-size: 1.2rem; }
+.mp-host.not-yet { border-color: #74c0fc; }
+.warm-up .mp-choice.wrong { background: #1d3f5c; border-color: #74c0fc; }
+.wu-tip { margin: 0; padding: 4px 10px; border-radius: 12px; font-size: 0.95rem; font-weight: 600; color: #fff3bf; background: #0b2328; border: 1px dashed #ffd43b; }
