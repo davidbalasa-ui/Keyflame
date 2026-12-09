@@ -321,7 +321,15 @@ export function emptySave(): SaveData {
 /** Fills in fields added after a save was written, so old saves keep working. */
 export function migrate(raw: unknown): SaveData {
   const data = (raw && typeof raw === 'object' ? raw : {}) as Partial<SaveData>;
-  const profiles = Array.isArray(data.profiles) ? data.profiles.map(normalizeProfile).filter(Boolean) as Profile[] : [];
+  // One rider's damaged record must not take the other riders (or the whole game) down with it.
+  const safe = (p: unknown): Profile | null => {
+    try {
+      return normalizeProfile(p);
+    } catch {
+      return null;
+    }
+  };
+  const profiles = Array.isArray(data.profiles) ? data.profiles.map(safe).filter(Boolean) as Profile[] : [];
   return {
     version: SAVE_VERSION,
     activeId: profiles.some((p) => p.id === data.activeId) ? data.activeId ?? null : null,
@@ -334,9 +342,13 @@ export function normalizeProfile(raw: unknown): Profile | null {
   const r = raw as Partial<Profile>;
   if (typeof r.id !== 'string' || typeof r.name !== 'string') return null;
   const base = createProfile(r.name);
-  const races = Array.isArray(r.races) ? r.races : [];
+  // A field of the wrong kind (a damaged or hand-edited save) counts as missing, so the
+  // rider still opens with everything else intact.
+  const list = <T>(v: T[] | undefined): T[] => (Array.isArray(v) ? v.filter((x) => x !== null && x !== undefined) : []);
+  const map = <T extends object>(v: T | undefined): T | undefined => (v && typeof v === 'object' && !Array.isArray(v) ? v : undefined);
+  const races = list(r.races).filter((x) => typeof x === 'object');
   // Counters added later start from what the save still remembers.
-  const old = r.totals ?? ({} as Partial<Profile['totals']>);
+  const old = map(r.totals) ?? ({} as Partial<Profile['totals']>);
   const totals = {
     ...base.totals,
     wins: races.filter((x) => x.place === 1).length,
@@ -350,19 +362,21 @@ export function normalizeProfile(raw: unknown): Profile | null {
     ...base,
     ...r,
     totals,
-    daily: { ...base.daily, ...(r.daily ?? {}) },
-    settings: { ...base.settings, ...(r.settings ?? {}) },
-    nest: r.nest === undefined ? base.nest : r.nest,
-    lessons: r.lessons ?? {},
-    keyStats: r.keyStats ?? {},
-    basket: r.basket ?? [],
-    dragons: backfillStars(r.dragons ?? [], r.starsBackfilled === true),
+    daily: { ...base.daily, ...(map(r.daily) ?? {}) },
+    settings: { ...base.settings, ...(map(r.settings) ?? {}) },
+    nest: r.nest === undefined ? base.nest : r.nest === null ? null : (map(r.nest) ?? base.nest),
+    lessons: map(r.lessons) ?? {},
+    keyStats: map(r.keyStats) ?? {},
+    basket: list(r.basket).filter((x) => typeof x === 'object'),
+    dragons: backfillStars(list(r.dragons).filter((d) => typeof d === 'object' && typeof d.id === 'string'), r.starsBackfilled === true),
     starsBackfilled: true,
-    unitsRewarded: r.unitsRewarded ?? [],
-    races: r.races ?? [],
-    milestones: r.milestones ?? [],
-    rivalsBeaten: r.rivalsBeaten ?? [],
-    decor: r.decor ?? [],
+    unitsRewarded: list(r.unitsRewarded),
+    races,
+    milestones: list(r.milestones),
+    rivalsBeaten: list(r.rivalsBeaten),
+    decor: list(r.decor),
+    math: map(r.math),
+    spelling: map(r.spelling),
     supporter: r.supporter ?? false,
     supporterCode: typeof r.supporterCode === 'string' ? r.supporterCode : undefined,
     factsSeen: Array.isArray(r.factsSeen) ? r.factsSeen.filter((id) => typeof id === 'string') : [],
@@ -477,12 +491,32 @@ function openDb(): Promise<IDBDatabase> {
   return dbOpen;
 }
 
+/**
+ * Gives up on a database step that never answers. Safari sometimes leaves an open or a
+ * read hanging for good, and the game would sit on its loading screen for ever.
+ */
+function inTime<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      // The stuck connection is no use to later saves either: let the next one try afresh.
+      dbOpen = null;
+      reject(new Error('IndexedDB did not answer'));
+    }, ms);
+    work.then(
+      (v) => (clearTimeout(timer), resolve(v)),
+      (e) => (clearTimeout(timer), reject(e)),
+    );
+  });
+}
+
 async function idbGet(): Promise<unknown> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(KEY);
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).get(KEY);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
+    tx.onabort = () => reject(tx.error);
   });
 }
 
@@ -493,6 +527,8 @@ async function idbPut(value: SaveData): Promise<void> {
     tx.objectStore(STORE).put(value, KEY);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    // A full disk aborts the write without an error event.
+    tx.onabort = () => reject(tx.error);
   });
 }
 
@@ -514,26 +550,81 @@ export function saveStampOf(json: string | null): number {
   }
 }
 
+/** Where a save the game could not read is kept, so starting over never erases it. */
+export const RESCUE_KEY = 'keyflame-save-rescue';
+const RESCUE_KEEP_MS = 30 * 864e5;
+/** How long a load waits for IndexedDB when localStorage already has a save, and when it has none. */
+const DB_WAIT_MS = 2500;
+const DB_WAIT_ALONE_MS = 5000;
+
+/**
+ * Picks the save to play from the copies a device holds (localStorage and IndexedDB), newest
+ * first. A copy that will not read, or that loses riders when read, gives way to the other
+ * one if that one reads cleanly. `damaged` is the newest copy that did not read cleanly.
+ */
+export function pickSave(copies: unknown[]): { save: SaveData; stamp: number; damaged: unknown } {
+  const read = copies
+    .filter((raw) => raw !== null && raw !== undefined)
+    .map((raw, i) => {
+      const had = raw && typeof raw === 'object' && Array.isArray((raw as Partial<SaveData>).profiles) ? (raw as SaveData).profiles.length : -1;
+      let save: SaveData | null = null;
+      try {
+        save = migrate(raw);
+      } catch {
+        // Unreadable: fall through to the other copy.
+      }
+      return { raw, i, save, stamp: stampOf(raw), sound: !!save && had >= 0 && save.profiles.length === Math.min(had, MAX_PROFILES) };
+    })
+    // Newest first; on a tie the earlier copy (localStorage, which every save writes first).
+    .sort((a, b) => b.stamp - a.stamp || a.i - b.i);
+  const damaged = read.find((c) => !c.sound)?.raw ?? null;
+  const best = read.find((c) => c.sound) ?? [...read].sort((a, b) => (b.save?.profiles.length ?? -1) - (a.save?.profiles.length ?? -1))[0];
+  return { save: best?.save ?? emptySave(), stamp: best ? best.stamp : 0, damaged: best?.sound && read[0] === best ? null : damaged };
+}
+
+/** Keeps a save that would not read, word for word, unless a recent one is already kept. */
+function keepRescue(text: string): void {
+  try {
+    const old = JSON.parse(localStorage.getItem(RESCUE_KEY) ?? 'null') as { at?: number } | null;
+    if (old && typeof old.at === 'number' && Date.now() - old.at < RESCUE_KEEP_MS) return;
+    localStorage.setItem(RESCUE_KEY, JSON.stringify({ at: Date.now(), save: text }));
+  } catch {
+    // No room or no storage: nothing more can be done here.
+  }
+}
+
 export async function loadSave(): Promise<SaveData> {
   let fromDb: unknown = null;
   let fromLs: unknown = null;
+  let lsText: string | null = null;
+  let lsBroken = false;
   try {
-    fromDb = await idbGet();
+    lsText = localStorage.getItem(LS_KEY);
+    if (lsText) fromLs = JSON.parse(lsText);
   } catch {
-    // IndexedDB unavailable (private mode in some browsers); fall through.
+    // Corrupt or blocked; the IndexedDB copy may still be good.
+    lsBroken = !!lsText;
   }
   try {
-    const ls = localStorage.getItem(LS_KEY);
-    if (ls) fromLs = JSON.parse(ls);
+    fromDb = await inTime(idbGet(), fromLs ? DB_WAIT_MS : DB_WAIT_ALONE_MS);
   } catch {
-    // Corrupt or blocked; start fresh rather than crash.
+    // IndexedDB unavailable (private mode in some browsers) or not answering; fall through.
   }
   // localStorage is written first and at once, so after a quick reload it can be newer than
   // IndexedDB (whose write may not have finished). The newer copy wins; on a tie,
   // localStorage, since every save writes it first.
-  const picked = fromDb && fromLs ? (stampOf(fromLs) >= stampOf(fromDb) ? fromLs : fromDb) : (fromDb ?? fromLs);
-  loadedStamp = stampOf(picked);
-  return picked ? migrate(picked) : emptySave();
+  const { save, stamp, damaged } = pickSave([fromLs, fromDb]);
+  loadedStamp = stamp;
+  // The next save writes over both copies, so a copy that did not read is set aside first.
+  if (lsBroken && lsText) keepRescue(lsText);
+  else if (damaged) {
+    try {
+      keepRescue(JSON.stringify(damaged));
+    } catch {
+      // Not something JSON can hold; leave it.
+    }
+  }
+  return save;
 }
 
 // Safari clears a website's saved data after 7 days without a visit unless it is opened
@@ -561,7 +652,7 @@ export async function writeSave(data: SaveData): Promise<void> {
     // Storage full or blocked; IndexedDB below may still work.
   }
   try {
-    await idbPut(copy);
+    await inTime(idbPut(copy), DB_WAIT_ALONE_MS);
   } catch {
     // ignore, localStorage above still keeps a copy
   }
