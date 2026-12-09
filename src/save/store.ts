@@ -555,7 +555,7 @@ export const RESCUE_KEY = 'keyflame-save-rescue';
 const RESCUE_KEEP_MS = 30 * 864e5;
 /** How long a load waits for IndexedDB when localStorage already has a save, and when it has none. */
 const DB_WAIT_MS = 2500;
-const DB_WAIT_ALONE_MS = 5000;
+const DB_WAIT_ALONE_MS = 15000;
 
 /**
  * Picks the save to play from the copies a device holds (localStorage and IndexedDB), newest
