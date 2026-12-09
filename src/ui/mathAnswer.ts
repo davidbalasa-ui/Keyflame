@@ -12,7 +12,7 @@ import { sfx } from './sound';
 export function problemCard(p: Problem, cls = ''): HTMLElement {
   return h(
     'div',
-    { class: `mp-card ${cls}` },
+    { class: `mp-card ${cls}`, tabindex: '0', role: 'group', 'aria-label': 'Question' },
     h('p', { class: 'mp-text' }, p.text),
     p.big ? h('div', { class: 'mp-big' }, ...p.big.split('\n').map((line) => h('div', {}, line))) : null,
     p.visual ? svg(visualSvg(p.visual), `mp-visual mv-${p.visual.kind}`) : null,

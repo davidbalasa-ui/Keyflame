@@ -494,3 +494,4 @@ body.theme-math .tp-extra { background: #2a4f2e; border-color: #69db7c; }
   .skill-play .number-pad .tp-key { min-height: clamp(44px, 5.8vh, 72px); }
   .skill-play .math-pad.has-extras .tp-key { min-height: clamp(44px, 5.2vh, 66px); }
 }
+.mp-card:focus { outline: none; } .mp-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
