@@ -3,7 +3,7 @@ import { nestStage } from '../eggNest';
 import { currentTitle } from '../../game/achievements';
 import { activeDragon, eggProgress, kindName, lessonUnlocked } from '../../game/progress';
 import { LESSONS } from '../../content/lessons';
-import { today, type Profile } from '../../save/store';
+import { savesBlocked, today, type Profile } from '../../save/store';
 import { currentStreak, playedToday } from '../../game/streak';
 import { withTabs } from '../tabBar';
 import { leaveGrownUps } from './grownUps';
@@ -228,6 +228,10 @@ export const hub = (root: HTMLElement): (() => void) => {
     );
     root.append(modal);
   } else offerKeepOnHome(root);
+  if (savesBlocked() && !root.querySelector('.save-blocked')) {
+    // Private browsing or full storage: nothing will be here next time. Say so once, calmly.
+    root.append(h('p', { class: 'save-blocked', role: 'status' }, "This browser can't keep your dragons. Ask a grown-up to open Settings and back up."));
+  }
   return () => {
     stopTabs();
     document.body.classList.remove('hub-fit');
