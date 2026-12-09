@@ -336,9 +336,13 @@ for (const size of SIZES) {
     const t0 = Math.floor(first / 10) % 10;
     const o0 = first % 10;
     await page.getByRole('button', { name: 'Add a ten' }).click();
-    await page.getByRole('button', { name: 'Break a ten' }).click();
+    const brk = page.getByRole('button', { name: 'Break a ten' });
+    if (await brk.isEnabled()) await brk.click();
+    else if (t0 < 9) failures.push(`${label}: Break a ten is off with ${t0 + 1} tens`);
     const blk = (await page.locator('.mt-blocks .mt-said').textContent()) ?? '';
-    if (!blk.includes(`${t0} ten${t0 === 1 ? '' : 's'}, ${o0 + 10} ones = ${first + 10}`)) failures.push(`${label}: blocks say "${blk}" after adding and breaking a ten from ${first}`);
+    // From 9 tens, the added ten becomes a hundred (nothing left to break), so only the total is fixed.
+    const want = t0 < 9 ? `${t0} ten${t0 === 1 ? '' : 's'}, ${o0 + 10} ones = ${first + 10}` : `= ${first + 10}`;
+    if (!blk.includes(want)) failures.push(`${label}: blocks say "${blk}" after adding and breaking a ten from ${first}`);
     for (const i of await layout(page)) failures.push(`${label} tools: ${i}`);
     await page.click('.mt-back');
     if (await visible(page, '.mt-panel')) failures.push(`${label}: Answer did not bring the pad back`);

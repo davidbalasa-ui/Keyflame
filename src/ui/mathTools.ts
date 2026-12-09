@@ -104,14 +104,16 @@ function blocks(first: number): HTMLElement {
     const total = n.h * 100 + n.t * 10 + n.o;
     said.textContent = `${n.h} hundred${n.h === 1 ? '' : 's'}, ${n.t} ten${n.t === 1 ? '' : 's'}, ${n.o} one${n.o === 1 ? '' : 's'} = ${total}`;
     breakBtn.disabled = n.t === 0 || n.o > 20;
-    tradeBtn.disabled = n.o < 10;
+    tradeBtn.disabled = n.o < 10 || (n.t === 9 && n.h === 9);
   };
   const add = (k: 'h' | 't' | 'o', d: number): void => {
-    n[k] = Math.max(0, Math.min(k === 'o' ? 29 : 9, n[k] + d));
+    // A tenth ten becomes a hundred, as kids are taught, instead of the tap doing nothing.
+    if (k === 't' && d > 0 && n.t === 9 && n.h < 9) (n.t = 0), (n.h += 1);
+    else n[k] = Math.max(0, Math.min(k === 'o' ? 29 : 9, n[k] + d));
     draw();
   };
   const breakBtn = button('Break a ten', () => (n.t > 0 && ((n.t -= 1), (n.o += 10)), draw()), 'btn ghost small') as HTMLButtonElement;
-  const tradeBtn = button('10 ones → a ten', () => (n.o >= 10 && n.t < 9 && ((n.o -= 10), (n.t += 1)), draw()), 'btn ghost small') as HTMLButtonElement;
+  const tradeBtn = button('10 ones → a ten', () => (n.o >= 10 && (n.t < 9 || n.h < 9) && ((n.o -= 10), add('t', 1)), draw()), 'btn ghost small') as HTMLButtonElement;
   const row = (k: 'h' | 't' | 'o', label: string): HTMLElement =>
     h('div', { class: 'mt-row' }, h('span', { class: 'mt-kind' }, label), button('−', () => add(k, -1), 'btn ghost small', { 'aria-label': `Take away a ${label.toLowerCase().replace(/s$/, '')}` }), button('+', () => add(k, 1), 'btn ghost small', { 'aria-label': `Add a ${label.toLowerCase().replace(/s$/, '')}` }));
   const el = h('div', { class: 'mt-blocks' }, pic, said, row('h', 'Hundreds'), row('t', 'Tens'), row('o', 'Ones'), h('div', { class: 'mt-row' }, breakBtn, tradeBtn, button('↺', () => ((n.h = Math.floor(first / 100) % 10), (n.t = Math.floor(first / 10) % 10), (n.o = first % 10), draw()), 'btn ghost small', { 'aria-label': 'Back to the start' })));
