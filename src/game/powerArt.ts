@@ -88,7 +88,7 @@ export function powerArt(d: OwnedDragon, art: string, o: PowerArtOptions = {}): 
   const bright = hasPower(d, 'bright-aura');
   const aura =
     hasPower(d, 'aura') && !o.noAura
-      ? `<defs><radialGradient id="${id}a"><stop offset="0" stop-color="${b2}" stop-opacity="${bright ? 0.8 : 0.6}"/><stop offset="0.55" stop-color="${b1}" stop-opacity="${bright ? 0.4 : 0.28}"/><stop offset="1" stop-color="${b1}" stop-opacity="0"/></radialGradient></defs><ellipse class="pw-aura" cx="${sit ? 118 : 112}" cy="${sit ? 80 : 72}" rx="${bright ? 136 : 120}" ry="${bright ? 84 : 74}" fill="url(#${id}a)"/>${hasPower(d, 'aura-ring') ? `<ellipse class="pw-ring" cx="${sit ? 118 : 112}" cy="${sit ? 80 : 72}" rx="118" ry="72" fill="none" stroke="${b2}" stroke-width="2.4" stroke-dasharray="2 9" stroke-linecap="round" opacity="0.8"/>` : ''}`
+      ? `<defs><radialGradient id="${id}a"><stop offset="0" stop-color="${b2}" stop-opacity="${bright ? 0.8 : 0.6}"/><stop offset="0.55" stop-color="${b1}" stop-opacity="${bright ? 0.4 : 0.28}"/><stop offset="0.8" stop-color="${b2}" stop-opacity="${bright ? 0.62 : 0.5}"/><stop offset="0.9" stop-color="#fff" stop-opacity="${bright ? 0.4 : 0.3}"/><stop offset="1" stop-color="${b2}" stop-opacity="0"/></radialGradient></defs><ellipse class="pw-aura" cx="${sit ? 118 : 112}" cy="${sit ? 80 : 72}" rx="${bright ? 136 : 120}" ry="${bright ? 84 : 74}" fill="url(#${id}a)"/>${hasPower(d, 'aura-ring') ? `<ellipse class="pw-ring" cx="${sit ? 118 : 112}" cy="${sit ? 80 : 72}" rx="118" ry="72" fill="none" stroke="${b2}" stroke-width="2.4" stroke-dasharray="2 9" stroke-linecap="round" opacity="0.8"/>` : ''}`
       : '';
   const inks = runeInks(d);
   const at = (n: number): string => `transform="translate(${FLANK[n][0]} ${FLANK[n][1]})"`;

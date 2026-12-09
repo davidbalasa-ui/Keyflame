@@ -148,7 +148,7 @@ export const hub = (root: HTMLElement): (() => void) => {
       // A class or family: the wing page has the badge, its QR code and wing races.
       button(h('span', { class: 'chip-in' }, icon(DRAGON_ICON), p.classBadge ? `Wing #${p.classBadge}` : 'Join a wing'), () => (sfx.click(), go(wing)), 'hero-chip class-chip'),
       h('span', { class: 'hero-chip embers-chip', 'aria-label': `${p.embers} embers` }, icon(EMBER_ICON), h('span', { class: 'ember-count' }, String(p.embers))),
-      h('span', { class: 'hero-chip name-chip', 'aria-hidden': 'true' }, d ? d.name : heroLabel, d && growthMarkText(d) ? h('small', { class: 'growth-marks' }, growthMarkText(d)) : null),
+      h('span', { class: 'hero-chip name-chip', 'aria-hidden': 'true' }, h('span', { class: 'name-text' }, d ? d.name : heroLabel), d && growthMarkText(d) ? h('small', { class: 'growth-marks' }, growthMarkText(d)) : null),
       // The visible way into the nest. With a dragon to pet it is a button of its own; otherwise taps fall through to the cave.
       petting
         ? button(h('span', { class: 'chip-in' }, ...eggChip), openNest, 'hero-chip egg-chip tap' + (buyNow ? ' ready pulse' : ''), { 'aria-label': buyNow ? 'Get an egg' : 'Nest' })

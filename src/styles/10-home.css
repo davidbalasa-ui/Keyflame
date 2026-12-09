@@ -50,6 +50,10 @@ body.hub-fit .hub.home .season-btn { margin: 0; border: 2px solid rgba(255, 255,
 .class-chip { top: 8px; left: 8px; pointer-events: auto; cursor: pointer; background: linear-gradient(180deg, #9775fa, #6741d9); border-color: rgba(255, 255, 255, 0.35); }
 .embers-chip { top: 8px; right: 8px; color: var(--gold); }
 .name-chip { bottom: 8px; left: 8px; }
+/* A long name gives way first: the Strength and Power marks beside it always show whole. */
+.name-chip { max-width: 56%; }
+.name-chip .name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.name-chip .growth-marks { flex: none; }
 .egg-chip { bottom: 8px; right: 8px; }
 .egg-chip.ready { background: linear-gradient(180deg, var(--gold), var(--ember)); color: #2a1200; }
 /* The egg sits in a twig nest at the dragon's side, or alone in the middle. */
