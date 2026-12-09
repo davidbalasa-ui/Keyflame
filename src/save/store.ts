@@ -367,7 +367,7 @@ export function normalizeProfile(raw: unknown): Profile | null {
     nest: r.nest === undefined ? base.nest : r.nest === null ? null : (map(r.nest) ?? base.nest),
     lessons: map(r.lessons) ?? {},
     keyStats: map(r.keyStats) ?? {},
-    basket: list(r.basket).filter((x) => typeof x === 'object'),
+    basket: list(r.basket).filter((x) => typeof x === 'string'),
     dragons: backfillStars(list(r.dragons).filter((d) => typeof d === 'object' && typeof d.id === 'string'), r.starsBackfilled === true),
     starsBackfilled: true,
     unitsRewarded: list(r.unitsRewarded),
