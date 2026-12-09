@@ -14,7 +14,8 @@ import { button, h, pct, replay, svg } from '../dom';
 import { sfx } from '../sound';
 import { createTypingView } from '../typingView';
 import { CONFETTI, ParticleField, TRAIL_COLORS } from '../particles';
-import { RUNE_TRAIL, hasPower } from '../../game/spellPowers';
+import { RUNE_TRAIL, boltOf, hasPower } from '../../game/spellPowers';
+import { powerArt } from '../spellFx';
 import { celebration, crownSvg, flameSvg, type RewardCard } from '../celebrate';
 import { claimNewAchievements, earnedIds } from '../../game/achievements';
 import { medalSvg } from './achievementsPage';
@@ -29,7 +30,7 @@ import { CHALLENGE_EMBERS } from '../../game/seasons';
 import { STARGLINT_LOOK, STARGLINT_LOOKS } from '../../game/starglintArt';
 import type { Look } from '../../game/classroom';
 import type { SessionSummary } from '../../engine/typing';
-import { isStarglint, type InputMode } from '../../save/store';
+import { isStarglint, type InputMode, type OwnedDragon } from '../../save/store';
 import { classRaceEntry } from './classroom';
 import { reportToClass } from '../classTrack';
 import { countPlay } from '../usage';
@@ -226,8 +227,12 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
 
   const lanes = h('div', { class: 'lanes' });
   const trailOf = new Map<HTMLElement, string[]>();
-  const makeLane = (name: string, tribe: TribeId, palette: number, stage: Stage, cls = '', skin?: 'starglint', marking = 0, stars = 0, faces = false): HTMLElement => {
-    const racer = h('div', { class: `racer ${cls}` }, svg(dragonSvg(tribe, palette, stage, 'flap', skin, marking, stars, true, faces ? { faces: true } : {}), 'racer-art'), h('span', { class: 'racer-name' }, name));
+  const makeLane = (name: string, tribe: TribeId, palette: number, stage: Stage, cls = '', skin?: 'starglint', marking = 0, stars = 0, faces = false, powers: OwnedDragon | null = null): HTMLElement => {
+    const plain = dragonSvg(tribe, palette, stage, 'flap', skin, marking, stars, true, faces ? { faces: true } : {});
+    // Only my own dragon wears its Spelling powers in a race: rune marks inside its art and one
+    // flat glow behind it. Nothing here moves or repaints by itself, and nothing changes speed.
+    const glow = powers && hasPower(powers, 'aura') ? h('span', { class: 'racer-aura' + (hasPower(powers, 'bright-aura') ? ' bright' : ''), 'aria-hidden': 'true', style: `--aura:${boltOf(powers).colors[0]}` }) : null;
+    const racer = h('div', { class: `racer ${cls}` }, glow, svg(powers ? powerArt(powers, plain, { noAura: true }) : plain, 'racer-art'), h('span', { class: 'racer-name' }, name));
     lanes.append(h('div', { class: 'lane' }, racer));
     trailOf.set(racer, skin === 'starglint' ? STARGLINT_LOOKS[STARGLINT_LOOK].trail : TRAIL_COLORS[tribe]);
     return racer;
@@ -248,7 +253,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
   }));
   const myStage: Stage = me ? stageFor(me.xp) : 'hatchling';
   const myTribe: TribeId = me?.tribe ?? 'emberback';
-  const meEl = makeLane(me ? me.name : 'You', myTribe, me?.palette ?? 0, myStage, 'you', me?.skin, me?.marking, me?.stars, true);
+  const meEl = makeLane(me ? me.name : 'You', myTribe, me?.palette ?? 0, myStage, 'you', me?.skin, me?.marking, me?.stars, true, me);
   // My dragon's face tells the race: jaw set on the start line and while someone is ahead,
   // a grin for a moment after a pass and at a win. Only a class changes, and only when the mood does.
   const meSvg = meEl.querySelector('svg.dragon');
@@ -280,7 +285,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     bubbleTimer = window.setTimeout(() => bubble.classList.remove('show'), 1500);
   };
   // Spelling Power 4 gives the rider's dragon a rune trail. Only the colors change, never speed.
-  if (hasPower(me, 'trail')) trailOf.set(meEl, RUNE_TRAIL);
+  const runeTrail = hasPower(me, 'trail');
+  if (runeTrail) trailOf.set(meEl, RUNE_TRAIL);
 
   const fx = new ParticleField();
   fx.enabled = !p.settings.reducedMotion;
@@ -345,7 +351,9 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     if (!n) return;
     const t = tailOf(el);
     const k = t.w / 140;
-    fx.emit(t.x, t.y, { count: n, colors: trailOf.get(el) ?? CONFETTI, kind: 'ember', vx: -speed * k, vy: -6, spread: 36 * k, size: size * k, life: 0.75 });
+    // My rune trail: about one puff in three is a rune glyph instead of embers (never more particles).
+    if (el === meEl && runeTrail && Math.random() < 0.34) fx.emit(t.x, t.y, { count: 1, colors: RUNE_TRAIL, kind: 'rune', vx: -speed * k * 0.8, vy: -4, spread: 26 * k, size: Math.max(4.5, size * k * 1.1), life: 0.95 });
+    else fx.emit(t.x, t.y, { count: n, colors: trailOf.get(el) ?? CONFETTI, kind: 'ember', vx: -speed * k, vy: -6, spread: 36 * k, size: size * k, life: 0.75 });
   };
 
   // Race speed runs on the race clock, from "Fly!" to the finish line, the same clock that
@@ -611,7 +619,8 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
       gap: gapLine,
       // The rival always ends on a kind word.
       rivalLine: live ? null : { name: r.name, text: r.lines.after },
-      dragonArt: dragonSvg(myTribe, me?.palette ?? 0, myStage, 'flap', me?.skin, me?.marking),
+      // A win lets my dragon show its Spelling breath once on the card.
+      dragonArt: ((art) => (me ? powerArt(me, art, { blast: placeNum === 1 && !calm }) : art))(dragonSvg(myTribe, me?.palette ?? 0, myStage, 'flap', me?.skin, me?.marking)),
       extra: live ? h('div', {}, live.results(), factCard) : factCard,
       status: live?.waitLine?.() ?? null,
       reducedMotion: p.settings.reducedMotion,

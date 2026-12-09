@@ -124,6 +124,18 @@ body.theme-rune .spell-reveal { color: #99e9f2; }
 @keyframes breath { 0% { opacity: 0; transform: scaleX(0.2); } 25% { opacity: 1; transform: scaleX(1); } 70% { opacity: 0.9; } 100% { opacity: 0; transform: scaleX(1.1); } }
 @keyframes bolt { 0% { opacity: 1; } 25% { opacity: 0.3; } 50% { opacity: 1; } 100% { opacity: 0; } }
 .pd-egg { display: grid; place-items: center; }
+/* Powers drawn inside the dragon's own art on home, in the nest and in a race (ui/spellFx.ts
+   powerArt). The marks and aura are still: no filter, no animation. Only the breath plays, once. */
+.pw-blast svg.dragon, .cel-dragon-art svg.dragon { overflow: visible; }
+.pw-blast .pd-breath { animation: breath 0.8s ease-out; }
+.pw-blast .pd-bolt { animation: bolt 0.8s steps(4, end); }
+.cel-dragon-art .pd-breath { animation: breath 0.9s ease-out 1.3s 1; }
+.cel-dragon-art .pd-bolt { animation: bolt 0.8s steps(4, end) 1.4s 1; }
+body.reduced-motion .pw-blast .pd-breath { animation: none; opacity: 1; }
+body.reduced-motion .pw-blast .pd-bolt, body.reduced-motion .cel-dragon-art .pd-breath, body.reduced-motion .cel-dragon-art .pd-bolt { animation: none; }
+/* My racer's aura: one flat glow behind the art. It rides the racer's own transform. */
+.racer-aura { position: absolute; z-index: -1; left: -10%; right: -6%; top: -6%; bottom: 0; border-radius: 50%; background: radial-gradient(closest-side, var(--aura, #66d9e8), rgba(255, 255, 255, 0)); opacity: 0.42; pointer-events: none; }
+.racer-aura.bright { opacity: 0.6; }
 .wait-egg { display: block; width: 62%; max-width: 110px; margin: 0 auto; }
 .wait-egg svg { display: block; width: 100%; height: auto; }
 .rt-result-dragon { max-width: 150px; margin: -8px auto 0; }

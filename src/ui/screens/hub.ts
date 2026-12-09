@@ -25,6 +25,7 @@ import { greetingFor } from '../../game/greeting';
 import { seasonAt } from '../../content/seasons';
 import { happyFor, petButton } from '../dragonPet';
 import { spellingHome } from './spelling';
+import { powerArt } from '../spellFx';
 
 /** A small picture in the game's own style, where an emoji used to be. */
 export const icon = (markup: string, cls = ''): HTMLElement => h('span', { class: `kf-icon ${cls}`.trim(), 'aria-hidden': 'true', html: markup });
@@ -118,7 +119,7 @@ export const hub = (root: HTMLElement): (() => void) => {
   // The hero: your dragon sitting in its cave and your egg in its nest. A tap on the dragon pets
   // it; the cave around it and the Nest chip open the nest.
   const eggEl = p.nest ? eggInNest(p.nest, prog, d ? 'beside' : 'alone') : null;
-  const dragonArt = d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'idle', d.skin, d.marking, d.stars, 'full', { pose: 'sit' }), 'showcase-dragon') : null;
+  const dragonArt = d ? svg(powerArt(d, dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'idle', d.skin, d.marking, d.stars, 'full', { pose: 'sit' }), { sit: true, blast: true }), 'showcase-dragon') : null;
   // A ready egg comes first: then the whole cave, dragon and all, is the hatch button.
   const petting = !!d && !eggReady;
   const scene = aerieScene(p, petting ? h('div') : dragonArt ?? eggEl ?? h('div'));

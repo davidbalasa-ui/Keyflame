@@ -8,10 +8,13 @@ import { hasProfile, profile } from './app';
 import { h } from './dom';
 import { chirp, voiceFollows, type Voice } from './dragonVoice';
 import { sfx } from './sound';
+import { blastOnce } from './spellFx';
 
 voiceFollows(() => !hasProfile() || profile().settings.sound !== false);
 
 const LOOP_EVERY = 5;
+/** A dragon with Spelling breath shows it off on every third pet (never on the loop). */
+const BLAST_EVERY = 3;
 const HAPPY_MS = 1100;
 const HEART = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.5 C4 13 1.5 9.6 1.5 6.6 C1.5 4 3.5 2.2 5.8 2.2 C7.6 2.2 9.1 3.2 10 4.8 C10.9 3.2 12.4 2.2 14.2 2.2 C16.5 2.2 18.5 4 18.5 6.6 C18.5 9.6 16 13 10 17.5Z" fill="#ff6b9d" stroke="#7a1f3d" stroke-width="1.6" stroke-linejoin="round"/><path d="M5 6.4 C5 5 6 4.2 7 4.2" stroke="#ffd0df" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>';
 const EMBER = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5 C11 6 15.5 7.5 15.5 12.4 C15.5 15.8 13 18.5 10 18.5 C7 18.5 4.5 15.8 4.5 12.4 C4.5 9.6 6.4 8.4 7 6 C8.4 7 8.6 8.4 8.6 9.4 C9.6 7.6 10.4 4.6 10 1.5Z" fill="#ff922b" stroke="#7a2e00" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 10.5 C10.6 12.4 12.6 13 12.6 15 C12.6 16.4 11.4 17.4 10 17.4 C8.6 17.4 7.4 16.4 7.4 15 C7.4 13.4 9.4 12.6 10 10.5Z" fill="#ffe066"/></svg>';
@@ -62,6 +65,7 @@ export function petButton(art: HTMLElement, d: { name: string; tribe: TribeId; x
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     pet(btn, art, voiceOf(d), stageFor(d.xp), ++n);
+    if (n % BLAST_EVERY === 0 && n % LOOP_EVERY !== 0) blastOnce(art);
   });
   return btn;
 }

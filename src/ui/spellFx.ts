@@ -3,6 +3,7 @@
 // own viewBox around the normal dragon art, so every tribe and stage gets them.
 
 import { dragonSvg, eggSvg, stageFor } from '../game/dragons';
+import { FLANK, MOUTH, runePath } from '../game/powerArt';
 import { runeIndex } from '../game/runeTower';
 import { boltOf, hasPower } from '../game/spellPowers';
 import type { OwnedDragon } from '../save/store';
@@ -35,22 +36,7 @@ export function crestDragon(d: OwnedDragon, cls = '', extraClass = ''): HTMLElem
   );
 }
 
-/** Where the mouth and the flank sit in the dragon art (all tribes face right). */
-const MOUTH = { x: 212, y: 46 };
-const FLANK = [
-  [96, 78], [112, 72], [128, 78], [104, 92], [120, 90], [136, 92], [88, 92], [144, 80],
-] as const;
-
-// Rune glyphs: a straight stave with two branches picked from eight strokes, so each of the
-// tower's units gets its own mark. Drawn for a 10 x 14 box centered on 0,0.
-const STROKES = ['M0 -7 L5 -3', 'M0 -7 L-5 -3', 'M0 -1 L5 3', 'M0 -1 L-5 3', 'M0 3 L5 7', 'M0 3 L-5 7', 'M-4 -4 L4 -4', 'M-4 2 L4 6'];
-export function runePath(i: number): string {
-  const pairs: Array<[number, number]> = [];
-  for (let a = 0; a < STROKES.length; a++) for (let b = a + 1; b < STROKES.length; b++) pairs.push([a, b]);
-  const [a, b] = pairs[i % pairs.length];
-  const third = i >= pairs.length ? ` ${STROKES[(a + b + 3) % STROKES.length]}` : '';
-  return `M0 -7 L0 7 ${STROKES[a]} ${STROKES[b]}${third}`;
-}
+export { powerArt, runePath } from '../game/powerArt';
 
 /** A rune glyph on its own, for doors, dots and cards. */
 export function runeSvg(id: string | number, cls = 'rune'): string {
@@ -127,4 +113,16 @@ export function powerDragon(d: OwnedDragon | null, cls = '', extraClass = 'flap'
       timer = window.setTimeout(() => el.classList.remove('blast', 'storm'), 900);
     },
   };
+}
+
+/** Plays the breath (and bolt) of art made with `powerArt(..., { blast: true })` once. */
+const blasts = new WeakMap<Element, number>();
+export function blastOnce(art: HTMLElement): boolean {
+  if (!art.querySelector('.pd-breath')) return false;
+  art.classList.remove('pw-blast');
+  void art.offsetWidth;
+  art.classList.add('pw-blast');
+  window.clearTimeout(blasts.get(art));
+  blasts.set(art, window.setTimeout(() => art.classList.remove('pw-blast'), 900));
+  return true;
 }

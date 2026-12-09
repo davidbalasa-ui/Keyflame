@@ -1,7 +1,7 @@
 // A small canvas particle system for flame trails, sparkles, dash bursts and confetti.
 // One field per scene; it sizes itself to its parent and stops drawing when empty.
 
-export type ParticleKind = 'ember' | 'spark' | 'puff' | 'confetti' | 'streak';
+export type ParticleKind = 'ember' | 'spark' | 'puff' | 'confetti' | 'streak' | 'rune';
 
 interface Particle {
   kind: ParticleKind;
@@ -31,7 +31,7 @@ export interface EmitOptions {
   life?: number;
 }
 
-const GRAVITY: Record<ParticleKind, number> = { ember: -40, spark: 30, puff: -10, confetti: 260, streak: 0 };
+const GRAVITY: Record<ParticleKind, number> = { ember: -40, spark: 30, puff: -10, confetti: 260, streak: 0, rune: -24 };
 const MAX_PARTICLES = 700;
 
 export class ParticleField {
@@ -85,7 +85,7 @@ export class ParticleField {
         max: life,
         size: (o.size ?? 4) * (0.6 + Math.random() * 0.8),
         color: o.colors[Math.floor(Math.random() * o.colors.length)],
-        spin: (Math.random() - 0.5) * 12,
+        spin: o.kind === 'rune' ? 0 : (Math.random() - 0.5) * 12,
         angle: Math.random() * Math.PI * 2,
       });
     }
@@ -132,6 +132,24 @@ export class ParticleField {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * (1.8 - t), 0, Math.PI * 2);
         ctx.fill();
+      } else if (p.kind === 'rune') {
+        // A rune glyph: a stave with two branches, three short strokes in one path. Cheaper
+        // than an ember (no gradient), and it never turns, so it reads as a letter.
+        const v = Math.floor(p.angle * 4) % 4;
+        const s = p.size;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = Math.min(1, t * 1.8);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1.4, s * 0.3);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - s);
+        ctx.lineTo(p.x, p.y + s);
+        ctx.moveTo(p.x, p.y - s);
+        ctx.lineTo(p.x + (v & 1 ? s : -s) * 0.7, p.y - s * 0.4);
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + (v & 2 ? s : -s) * 0.7, p.y + s * 0.6);
+        ctx.stroke();
       } else if (p.kind === 'streak') {
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = t * 0.7;
