@@ -389,3 +389,9 @@ body.teacher-mode .student-list { min-height: 0; }
 .bigscreen.calm .bs-run { transition: none; }
 .bigscreen.calm .bs-podium, .bigscreen.calm .bs-step { animation: none; }
 @media (prefers-reduced-motion: reduce) { .bs-run { transition: none; } .bs-podium, .bs-step { animation: none; } }
+
+/* What the teacher's board ranks: Fastest, Most improved, Most races. */
+.board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg.board-mode { flex-wrap: nowrap; max-width: 100%; }
+.seg.board-mode .seg-btn { min-height: 44px; padding: 6px 14px; white-space: nowrap; }
+@media (max-width: 520px) { .seg.board-mode { flex-wrap: wrap; } .seg.board-mode .seg-btn { padding: 6px 10px; } }

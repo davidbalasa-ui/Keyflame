@@ -262,6 +262,20 @@ try {
   check(boardNames === 'Ava,Ben', `the teacher's board shows the students' names (${boardNames})`);
   await phone.waitForFunction(() => document.querySelectorAll('.class-board li').length === 2, null, { timeout: 8000 }).catch(() => undefined);
   check(!/Ava|Ben/.test((await phone.locator('.class-board').allTextContents()).join(' ')), 'a kid’s board shows only preset rider names');
+  // The teacher picks what the board ranks; kids' boards stay as they are.
+  const modeBtn = (name) => teacher.locator('.board-mode').getByRole('button', { name, exact: true });
+  check((await modeBtn('Fastest').getAttribute('aria-pressed')) === 'true', 'the class board starts on Fastest');
+  await modeBtn('Most races').click();
+  await teacher.waitForFunction(() => document.querySelectorAll('.class-board li').length === 2 && [...document.querySelectorAll('.class-board .cb-wpm')].every((e) => /^\d+ races?$/.test(e.textContent)), null, { timeout: 5000 });
+  check((await modeBtn('Most races').getAttribute('aria-pressed')) === 'true', 'Most races ranks the board by races flown');
+  await modeBtn('Most improved').click();
+  await teacher.waitForFunction(() => document.querySelector('.board-panel .board-empty') || [...document.querySelectorAll('.class-board .cb-wpm')].every((e) => /^\+\d+ WPM$/.test(e.textContent)), null, { timeout: 5000 });
+  check(!/-\d/.test(await teacher.locator('.board-panel').textContent()), 'Most improved lists only riders who got faster');
+  check(await teacher.evaluate(() => [...document.querySelectorAll('.board-mode button')].every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 44)), 'the board buttons are big enough to tap');
+  await shot(teacher, '6b-board-most-improved');
+  await modeBtn('Fastest').click();
+  await teacher.waitForFunction(() => [...document.querySelectorAll('.class-board .cb-wpm')].length === 2 && [...document.querySelectorAll('.class-board .cb-wpm')].every((e) => /^\d+ WPM$/.test(e.textContent)), null, { timeout: 5000 });
+  check(true, 'Fastest brings the speeds back');
   check(await phone.locator('.rematch-wait').isHidden(), 'no "Waiting for your teacher" after a race kids started themselves');
   await shot(teacher, '8-teacher-board');
 

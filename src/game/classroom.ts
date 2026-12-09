@@ -148,6 +148,34 @@ export function attendance(rosterBadges: number[], members: Member[]): { here: n
   return { here: rosterBadges.length - absent.length + unlisted, total: rosterBadges.length + unlisted, absent };
 }
 
+/** What the teacher's class board ranks. */
+export type BoardMode = 'fastest' | 'improved' | 'races';
+export const BOARD_MODES: ReadonlyArray<readonly [BoardMode, string]> = [['fastest', 'Fastest'], ['improved', 'Most improved'], ['races', 'Most races']];
+export const isBoardMode = (v: unknown): v is BoardMode => BOARD_MODES.some(([m]) => m === v);
+
+interface BoardLike {
+  badge?: number | null;
+  best_wpm: number;
+  races: number;
+}
+
+/**
+ * The board in the order the teacher picked. Fastest and Most races use the board's own
+ * numbers. Most improved needs each rider's recent and earlier speed (the teacher's Progress
+ * list has them, by badge): only riders who got faster are listed, with the WPM they gained,
+ * so nobody is shown as having got worse.
+ */
+export function rankBoard<T extends BoardLike>(rows: T[], mode: BoardMode, speeds: ReadonlyArray<{ badge: number; recent_wpm: number | null; prev_wpm: number | null }> = []): Array<T & { gain?: number }> {
+  if (mode === 'races') return [...rows].sort((a, b) => b.races - a.races || b.best_wpm - a.best_wpm);
+  if (mode === 'fastest') return [...rows].sort((a, b) => b.best_wpm - a.best_wpm);
+  const gain = new Map<number, number>();
+  for (const r of speeds) if (r.recent_wpm !== null && r.prev_wpm !== null) gain.set(r.badge, Math.round(r.recent_wpm - r.prev_wpm));
+  return rows
+    .map((r) => ({ ...r, gain: r.badge ? gain.get(r.badge) : undefined }))
+    .filter((r): r is T & { gain: number } => r.gain !== undefined && r.gain >= 1)
+    .sort((a, b) => b.gain - a.gain || b.races - a.races);
+}
+
 /** Your place: one more than the classmates who finished in less time. */
 export function placeFor(myMs: number, othersMs: Array<number | null>): number {
   return 1 + othersMs.filter((ms) => ms !== null && ms < myMs).length;

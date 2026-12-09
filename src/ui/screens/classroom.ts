@@ -7,9 +7,9 @@ import { withTabs } from '../tabBar';
 import { activeDragon, capitalsKnown, factsUnlocked, isTouch, knownLetters } from '../../game/progress';
 import {
   GATHER_MS, MAX_LANES, classRiderName, parseStudentList, classRaceText, estimateProgress, isClassCode, newRace, normalizeCode, quickRacers, raceHost, spacedCode,
-  attendance, rematchRacers, teacherRacers, tickEvery, waitingRiders, type Member, type RaceStart, type Tick,
+  attendance, rematchRacers, teacherRacers, tickEvery, waitingRiders, BOARD_MODES, isBoardMode, rankBoard, type BoardMode, type Member, type RaceStart, type Tick,
 } from '../../game/classroom';
-import { classBoard, classRaceOk, clearClassBoard, startClassRace, teacherBoard, createClass, joinBadge, setWingKind, newClassCode, type BoardRow, type TeacherClass } from '../../net/classApi';
+import { classBoard, classRaceOk, clearClassBoard, startClassRace, teacherBoard, teacherRiders, createClass, joinBadge, setWingKind, newClassCode, type BoardRow, type TeacherClass } from '../../net/classApi';
 import { reportToClass, riderSeat, setRiderSeat } from '../classTrack';
 import { badgeCards, classSheet, progressPanel, readBackupFile, readRetired, readRoster, saveBackupFile, writeRetired, writeRoster, type Roster } from './teacherDashboard';
 import { classroomScene, teacherBackdropSvg } from '../teacherArt';
@@ -28,6 +28,7 @@ import { badgeWord } from '../../game/badgeWord';
 
 export const LAST_CODE_KEY = 'keyflame-class-code';
 const TEACHER_KEY = 'keyflame-teacher-class';
+const BOARD_MODE_KEY = 'keyflame-board-mode';
 
 /** How long a ready rider waits alone in the class lobby before being offered a course. */
 const ALONE_MS = 12000;
@@ -95,10 +96,17 @@ interface BoardOpts {
   load?: () => Promise<Array<BoardRow & { badge?: number | null }>>;
   name?: (r: BoardRow & { badge?: number | null }) => string;
   empty?: string;
+  /** What the teacher's board ranks now; kids' boards are always Fastest. */
+  mode?: () => BoardMode;
 }
 
-function boardTable(rows: Array<BoardRow & { badge?: number | null }>, highlight?: string, opts: BoardOpts = {}): HTMLElement {
-  if (!rows.length) return h('p', { class: 'fine board-empty' }, opts.empty ?? 'No wing races yet.');
+type BoardLine = BoardRow & { badge?: number | null; gain?: number };
+const IMPROVED_EMPTY = 'Nobody to show yet. Riders show up here when they get faster.';
+
+function boardTable(rows: BoardLine[], highlight?: string, opts: BoardOpts = {}): HTMLElement {
+  const mode = opts.mode?.() ?? 'fastest';
+  if (!rows.length) return h('p', { class: 'fine board-empty' }, mode === 'improved' ? IMPROVED_EMPTY : opts.empty ?? 'No wing races yet.');
+  const score = (r: BoardLine): [string, string] => (mode === 'improved' && r.gain !== undefined ? [`+${r.gain}`, ' WPM'] : mode === 'races' ? [String(r.races), r.races === 1 ? ' race' : ' races'] : [String(Math.round(r.best_wpm)), ' WPM']);
   return h(
     'ol',
     { class: 'class-board' },
@@ -108,7 +116,7 @@ function boardTable(rows: Array<BoardRow & { badge?: number | null }>, highlight
         { class: r.rider === highlight ? 'me' : '' },
         h('span', { class: 'cb-place' }, i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1)),
         h('span', { class: 'cb-name' }, opts.name?.(r) ?? classRiderName(r.rider)),
-        h('span', { class: 'cb-wpm' }, h('strong', {}, String(Math.round(r.best_wpm))), ' WPM'),
+        h('span', { class: 'cb-wpm' }, h('strong', {}, score(r)[0]), score(r)[1]),
         h('span', { class: 'cb-meta', title: r.touch ? 'Best race on a touch screen' : 'Best race on a keyboard' }, r.touch ? '📱' : '⌨️', ` ${r.wins}🏆`),
       ),
     ),
@@ -118,11 +126,14 @@ function boardTable(rows: Array<BoardRow & { badge?: number | null }>, highlight
 /** A board panel that loads itself and has a refresh button. */
 function boardPanel(code: string, highlight?: string, extra: HTMLElement | null = null, heading = '🏆 Wing board', opts: BoardOpts = {}): { el: HTMLElement; refresh: () => void } {
   const body = h('div', {}, h('p', { class: 'fine' }, 'Loading…'));
+  let asked = 0;
   const refresh = (): void => {
+    // Only the newest answer is drawn, so quick taps on the ranking can't land out of order.
+    const mine = ++asked;
     // The teacher's board falls back to the plain one, which every server has.
     (opts.load ? opts.load().catch(() => classBoard(code)) : classBoard(code))
-      .then((rows) => body.replaceChildren(boardTable(rows, highlight, opts)))
-      .catch(() => body.replaceChildren(h('p', { class: 'fine' }, 'The class board needs internet.')));
+      .then((rows) => mine === asked && body.replaceChildren(boardTable(rows, highlight, opts)))
+      .catch(() => mine === asked && body.replaceChildren(h('p', { class: 'fine' }, 'The class board needs internet.')));
   };
   refresh();
   const el = h('section', { class: 'board-panel' }, h('div', { class: 'board-head' }, h('h2', {}, heading), button('↻', refresh, 'btn ghost small', { 'aria-label': 'Refresh the class board' }), extra), body);
@@ -820,8 +831,32 @@ export const teacherScreen = (root: HTMLElement): (() => void) => {
       if (!confirm(`Clear every race from the ${wingW} board?`)) return;
       void clearClassBoard(t).then(() => board.refresh());
     }, 'btn ghost small');
-    const board = boardPanel(t.code, undefined, clearBtn, fam ? 'Wing board' : 'Class board', {
-      load: () => teacherBoard(t),
+    // What the board ranks is this teacher's choice, kept on this device.
+    let boardMode: BoardMode = isBoardMode(readStore(BOARD_MODE_KEY)) ? (readStore(BOARD_MODE_KEY) as BoardMode) : 'fastest';
+    const modeBtns = BOARD_MODES.map(([m, label]) =>
+      button(label, () => {
+        boardMode = m;
+        writeStore(BOARD_MODE_KEY, m);
+        paintModes();
+        board.refresh();
+      }, 'seg-btn'),
+    );
+    const paintModes = (): void =>
+      modeBtns.forEach((b, i) => {
+        const on = BOARD_MODES[i][0] === boardMode;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+    paintModes();
+    const modeSeg = h('div', { class: 'seg board-mode', role: 'group', 'aria-label': 'What the board ranks' }, ...modeBtns);
+    const board = boardPanel(t.code, undefined, h('div', { class: 'board-tools' }, modeSeg, clearBtn), fam ? 'Wing board' : 'Class board', {
+      mode: () => boardMode,
+      // Most improved needs each rider's recent and earlier speed, from the Progress list.
+      load: async () => {
+        const mode = boardMode;
+        const [rows, speeds] = await Promise.all([teacherBoard(t), mode === 'improved' ? teacherRiders(t).catch(() => []) : []]);
+        return rankBoard(rows, mode, speeds);
+      },
       name: (r) => realName(r.badge) ?? classRiderName(r.rider),
       empty: 'No races yet. Start one above.',
     });
