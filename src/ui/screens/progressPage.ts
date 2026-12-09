@@ -1,5 +1,5 @@
 import { MASTERED } from '../../game/smartScore';
-import { mathHome } from './math';
+import { mathHome } from '../lazyScreens';
 import { ROWS } from '../../content/keyboard';
 import { achievements } from '../../game/achievements';
 import { lessonsPassed, personalBests, recentAccuracy, recentAccuracySeries, recentSessions, thenAndNow, unitProgress } from '../../game/riderStats';

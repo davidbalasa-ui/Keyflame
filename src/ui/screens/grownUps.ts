@@ -9,7 +9,6 @@ import { lastPlayed, lastPlayedText, lessonsPassed, personalBests, recentAccurac
 import { weakKeys } from '../../engine/typing';
 import { today, type Profile } from '../../save/store';
 import { weekLine, weekSummary } from '../../game/weekSummary';
-import { skillById } from '../../game/mathSkills/catalog';
 import { allRiders, go, profile, saveData } from '../app';
 import { lineChart } from '../charts';
 import { button, h, pct, svg } from '../dom';
@@ -117,13 +116,19 @@ const famStat = (value: string, label: string): HTMLElement => h('div', { class:
 /** This week, from this device only: minutes per mode, math skills, words known, one talk prompt. */
 function weekBlock(p: Profile): HTMLElement {
   const w = weekSummary(p, today());
-  const mastered = w.mastered.map((id) => skillById(id)?.title).filter(Boolean);
+  // Skill names come from the math catalog, which loads on demand: the line shows first, the names a moment later.
+  const stars = h('span', {});
+  if (w.mastered.length)
+    void import('../../game/mathSkills/catalog').then(({ skillById }) => {
+      const mastered = w.mastered.map((id) => skillById(id)?.title).filter(Boolean);
+      if (mastered.length) stars.textContent = ` · ⭐ ${mastered.slice(0, 3).join(', ')}${mastered.length > 3 ? ` and ${mastered.length - 3} more` : ''}`;
+    }).catch(() => undefined);
   return h(
     'div',
     { class: 'fam-week' },
     h('h3', {}, 'This week'),
     h('p', {}, weekLine(w)),
-    w.practised ? h('p', {}, `Math: ${w.practised} skill${w.practised === 1 ? '' : 's'} practised${mastered.length ? ` · ⭐ ${mastered.slice(0, 3).join(', ')}${mastered.length > 3 ? ` and ${mastered.length - 3} more` : ''}` : ''}`) : null,
+    w.practised ? h('p', {}, `Math: ${w.practised} skill${w.practised === 1 ? '' : 's'} practised`, stars) : null,
     w.wordsKnown ? h('p', {}, `Spelling: ${w.wordsKnown} word${w.wordsKnown === 1 ? '' : 's'} known`) : null,
     h('p', { class: 'fam-talk' }, '💬 Ask: ', h('em', {}, w.prompt)),
   );

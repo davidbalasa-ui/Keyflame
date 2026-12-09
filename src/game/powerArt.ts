@@ -3,7 +3,7 @@
 
 import { SIT } from './art/cel';
 import { stageFor, usingSimpleArt } from './dragons';
-import { runeIndex } from './runeTower';
+import { runeIndex } from './runeIds';
 import { boltOf, hasPower, powerLevel } from './spellPowers';
 import type { OwnedDragon } from '../save/store';
 

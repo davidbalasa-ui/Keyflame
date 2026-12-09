@@ -367,3 +367,11 @@ describe('Did you mean', () => {
     expect(didYouMean('there')).toBeNull();
   });
 });
+
+describe('rune ids', () => {
+  it('the small id list that rune art uses matches the spelling units, in order', async () => {
+    const { RUNE_IDS, runeIndex } = await import('../src/game/runeIds');
+    expect([...RUNE_IDS]).toEqual(SPELL_UNITS.map((u) => u.id));
+    expect(runeIndex(SPELL_UNITS[3].id)).toBe(3);
+  });
+});
