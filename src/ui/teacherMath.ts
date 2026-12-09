@@ -4,6 +4,7 @@
 // who is working, who reached it, with every kid's score per skill and time spent.
 // Names stay on this device: the server knows badges and rider ids, and the roster here names them.
 
+import { weekGoalRow } from './teacherWeekGoal';
 import { MAX_ASSIGNED_SKILLS, cleanSkills, cleanWords } from '../game/assignments';
 import {
   DEFAULT_TARGET, KNOWN_WORD_BOX, goalKids, goalTitle, MATH_TARGETS, MAX_GOALS, SPELL_TARGETS, boardCounts, goalStatus, knownKind, nextSchoolDays, scoreBand, teacherDayLabel, timeLabel, type GoalStatus,
@@ -567,10 +568,12 @@ export function mathSpellingPanel(t: TeacherClass, kids: () => Kid[], family: bo
       });
   };
 
+  const weekGoal = weekGoalRow(t, family);
   const el = h(
     'section',
     { class: 'board-panel tms-panel' },
     h('div', { class: 'board-head' }, h('h2', {}, '🎯 Math and Spelling goals'), button('🖨 Print', print, 'btn ghost small tg-print'), family ? '' : button('📽 Class review', () => void import('./classReview').then((m) => m.openClassReview()), 'btn ghost small tg-review'), newBtn),
+    weekGoal.el,
     status,
     editor,
     list,

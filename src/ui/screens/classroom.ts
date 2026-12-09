@@ -16,6 +16,7 @@ import { classroomScene, teacherBackdropSvg } from '../teacherArt';
 import { MIN_PASSWORD, deriveKeys, newSalt, pullVault, pushVault, type VaultKeys } from '../../net/teacherVault';
 import { openClassLink, type ClassLink } from '../../net/classLink';
 import { openBigScreen, type RaceView } from '../bigScreen';
+import { classGoalBar } from '../classGoalBar';
 import type { SessionSummary } from '../../engine/typing';
 import type { InputMode } from '../../save/store';
 import { go, inputMode, isGuest, profile, saveData, type Screen } from '../app';
@@ -407,6 +408,7 @@ export function classLobby(code: string, from: 'courses' | 'wing' = lobbyFrom) {
         linkBanner(link),
         h('div', { class: 'lobby-head' }, h('h1', {}, '🏁 Wing race'), h('span', { class: 'lobby-chips' }, h('span', { class: 'class-code-chip' }, spacedCode(code)), h('span', { class: 'my-badge pop-in', 'aria-label': `Your badge ${profile().classBadge ?? ''}` }, `#${profile().classBadge ?? '?'}`))),
         h('div', { class: 'lobby-race' }, raceBtn, hint),
+        classGoalBar(profile()),
         h('h2', {}, 'Here now'),
         roster,
         board.el,

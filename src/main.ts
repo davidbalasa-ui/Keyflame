@@ -6,7 +6,8 @@ import '@fontsource/fredoka/latin-700.css';
 import '@fontsource/atkinson-hyperlegible/latin-400.css';
 import '@fontsource/atkinson-hyperlegible/latin-700.css';
 import './styles.css';
-import { go, startApp } from './ui/app';
+import { go, profile, startApp } from './ui/app';
+import { checkClassCheer } from './ui/classGoalBar';
 import { flushClassOutbox } from './ui/classTrack';
 import { watchInstall } from './ui/install';
 import { hub } from './ui/screens/hub';
@@ -68,6 +69,8 @@ void startApp(app, join ? wingScreen({ join }) : home).then(() => {
   joinFromHash();
   // Results from a visit without Wi-Fi reach the class now.
   void flushClassOutbox();
+  // One cheer if the class reached its goal for the week since this rider last opened the game.
+  window.setTimeout(() => checkClassCheer(profile()), 1200);
   // Anonymous daily totals only: no cookies, names or ids.
   countVisit();
   watchUsage();
