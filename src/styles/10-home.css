@@ -12,7 +12,8 @@ body.hub-fit { background: radial-gradient(ellipse at 50% 0%, #4b2a86 0%, #2a1d5
 .home-avatar-in { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
 /* A small swap badge: tapping the avatar switches who is playing. */
 .avatar-swap { position: absolute; right: -6px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; color: #2a1200; background: var(--gold); border: 2px solid #2a1d57; }
-.home-avatar-art { width: 150%; margin: 6% 0 0 -12%; }
+/* The portrait frames the head and chest (the art faces right, head at about three quarters across). */
+.home-avatar-art { width: 170%; margin: 10% 0 0 -68%; }
 .home-avatar-art.egg { width: 70%; margin: 14% auto 0; }
 .home-who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 .home-who strong { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

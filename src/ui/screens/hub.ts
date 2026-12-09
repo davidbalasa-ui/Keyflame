@@ -93,7 +93,8 @@ export const hub = (root: HTMLElement): (() => void) => {
   const eggReady = !!p.nest && prog >= 1;
   const buyNow = eggToBuy(p);
 
-  const avatarArt = d ? svg(dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars), 'home-avatar-art') : svg(eggSvg(p.nest?.tribe ?? 'emberback', prog, p.nest?.seed ?? 1), 'home-avatar-art egg');
+  // The small portrait wears the same Spelling powers (aura, rune marks) as the dragon in the cave.
+  const avatarArt = d ? svg(powerArt(d, dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars)), 'home-avatar-art') : svg(eggSvg(p.nest?.tribe ?? 'emberback', prog, p.nest?.seed ?? 1), 'home-avatar-art egg');
   const top = h(
     'header',
     { class: 'home-top' },
