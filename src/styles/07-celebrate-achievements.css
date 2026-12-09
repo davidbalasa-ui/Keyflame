@@ -1,6 +1,6 @@
 /* Race celebration */
 .celebrate {
-  position: fixed; inset: 0; z-index: 40; overflow-y: auto; overscroll-behavior: contain;
+  position: fixed; inset: 0; z-index: 40; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
   display: flex; justify-content: center; align-items: flex-start;
   padding: max(16px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom));
   background: radial-gradient(ellipse at 50% 22%, #4b2a8a 0%, #24164d 45%, #0f0a24 100%);
@@ -69,9 +69,10 @@
 .cel-value.text { font-size: 1.2rem; }
 .cel-actions {
   position: sticky; bottom: 0; z-index: 2; padding: 14px 0 6px; margin-top: 4px;
-  background: linear-gradient(180deg, transparent, rgba(15, 10, 36, 0.96) 22%);
   opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity 0.4s, transform 0.4s;
 }
+/* The bar's dark backdrop runs the full width of the screen, so it never reads as a box with edges. */
+.cel-actions::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: -40px; left: calc(50% - 50vw); right: calc(50% - 50vw); background: linear-gradient(180deg, transparent, rgba(15, 10, 36, 0.96) 22%); pointer-events: none; }
 .celebrate.done .cel-actions { opacity: 1; transform: none; pointer-events: auto; }
 .cel-actions .row { justify-content: center; }
 .cel-actions .btn { font-size: 1.1rem; }
@@ -190,3 +191,11 @@
 .cel-rival { color: var(--muted); margin: 2px 0 6px; font-size: 0.95rem; animation: celUp 0.4s 0.9s both; }
 .cel-rival strong { color: var(--text); font-weight: 600; }
 .cel-rewards .cel-more { align-self: center; justify-self: center; min-height: 44px; }
+/* A sideways iPad is short: a smaller banner and hero keep the whole card on screen with no scroll. */
+@media (min-width: 700px) and (max-height: 820px) {
+  .cel-banner { font-size: 64px; margin-top: 0; }
+  .cel-sub { margin: 4px 0 0; }
+  .cel-dragon { width: 160px; }
+  .cel-dial-wrap { width: 160px; }
+  .cel-line { margin: 4px 0; }
+}
