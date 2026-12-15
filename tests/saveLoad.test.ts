@@ -63,6 +63,16 @@ describe('choosing between the two stored copies', () => {
     }
     expect(pickSave([saveOf(9, { broken: true }), older]).damaged).toEqual(saveOf(9, { broken: true }));
   });
+  it('keeps the older copy when the newer one would lose a dragon in the reading', () => {
+    const older = rider('a', 'Flyer');
+    older.dragons = [{ id: 'd1', tribe: 'emberwing', palette: 0, name: 'Kept', xp: 5, hatchedAt: 1 }];
+    const newer = rider('a', 'Flyer', 40);
+    newer.dragons = [{ tribe: 'emberwing', palette: 0, name: 'No id', xp: 9, hatchedAt: 2 }];
+    const got = pickSave([saveOf(10, newer), saveOf(5, older)]);
+    expect(got.save.profiles[0].dragons.map((d) => d.id)).toEqual(['d1']);
+    expect(got.stamp).toBe(5);
+    expect(got.damaged).toEqual(saveOf(10, newer));
+  });
   it('respects a newer save that really has no riders', () => {
     const got = pickSave([saveOf(9), saveOf(5, rider('a', 'Old'))]);
     expect(got.save.profiles).toEqual([]);

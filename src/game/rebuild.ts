@@ -51,10 +51,13 @@ export function rebuildFromHistory(p: Profile, rows: ActivityRow[], code: string
   const keep = { daily: { ...p.daily }, streak: p.streak ? { ...p.streak } : undefined, seasonLog: p.seasonLog ? JSON.parse(JSON.stringify(p.seasonLog)) : undefined };
   const embersBefore = p.embers;
   const days = new Set<string>();
+  // Days this device already counted: a restored race on one of them is not a new day played.
+  const known = new Set([...p.races.map((r) => r.at), ...(p.lessonLog ?? []).map((l) => l.at)].filter((at) => Number.isFinite(at)).map((at) => today(new Date(at))));
+  if (p.daily?.date && (p.daily.races || p.daily.lessons)) known.add(p.daily.date);
   const sorted = [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at));
   sorted.forEach((row, i) => {
     const at = Date.parse(row.created_at) || Date.now();
-    days.add(today(new Date(at)));
+    if (!known.has(today(new Date(at)))) days.add(today(new Date(at)));
     // Each row counts as its own day's play, so today's daily counters never fill up.
     p.daily = { date: today(), races: 1, lessons: 0 };
     if (row.kind === 'lesson') {

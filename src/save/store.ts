@@ -589,7 +589,9 @@ export function pickSave(copies: unknown[]): { save: SaveData; stamp: number; da
       } catch {
         // Unreadable: fall through to the other copy.
       }
-      return { raw, i, save, stamp: stampOf(raw), sound: !!save && had >= 0 && save.profiles.length === Math.min(had, MAX_PROFILES) };
+      // A copy that drops a dragon in the reading is not sound either: an older copy that keeps
+      // every dragon wins, and the newer one is set aside word for word (no hatch is ever lost).
+      return { raw, i, save, stamp: stampOf(raw), sound: !!save && had >= 0 && save.profiles.length === Math.min(had, MAX_PROFILES) && readWhole(raw, save) };
     })
     // Newest first; on a tie the earlier copy (localStorage, which every save writes first).
     .sort((a, b) => b.stamp - a.stamp || a.i - b.i);
@@ -606,7 +608,8 @@ function readWhole(raw: unknown, save: SaveData): boolean {
   if (!Array.isArray(before)) return false;
   return save.profiles.every((p) => {
     const was = before.find((x) => x && typeof x === 'object' && (x as Profile).id === p.id) as Partial<Profile> | undefined;
-    return !Array.isArray(was?.dragons) || was.dragons.length === p.dragons.length;
+    // Only losses count: reading may add a dragon (the supporter's own) but never drops one.
+    return !Array.isArray(was?.dragons) || p.dragons.length >= was.dragons.length;
   });
 }
 
