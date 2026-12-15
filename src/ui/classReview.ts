@@ -164,7 +164,16 @@ export function openClassReview(start?: { skill: string; level?: 0 | 1 | 2 }): v
   }
 
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') close();
+    if (e.key === 'Escape') return close();
+    if (e.key !== 'Tab') return;
+    // Keep Tab inside the board: the dashboard behind it is covered.
+    const stops = [...overlay.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
+    if (!stops.length) return;
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || !overlay.contains(at))) (e.preventDefault(), last.focus());
+    else if (!e.shiftKey && (at === last || !overlay.contains(at))) (e.preventDefault(), first.focus());
   };
   document.addEventListener('keydown', onKey);
   document.body.append(overlay);

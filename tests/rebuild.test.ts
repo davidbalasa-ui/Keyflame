@@ -44,6 +44,15 @@ describe('rebuildFromHistory', () => {
     expect(p.races[0].at).toBe(Date.parse(history.at(-1)!.created_at));
   });
 
+  it('does not count a day the device already played as a new day', () => {
+    const p = createProfile('Lucky Ember');
+    const played = Date.parse(history[0].created_at);
+    p.races.unshift({ ...(p.races[0] ?? {}), at: played } as (typeof p.races)[number]);
+    const startDays = p.totals.playDays;
+    rebuildFromHistory(p, history, 'QDKRGM', 1, seeded());
+    expect(p.totals.playDays - startDays).toBe(5);
+  });
+
   it('never adds the same history twice', () => {
     const p = createProfile('Lucky Ember');
     rebuildFromHistory(p, history, 'QDKRGM', 1, seeded());
