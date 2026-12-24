@@ -1,0 +1,28 @@
+# Temporary: finds which part of the Meteor Defense effect crashes WebKit. Removed before merge.
+name: WebKit crash hunt
+on:
+  push:
+    branches: [claude/project-thread-j84ute]
+permissions:
+  contents: read
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [all, no-charge, no-orb, no-pieces, no-slotpop, no-beam, no-shadow, no-effect]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps webkit
+      - run: npm run build
+      - run: node scripts/wk-debug.mjs
+        env:
+          VARIANT: ${{ matrix.variant }}
+          DEBUG: pw:browser
