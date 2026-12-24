@@ -7,13 +7,13 @@
 import { FLOORS, SPELL_UNITS, unitById, unitsOnFloor, type SpellUnit } from '../../content/spellingWords';
 import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
 import { growthLevel, growthProgress } from '../../game/dragonGrowth';
-import { MY_WORD_MAX, addMyWord, currentFloor, didYouMean, dueWords, extraLists, isMastered, noteRunes, noteSpell, planRound, removeTricky, smartGo, startFloor, suggestedUnit, unitOfWord, unitStats, unscrambled, wasRemembered, type SpellList, type TowerQuestion } from '../../game/runeTower';
+import { MY_WORD_MAX, TEST_MAX, addMyWord, addTestWord, currentFloor, didYouMean, dueWords, extraLists, isMastered, noteRunes, noteSpell, planRound, removeTestWord, removeTricky, smartGo, splitWords, startFloor, suggestedUnit, testReady, unitOfWord, unitStats, unscrambled, wasRemembered, type SpellList, type TowerQuestion } from '../../game/runeTower';
 import { letterMarks, spelledRight } from '../../game/spelling';
 import { boltOf, nextPower, powerLevel, powerList, powersGained, roundsToNext } from '../../game/spellPowers';
-import type { DrillProgress, OwnedDragon, Profile } from '../../save/store';
+import { today, type DrillProgress, type OwnedDragon, type Profile } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h, keepFocus, replay, svg } from '../dom';
-import { BOX_DAYS } from '../../game/drill';
+import { BOX_DAYS, addDays } from '../../game/drill';
 import { ROUND_SIZE, drillState, letterPad, roundDots } from '../drillParts';
 import { flushWordResults, refreshAssignments } from '../classMath';
 import { noteGoalWord } from '../../game/goals';
@@ -136,11 +136,16 @@ function shortTip(word: string): string {
 // ---------- The tower ----------
 
 /** The tower drawing's sizes in px (drawn 1:1, so the floor buttons line up with their bands). */
-const T = { w: 172, left: 74, wide: 92, roof: 48, floor: 46, base: 20 };
+const T = { w: 172, left: 74, wide: 92, roof: 48, base: 20 };
+/** A floor's height: 46px with room to spare, down to 26px so the whole screen fits without scrolling. */
+const FLOOR_MAX = 46;
+const FLOOR_MIN = 26;
 
 /** The tower as SVG. `floors` runs top to bottom; each window is 0 dark, 1 started or 2 lit. `at` is the row with the dragon's ledge. */
-function towerSvg(floors: number[][], at: number, names: number[]): string {
-  const { w, left: x0, wide, roof, floor: fh, base } = T;
+function towerSvg(floors: number[][], at: number, names: number[], fh: number): string {
+  const { w, left: x0, wide, roof, base } = T;
+  // Windows and numbers stay in the middle of a shorter floor.
+  const mv = (fh - FLOOR_MAX) / 2;
   const x1 = x0 + wide;
   const bottom = roof + floors.length * fh;
   const line = '#0b0f2a';
@@ -152,14 +157,14 @@ function towerSvg(floors: number[][], at: number, names: number[]): string {
       const windows = wins
         .map((v, n) => {
           const x = wx + n * pitch + (pitch - 8) / 2;
-          const arch = `M${x.toFixed(1)} ${y + 31} v-10 a4 4 0 0 1 8 0 v10Z`;
-          return (v === 2 ? `<ellipse cx="${(x + 4).toFixed(1)}" cy="${y + 24}" rx="8" ry="11" fill="#66d9e8" opacity="0.3"/>` : '') + `<path d="${arch}" fill="${v === 2 ? '#c5f6fa' : v === 1 ? '#5c7cfa' : '#10153c'}" stroke="${line}" stroke-width="1.6" stroke-linejoin="round"/>`;
+          const arch = `M${x.toFixed(1)} ${y + 31 + mv} v-10 a4 4 0 0 1 8 0 v10Z`;
+          return (v === 2 ? `<ellipse cx="${(x + 4).toFixed(1)}" cy="${y + 24 + mv}" rx="8" ry="11" fill="#66d9e8" opacity="0.3"/>` : '') + `<path d="${arch}" fill="${v === 2 ? '#c5f6fa' : v === 1 ? '#5c7cfa' : '#10153c'}" stroke="${line}" stroke-width="1.6" stroke-linejoin="round"/>`;
         })
         .join('');
       const done = wins.every((v) => v === 2);
       // A few bricks so the wall reads as stone, then the floor's ledge.
-      const bricks = `<path d="M${x0 + 6} ${y + 40} h12 M${x1 - 30} ${y + 40} h14 M${x0 + 30} ${y + 12} h12 M${x1 - 20} ${y + 13} h10" stroke="#2a3375" stroke-width="2" stroke-linecap="round"/>`;
-      return `${bricks}<text x="${x0 + 13}" y="${y + 32}" text-anchor="middle" font-size="15" font-weight="700" fill="${done ? '#ffd43b' : '#c5d0ff'}">${names[i]}</text>${windows}<rect x="${x0 - 4}" y="${y - 3}" width="${wide + 8}" height="6" rx="3" fill="#5c6fd6" stroke="${line}" stroke-width="2"/>`;
+      const bricks = `<path d="M${x0 + 6} ${y + fh - 6} h12 M${x1 - 30} ${y + fh - 6} h14 M${x0 + 30} ${y + 12} h12 M${x1 - 20} ${y + 13} h10" stroke="#2a3375" stroke-width="2" stroke-linecap="round"/>`;
+      return `${bricks}<text x="${x0 + 13}" y="${y + 32 + mv}" text-anchor="middle" font-size="15" font-weight="700" fill="${done ? '#ffd43b' : '#c5d0ff'}">${names[i]}</text>${windows}<rect x="${x0 - 4}" y="${y - 3}" width="${wide + 8}" height="6" rx="3" fill="#5c6fd6" stroke="${line}" stroke-width="2"/>`;
     })
     .join('');
   const ly = roof + (at + 1) * fh - 7;
@@ -223,20 +228,20 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
   // a real button laid over its band; the open floor's doors stand beside the tower.
   const tower = h('div', { class: 'rt-tower-row' });
   const tops = [...FLOORS].reverse();
-  const H = T.roof + tops.length * T.floor + T.base;
-  const yOf = (f: number): number => T.roof + tops.indexOf(f) * T.floor;
+  let fh = FLOOR_MAX;
+  const yOf = (f: number): number => T.roof + tops.indexOf(f) * fh;
   const perchArt = d ? svg(powerArt(d, dragonSvg(d.tribe, d.palette, stageFor(d.xp), 'idle', d.skin, d.marking, d.stars, 'full', { pose: 'sit' }), { sit: true, blast: true, noAura: true }), 'rt-perch-art') : null;
   // A close crop of the sitting dragon, so it reads at ledge size.
   perchArt?.querySelector('svg')?.setAttribute('viewBox', '62 14 150 128');
   const perch = d && perchArt ? petButton(perchArt, d, 'rt-perch') : h('span', { class: 'rt-perch rt-perch-egg', 'aria-hidden': 'true' }, waitingEgg());
-  perch.style.top = `${yOf(sug.floor) + T.floor - 7 - 66}px`;
   const draw = (): void => {
     const units = unitsOnFloor(open);
+    perch.style.top = `${yOf(sug.floor) + fh - 7 - 66}px`;
     tower.replaceChildren(
       h(
         'div',
-        { class: 'rt-tower', style: `min-height:${H}px` },
-        svg(towerSvg(tops.map((f) => unitsOnFloor(f).map((u) => (isMastered(st, u) ? 2 : unitStats(st, u).seen > 0 ? 1 : 0))), tops.indexOf(sug.floor), tops), 'rt-tower-art'),
+        { class: 'rt-tower', style: `min-height:${T.roof + tops.length * fh + T.base}px` },
+        svg(towerSvg(tops.map((f) => unitsOnFloor(f).map((u) => (isMastered(st, u) ? 2 : unitStats(st, u).seen > 0 ? 1 : 0))), tops.indexOf(sug.floor), tops, fh), 'rt-tower-art'),
         ...tops.map((f) => {
           const all = unitsOnFloor(f);
           const lit = all.filter((u) => isMastered(st, u)).length;
@@ -249,7 +254,7 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
               tower.querySelector<HTMLElement>('.rt-floor-btn.open')?.focus();
             },
             `rt-floor-btn${f === open ? ' open' : ''}`,
-            { 'aria-pressed': String(f === open), 'aria-label': `Floor ${f}. ${lit} of ${all.length} runes`, style: `top:${yOf(f)}px;height:${T.floor}px` },
+            { 'aria-pressed': String(f === open), 'aria-label': `Floor ${f}. ${lit} of ${all.length} runes`, style: `top:${yOf(f)}px;height:${fh}px` },
           );
         }),
         perch,
@@ -260,45 +265,76 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
   };
   draw();
 
-  // The wing's list sits right under Go; it refreshes from the wing in the background.
-  const classBox = h('div', { class: 'rt-class' });
+  // The word lists share one row right under Go: the wing's list, My test and My tricky words.
+  // The wing's list refreshes from the wing in the background.
+  const listBtn = (icon: string, label: string, count: string, cls: string, act: () => void): HTMLButtonElement =>
+    button(h('span', { class: 'rt-list-in' }, h('span', {}, `${icon} ${label}`), count ? h('small', { class: 'rt-count' }, count) : null), () => (sfx.click(), act()), `btn rt-list-btn ${cls}`);
+  const testWords = st.test?.words.length ?? 0;
+  const testDay = testWords && st.test?.day && st.test.day >= today() ? dayName(st.test.day) : '';
+  const testBtn = listBtn('📝', !testDay ? 'My test' : st.test?.day === today() ? 'Test today' : `${testDay.slice(0, 3)} test`, testWords ? `${testReady(st)}/${testWords}` : '+', 'rt-test-btn', () => go(testScreen));
+  testBtn.setAttribute('aria-label', testWords ? `${testBtn.textContent}, my test words ready` : '📝 My test +, add your words');
+  const trickyBtn = listBtn('📜', 'Tricky', String(st.tricky?.length ?? 0), 'ghost rt-tricky-btn', () => go(trickyScreen));
+  trickyBtn.setAttribute('aria-label', `📜 Tricky ${st.tricky?.length ?? 0}, words to practice`);
+  const lists = h('div', { class: 'rt-lists' });
   const drawClass = (): void => {
-    classBox.replaceChildren(
-      ...classLists(p, st).map((l) =>
-        button(h('span', {}, `📋 ${l.label}`, h('small', { class: 'rt-count' }, String(l.words.length))), () => (sfx.click(), go(towerRound({ list: l.id }))), 'btn rt-class-btn'),
-      ),
+    lists.replaceChildren(
+      ...classLists(p, st).map((l) => {
+        const b = listBtn('📋', p.wingKind === 'family' ? 'Family' : 'Teacher', String(l.words.length), 'rt-class-btn', () => go(towerRound({ list: l.id })));
+        b.setAttribute('aria-label', `${l.label}, ${l.words.length} words`);
+        return b;
+      }),
+      testBtn,
+      trickyBtn,
     );
   };
   drawClass();
   let live = true;
   void refreshAssignments(p, () => live && drawClass());
   void flushWordResults();
-  const trickyBtn = button(h('span', {}, '📜 My tricky words', h('small', { class: 'rt-count' }, String(st.tricky?.length ?? 0))), () => (sfx.click(), go(trickyScreen)), 'btn ghost rt-tricky-btn');
 
-  root.append(
-    topBar(() => go(hub), 'Home'),
+  const main = h(
+    'main',
+    { class: 'drill-home spell-home rt-home' },
+    h('h1', { class: 'drill-title' }, 'Rune Tower'),
     h(
-      'main',
-      { class: 'drill-home spell-home rt-home' },
-      h('h1', { class: 'drill-title' }, 'Rune Tower'),
+      'div',
+      { class: 'rt-hero-row' },
       h(
         'div',
-        { class: 'rt-hero-row' },
-        h(
-          'div',
-          { class: 'rt-hero-side' },
-          // The power line is a button: it opens the list of powers.
-          button(h('span', { class: 'rt-power-in' }, pw.el, h('small', { class: 'rt-next' }, next && d ? `Next: ${next.icon} ${next.name} · about ${roundsToNext(d)} ${roundsToNext(d) === 1 ? 'round' : 'rounds'}` : 'All powers', h('span', { class: 'rt-chev', 'aria-hidden': 'true' }, ' ›'))), () => (sfx.click(), openPowers(root, p, st)), 'rt-power-btn', { 'aria-label': 'See powers' }),
-        ),
+        { class: 'rt-hero-side' },
+        // The power line is a button: it opens the list of powers.
+        button(h('span', { class: 'rt-power-in' }, pw.el, h('small', { class: 'rt-next' }, next && d ? `Next: ${next.icon} ${next.name} · about ${roundsToNext(d)} ${roundsToNext(d) === 1 ? 'round' : 'rounds'}` : 'All powers', h('span', { class: 'rt-chev', 'aria-hidden': 'true' }, ' ›'))), () => (sfx.click(), openPowers(root, p, st)), 'rt-power-btn', { 'aria-label': 'See powers' }),
       ),
-      goBtn,
-      classBox,
-      trickyBtn,
-      tower,
     ),
+    goBtn,
+    lists,
+    tower,
   );
+  root.append(topBar(() => go(hub), 'Home'), main);
+  document.body.classList.add('drill-fit');
+
+  // The tower takes the room that is left, so the whole screen shows without scrolling. On
+  // short, wide screens it stands on the left with the full height to itself.
+  const fit = (): void => {
+    const box = getComputedStyle(main);
+    const end = parseFloat(box.paddingBottom);
+    // From where the tower starts to the bottom of the screen.
+    const top = tower.querySelector('.rt-tower')!.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+    const room = main.clientHeight - end - top;
+    const runes = tower.querySelector<HTMLElement>('.rt-runes')?.offsetHeight ?? 0;
+    const want = Math.max(FLOOR_MIN, Math.min(FLOOR_MAX, Math.floor((room - T.roof - T.base - runes) / tops.length)));
+    if (want === fh) return;
+    fh = want;
+    draw();
+  };
+  const sizes = new ResizeObserver(fit);
+  sizes.observe(main);
+  sizes.observe(lists);
+  fit();
   return () => {
     live = false;
+    sizes.disconnect();
+    document.body.classList.remove('drill-fit');
     document.querySelector('.rt-powers-back')?.remove();
     document.body.classList.remove(...THEME);
   };
@@ -350,6 +386,165 @@ export const trickyScreen = (root: HTMLElement): (() => void) => {
   draw();
   root.append(topBar(() => go(spellingHome), 'Tower'), h('main', { class: 'drill-home rt-tricky' }, h('h1', { class: 'drill-title' }, '📜 My tricky words'), practice, list, form, msg));
   return () => document.body.classList.remove(...THEME);
+};
+
+// ---------- My test ----------
+
+/** "Friday" for a day (YYYY-MM-DD). Noon, so no time zone can shift it. */
+const dayName = (day: string): string => new Date(`${day}T12:00`).toLocaleDateString('en-US', { weekday: 'long' });
+
+const TEST_ERRORS: Record<string, string> = { letters: 'letters a to z only', long: `2 to ${MY_WORD_MAX} letters`, unsafe: 'try another word', full: `${TEST_MAX} words is the most` };
+
+/**
+ * The rider's own words for this week's test. A space, a comma or Enter adds the word, so a kid
+ * can type straight down the sheet; a pasted list goes in all at once.
+ */
+export const testScreen = (root: HTMLElement): (() => void) => {
+  document.body.classList.add('drill-fit', ...THEME);
+  const p = profile();
+  const st = drillState(p, 'spelling');
+  const chips = h('div', { class: 'rt-chips' });
+  const ready = h('p', { class: 'rt-empty', 'aria-live': 'polite' });
+  const msg = h('div', { class: 'rt-msg', 'aria-live': 'polite' });
+  const input = h('textarea', { rows: '1', class: 'rt-add-input', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', 'aria-label': 'Add your test words', placeholder: 'Word, space, word…' }) as HTMLTextAreaElement;
+  const days = h('div', { class: 'rt-days', role: 'group', 'aria-label': 'Test day' });
+  const practice = button('▶ Practice', () => {
+    sfx.click();
+    commit();
+    if (st.test?.words.length) go(towerRound({ list: 'test' }));
+  }, 'btn drill-go');
+  // Words that look like a slip of a word the game knows, waiting for the kid to say which.
+  let doubts: Array<[mine: string, meant: string]> = [];
+
+  const drawMsg = (errors: string[] = []): void => {
+    const [first] = doubts;
+    const settle = (swap: boolean): void => {
+      sfx.click();
+      doubts = doubts.slice(1);
+      if (swap && st.test) {
+        const words = st.test.words.map((w) => (w === first[0] ? first[1] : w));
+        st.test = { ...st.test, words: [...new Set(words)] };
+        persist();
+      }
+      draw();
+      drawMsg();
+    };
+    msg.replaceChildren(
+      ...errors.map((e) => h('span', {}, e)),
+      ...(first ? [h('span', {}, `${first[0]}: did you mean`), button(first[1], () => settle(true), 'btn small rt-mean'), button(`Keep ${first[0]}`, () => settle(false), 'btn ghost small rt-mean')] : []),
+    );
+  };
+  const draw = (): void => {
+    const words = st.test?.words ?? [];
+    chips.replaceChildren(
+      ...words.map((w) => {
+        const ok = (st.log[w]?.b ?? 0) >= 1;
+        return h(
+          'span',
+          { class: `rt-chip${ok ? ' ok' : ''}` },
+          ok ? h('span', { 'aria-hidden': 'true' }, '✓ ') : null,
+          w,
+          button('×', () => {
+            removeTestWord(st, w);
+            doubts = doubts.filter(([mine]) => mine !== w);
+            persist();
+            draw();
+            drawMsg();
+          }, 'rt-chip-x', { 'aria-label': `Remove ${w}` }),
+        );
+      }),
+    );
+    const over = !!st.test?.day && st.test.day < today();
+    ready.textContent = !words.length ? 'Type this week’s words. Space adds each one.' : over ? 'Test done? Start a new one.' : `${testReady(st)} of ${words.length} ready`;
+    practice.hidden = !words.length;
+    fresh.hidden = !words.length;
+    // The next seven days, school days only; tap the picked one again to clear it.
+    days.hidden = !words.length;
+    days.replaceChildren(
+      h('span', { class: 'rt-days-label', 'aria-hidden': 'true' }, 'Test day'),
+      ...Array.from({ length: 7 }, (_, n) => addDays(today(), n))
+        .filter((day) => ![0, 6].includes(new Date(`${day}T12:00`).getDay()))
+        .map((day) => {
+          const on = st.test?.day === day;
+          const name = dayName(day);
+          return button(name.slice(0, 3), () => {
+            sfx.click();
+            st.test = { words: st.test?.words ?? [], ...(on ? {} : { day }) };
+            persist();
+            draw();
+            days.querySelectorAll<HTMLElement>('.rt-day').forEach((b) => b.getAttribute('aria-label') === name && b.focus());
+          }, `rt-day${on ? ' on' : ''}`, { 'aria-pressed': String(on), 'aria-label': name });
+        }),
+    );
+  };
+  const addAll = (raw: string): void => {
+    const errors: string[] = [];
+    let added = 0;
+    for (const word of splitWords(raw)) {
+      const why = addTestWord(st, word);
+      if (why === 'full') {
+        errors.push(TEST_ERRORS.full);
+        break;
+      }
+      // Never show an unkind word back; a word already on the list needs no fuss.
+      if (why && why !== 'have') errors.push(why === 'unsafe' ? 'Try another word' : `${word.slice(0, 20)}: ${TEST_ERRORS[why]}`);
+      if (why) continue;
+      added++;
+      const meant = didYouMean(word);
+      if (meant) doubts.push([word, meant]);
+    }
+    if (added) {
+      sfx.coin();
+      persist();
+      draw();
+      chips.scrollTop = chips.scrollHeight;
+    }
+    drawMsg(errors.slice(0, 3));
+  };
+  const commit = (): void => {
+    const raw = input.value;
+    input.value = '';
+    if (raw.trim()) addAll(raw);
+  };
+  input.addEventListener('input', (e) => {
+    // Everything up to the last space, comma or Enter is finished. A paste is finished whole.
+    const pasted = (e as InputEvent).inputType === 'insertFromPaste';
+    const done = pasted ? input.value : /^[\s\S]*[\s,;]/.exec(input.value)?.[0];
+    if (!done) return;
+    input.value = input.value.slice(done.length);
+    if (done.trim()) addAll(done);
+  });
+  const form = h('form', { class: 'rt-add' }, input, button('+ Add', () => undefined, 'btn small', { type: 'submit' }));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    commit();
+    input.focus();
+  });
+  const fresh = button('New test', () => {
+    sfx.click();
+    const old = st.test;
+    st.test = undefined;
+    doubts = [];
+    persist();
+    draw();
+    msg.replaceChildren('List cleared.', button('Undo', () => {
+      sfx.click();
+      // Words typed since then stay.
+      st.test = old && { ...old, words: [...new Set([...old.words, ...(st.test?.words ?? [])])].slice(0, TEST_MAX) };
+      persist();
+      draw();
+      drawMsg();
+    }, 'btn small rt-mean'));
+    input.focus();
+  }, 'btn ghost small rt-new-test');
+  draw();
+  root.append(topBar(() => go(spellingHome), 'Tower'), h('main', { class: 'drill-home rt-tricky rt-test' }, h('h1', { class: 'drill-title' }, '📝 My test'), form, msg, ready, chips, days, h('div', { class: 'rt-test-go' }, practice, fresh)));
+  if (!st.test?.words.length) input.focus();
+  return () => {
+    // A last word typed but not added still counts.
+    commit();
+    document.body.classList.remove('drill-fit', ...THEME);
+  };
 };
 
 // ---------- A round ----------

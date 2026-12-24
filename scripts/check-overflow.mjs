@@ -79,6 +79,7 @@ const SCREENS = [
   ['math round', ['.chip-math', '.drill-go']],
   ['spelling', ['.chip-spell']],
   ['spelling round', ['.chip-spell', '.drill-go']],
+  ['spelling my test', ['.chip-spell', '.rt-test-btn']],
   ['spelling tricky words', ['.chip-spell', '.rt-tricky-btn']],
   ['math skills', ['.chip-math', '.grade-tab >> nth=5']],
   ['skill practice round', ['.chip-math', '.grade-tab >> nth=5', '.skill-tile >> nth=1', '.pick-practice']],

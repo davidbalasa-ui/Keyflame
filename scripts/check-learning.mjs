@@ -417,6 +417,19 @@ for (const size of SIZES) {
   if (!(await page.locator('.rt-chip', { hasText: 'because' }).count())) failures.push(`${label}: adding a tricky word did not show it`);
   for (const i of await layout(page)) failures.push(`${label} tricky words: ${i}`);
 
+  // The Rune Tower home fits one screen, and My test takes a week's words fast.
+  await page.goto(`${URL}spelling/`);
+  await page.waitForSelector('.rt-tower');
+  const over = await page.locator('.rt-home').evaluate((m) => m.scrollHeight - m.clientHeight);
+  if (over > 1) failures.push(`${label}: the Rune Tower home scrolls by ${over}px`);
+  await page.click('.rt-test-btn');
+  await page.locator('.rt-test .rt-add-input').pressSequentially('planet rocket, ');
+  await page.fill('.rt-test .rt-add-input', '1. comet\n2. orbit\n');
+  if ((await page.locator('.rt-test .rt-chip').count()) !== 4) failures.push(`${label}: My test did not add four typed words`);
+  for (const i of await layout(page)) failures.push(`${label} My test: ${i}`);
+  await page.click('.rt-test .drill-go');
+  if (!(await page.locator('.rt-intro-title', { hasText: 'My test' }).count())) failures.push(`${label}: Practice does not start a My test round`);
+
   await ctx.close();
 }
 await browser.close();

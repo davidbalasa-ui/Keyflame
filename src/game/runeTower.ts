@@ -273,13 +273,19 @@ function addTricky(st: DrillProgress, word: string): void {
   st.tricky = list.slice(0, TRICKY_MAX);
 }
 
-/** One letter added, dropped, changed or swapped with its neighbour. */
-function oneEditApart(a: string, b: string): boolean {
-  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+/**
+ * True when `typed` is a slip kids really make on `word`: a double letter missed or added, two
+ * neighbours swapped, or one of its believable misspellings. Being one letter apart is not enough:
+ * planet is not a misspelled plant.
+ */
+function isSlipOf(typed: string, word: string): boolean {
+  if (typed === word || Math.abs(typed.length - word.length) > 1) return false;
+  const single = (s: string): string => s.replace(/(.)\1/g, '$1');
+  if (typed.length !== word.length && single(typed) === single(word)) return true;
   let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i++;
-  const rest = (x: number, y: number): boolean => a.slice(i + x) === b.slice(i + y);
-  return rest(1, 1) || rest(1, 0) || rest(0, 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && rest(2, 2));
+  while (i < typed.length && typed[i] === word[i]) i++;
+  if (typed[i] === word[i + 1] && typed[i + 1] === word[i] && typed.slice(i + 2) === word.slice(i + 2)) return true;
+  return misspellings(word).includes(typed);
 }
 
 /**
@@ -290,20 +296,29 @@ function oneEditApart(a: string, b: string): boolean {
 export function didYouMean(raw: string): string | null {
   const word = raw.trim().toLowerCase();
   if (word.length < 5 || isRealWord(word)) return null;
-  for (const t of ALL_WORDS) if (t.length >= 5 && oneEditApart(word, t)) return t;
+  for (const t of ALL_WORDS) if (t.length >= 5 && isSlipOf(word, t)) return t;
   return null;
 }
 
 /** Longest word My tricky words takes (the input box allows no more). */
 export const MY_WORD_MAX = 16;
 
-/** Why a word typed into My tricky words was not added, or null when it was. */
-export function addMyWord(st: DrillProgress, raw: string): 'empty' | 'letters' | 'long' | 'unsafe' | 'have' | null {
-  const word = raw.trim().toLowerCase();
+type WordError = 'empty' | 'letters' | 'long' | 'unsafe';
+
+/** Why a word a rider typed can't be practiced, or null when it can. */
+function wordError(word: string): WordError | null {
   if (!word) return 'empty';
   if (!/^[a-z]+$/.test(word)) return 'letters';
   if (word.length > MY_WORD_MAX || word.length < 2) return 'long';
   if (hasBlockedRoot(word) && !ALL_WORDS.has(word)) return 'unsafe';
+  return null;
+}
+
+/** Why a word typed into My tricky words was not added, or null when it was. */
+export function addMyWord(st: DrillProgress, raw: string): WordError | 'have' | null {
+  const word = raw.trim().toLowerCase();
+  const bad = wordError(word);
+  if (bad) return bad;
   if ((st.tricky ?? []).includes(word)) return 'have';
   addTricky(st, word);
   return null;
@@ -312,6 +327,37 @@ export function addMyWord(st: DrillProgress, raw: string): 'empty' | 'letters' |
 export const removeTricky = (st: DrillProgress, word: string): void => {
   st.tricky = (st.tricky ?? []).filter((t) => t !== word);
 };
+
+// ---------- My test: the rider's own words for this week's test ----------
+
+/** Most words one test holds. */
+export const TEST_MAX = 40;
+
+/** The words in typed or pasted text: "1. cat, 2. dog" is cat and dog. */
+export const splitWords = (raw: string): string[] =>
+  raw
+    .toLowerCase()
+    .split(/[\s,;/|]+/)
+    .map((w) => w.replace(/^[^a-z]+|[^a-z]+$/g, ''))
+    .filter(Boolean);
+
+/** Why a word was not added to My test, or null when it was. */
+export function addTestWord(st: DrillProgress, word: string): WordError | 'have' | 'full' | null {
+  const bad = wordError(word);
+  if (bad) return bad;
+  const words = st.test?.words ?? [];
+  if (words.includes(word)) return 'have';
+  if (words.length >= TEST_MAX) return 'full';
+  st.test = { ...st.test, words: [...words, word] };
+  return null;
+}
+
+export const removeTestWord = (st: DrillProgress, word: string): void => {
+  if (st.test) st.test = { ...st.test, words: st.test.words.filter((w) => w !== word) };
+};
+
+/** A test word counts as ready once it has been spelled right on the first try and not missed since. */
+export const testReady = (st: DrillProgress): number => (st.test?.words ?? []).filter((w) => (st.log[w]?.b ?? 0) >= 1).length;
 
 // ---------- Word lists beyond the tower ----------
 
@@ -322,12 +368,12 @@ export interface SpellList {
 }
 
 /**
- * Extra lists a rider can practice: My tricky words, then the wing's own lists (from the teacher
- * or a grown-up).
+ * Extra lists a rider can practice: My tricky words, My test, then the wing's own lists (from the
+ * teacher or a grown-up).
  */
 export function extraLists(st: DrillProgress, classLists: SpellList[] = []): SpellList[] {
   const tricky = st.tricky ?? [];
-  return [...(tricky.length ? [{ id: 'tricky', label: 'My tricky words', words: tricky }] : []), ...classLists];
+  return [...(tricky.length ? [{ id: 'tricky', label: 'My tricky words', words: tricky }] : []), ...(st.test?.words.length ? [{ id: 'test', label: 'My test', words: st.test.words }] : []), ...classLists];
 }
 
 // ---------- Runes ----------

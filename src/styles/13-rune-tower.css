@@ -40,8 +40,9 @@ body.theme-rune .spell-reveal { color: #99e9f2; }
 .rt-door.known .door-rune { color: #c5f6fa; filter: drop-shadow(0 0 4px #66d9e8); }
 
 /* Home: the dragon, its Power, one Go, then the tower */
-.rt-home { display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
-.rt-home .drill-title { margin-bottom: 0; color: #e3fafc; text-shadow: 0 0 14px rgba(102, 217, 232, 0.55); }
+.rt-home { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+.rt-home > * { flex: none; }
+.rt-home .drill-title { margin: 0; color: #e3fafc; text-shadow: 0 0 14px rgba(102, 217, 232, 0.55); }
 .rt-hero-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .rt-hero-side { flex: 1 1 auto; max-width: 420px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; }
 .rt-hero-side .growth-meter { flex: none; width: 100%; margin: 0; }
@@ -50,9 +51,9 @@ body.theme-rune .spell-reveal { color: #99e9f2; }
 
 /* The tower: one drawing at its own px size, a see-through button over each floor's band,
    the dragon on its ledge, and the open floor's doors beside it. */
-.rt-tower-row { display: flex; align-items: flex-start; justify-content: center; gap: 10px; margin-top: 2px; }
+.rt-tower-row { display: flex; align-items: flex-start; justify-content: center; gap: 10px; }
 .rt-tower { position: relative; flex: none; width: 172px; }
-.rt-tower-art svg { display: block; }
+.rt-tower-art svg { display: block; overflow: visible; }
 .rt-floor-btn {
   position: absolute; left: 68px; width: 104px; margin: 0; padding: 0; cursor: pointer; background: none; color: inherit; font: inherit;
   border: 3px solid transparent; border-radius: 10px; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
@@ -77,17 +78,66 @@ body.theme-rune .spell-reveal { color: #99e9f2; }
 .rt-side .level-bar { grid-column: 1 / -1; width: 100%; height: 5px; margin-top: 3px; }
 @media (min-width: 700px) { .rt-side .rt-doors { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; } .rt-tower-row { gap: 22px; } }
 /* A phone shows a seven-door floor whole: slightly tighter doors (still 50px tall) and rows. */
-@media (max-width: 480px) { .rt-home { gap: 9px; } .rt-side .rt-doors { gap: 5px; } .rt-side .level-tile { padding: 3px 8px 4px; } }
+@media (max-width: 480px) {
+  .rt-home { gap: 8px; padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  /* The tower says it: the name is kept for screen readers. */
+  .rt-home .drill-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .rt-home .drill-go { padding: 6px 16px; }
+  .rt-side { gap: 4px; }
+  .rt-side .rt-doors { gap: 5px; }
+  .rt-side .level-tile { min-height: 44px; padding: 1px 8px 2px; }
+  .rt-side .level-bar { height: 4px; margin-top: 1px; }
+}
+/* Small phones: a shorter top bar, and Power beside Go, leave room for the tower. */
+@media (max-width: 480px) and (max-height: 700px) {
+  .rt-home { display: grid; grid-template: 'power go' auto 'lists lists' auto 'tower tower' 1fr / 2fr 3fr; gap: 6px 8px; padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .rt-home .rt-hero-row { grid-area: power; align-items: stretch; }
+  .rt-home .drill-go { grid-area: go; padding: 4px 12px; }
+  .rt-home .drill-go .rt-ready { display: none; }
+  .rt-home .rt-lists { grid-area: lists; }
+  .rt-home .rt-tower-row { grid-area: tower; }
+  .rt-home .rt-power-btn { height: 100%; padding: 3px 10px; }
+  .rt-home .rt-power-btn .rt-next { display: none; }
+}
+@media (max-width: 480px) and (max-height: 620px) {
+  .rt-side-head { display: none; }
+  .rt-home .rt-list-btn { min-height: 44px; }
+  .rt-side .rt-doors { gap: 4px; }
+  .rt-side .level-tile { min-height: 40px; padding: 0 8px 1px; border-width: 1px; }
+}
+@media (max-width: 480px) and (max-height: 700px), (max-height: 480px) {
+  body.theme-rune.drill-fit .top-bar { padding: 4px 12px; }
+  body.theme-rune.drill-fit .top-bar :is(.rank, .bar, .rider-title) { display: none; }
+}
+/* Short, wide screens (a phone on its side, a scaled laptop): the tower stands on the left. */
+@media (max-height: 640px) and (min-width: 560px) {
+  .rt-home { display: grid; max-width: 1000px; grid-template: 'tower power go' auto 'tower lists lists' auto 'tower doors doors' 1fr / 172px 1fr 1fr; gap: 8px 14px; padding-top: 8px; padding-bottom: 8px; }
+  .rt-home .drill-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .rt-home .rt-tower-row { display: contents; }
+  .rt-home .rt-tower { grid-area: tower; }
+  .rt-home .rt-hero-row { grid-area: power; }
+  .rt-home .rt-hero-side { max-width: none; }
+  .rt-home .drill-go { grid-area: go; padding: 6px 16px; }
+  .rt-home .rt-lists { grid-area: lists; }
+  .rt-home .rt-side { grid-area: doors; max-width: none; }
+  .rt-side-head { display: none; }
+  .rt-side .rt-doors { gap: 6px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .rt-side .level-tile { min-height: 44px; padding: 1px 8px 2px; }
+}
+@media (max-height: 400px) and (min-width: 560px) { .rt-tower .rt-runes { display: none; } }
 .rt-windows { display: flex; gap: 6px; }
 .rt-win { width: 12px; height: 16px; border-radius: 6px 6px 2px 2px; background: #0b0f2a; border: 1px solid #364fc7; }
 .rt-win.warm { background: #3b4aa0; }
 .rt-win.lit { background: #99e9f2; border-color: #e3fafc; box-shadow: 0 0 8px #66d9e8; }
 .rt-doors { padding: 8px 6px 0; }
-.rt-tricky-btn { align-self: center; min-height: 48px; }
 .rt-count { margin-left: 8px; padding: 1px 8px; border-radius: 10px; background: #364fc7; font-weight: 700; }
-.rt-class { display: flex; flex-direction: column; gap: 8px; }
-.rt-class:empty { display: none; }
-.rt-class-btn { width: 100%; min-height: 52px; font-size: 1.1rem; background: linear-gradient(180deg, #99e9f2, #3bc9db); color: #082a33; border-color: #e3fafc; box-shadow: 0 4px 0 #0c6f7d; }
+/* The word lists share one row: the wing's list, My test, My tricky words. */
+.rt-lists { display: flex; gap: 8px; }
+.rt-list-btn { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 6px 8px; font-size: 1rem; }
+.rt-list-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; line-height: 1.2; }
+.rt-list-in .rt-count { margin: 0; color: #fff; white-space: nowrap; }
+.rt-test-btn { background: linear-gradient(180deg, #9775fa, #6741d9); color: #fff; box-shadow: 0 4px 0 #3b1f9e; }
+.rt-class-btn { background: linear-gradient(180deg, #99e9f2, #3bc9db); color: #082a33; border-color: #e3fafc; box-shadow: 0 4px 0 #0c6f7d; }
 
 /* My tricky words */
 .rt-tricky { display: flex; flex-direction: column; gap: 14px; }
@@ -98,6 +148,27 @@ body.theme-rune .spell-reveal { color: #99e9f2; }
 .rt-add { display: flex; gap: 8px; justify-content: center; }
 .rt-add-input { font: inherit; font-size: 18px; min-width: 0; flex: 0 1 240px; padding: 10px 14px; border-radius: 14px; border: 2px solid #4263eb; background: #11163d; color: var(--text); }
 .rt-msg { min-height: 1.2em; color: var(--ember-2); font-weight: 600; }
+
+/* My test: words on top, the list scrolls inside its own space, Practice stays in reach. */
+.rt-test { flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box; gap: 10px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
+.rt-test > * { flex: none; }
+.rt-test .drill-title { margin: 0; }
+.rt-test .rt-add-input { flex: 1 1 auto; max-width: 420px; height: 48px; box-sizing: border-box; resize: none; overflow: hidden; white-space: nowrap; }
+.rt-test .rt-msg:empty { display: none; }
+.rt-test .rt-chips { flex: 0 1 auto; min-height: 60px; overflow-y: auto; align-content: flex-start; -webkit-overflow-scrolling: touch; }
+.rt-chip.ok { border-color: #66d9e8; background: #1f3f73; }
+.rt-days { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 5px; }
+.rt-days[hidden] { display: none; }
+.rt-days-label { font-weight: 600; font-size: 0.95rem; white-space: nowrap; color: var(--muted); }
+.rt-day { font: inherit; font-weight: 600; color: var(--text); min-width: 44px; min-height: 44px; padding: 4px 6px; border-radius: 12px; border: 2px solid #4263eb; background: #11163d; cursor: pointer; }
+.rt-day.on { background: #99e9f2; border-color: #e3fafc; color: #082a33; }
+.rt-test-go { display: flex; gap: 10px; align-items: center; }
+.rt-test-go .drill-go { flex: 1 1 auto; font-size: 1.3rem; }
+.rt-test-go .rt-new-test { flex: none; min-height: 48px; }
+@media (max-height: 520px) {
+  .rt-test { gap: 6px; overflow-y: auto; }
+  .rt-test .drill-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 
 /* A round */
 .rt-play .drill-head { flex-wrap: nowrap; }

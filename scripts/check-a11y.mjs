@@ -40,6 +40,7 @@ const SCREENS = [
   ['codex', ['.tab-dragon', '.seg >> nth=1']],
   ['rune tower', ['.chip-spell']],
   ['spelling round', ['.chip-spell', '.drill-go', '.rt-start']],
+  ['my test', ['.chip-spell', '.rt-test-btn']],
   ['tricky words', ['.chip-spell', '.rt-tricky-btn']],
   ['math', ['.chip-math']],
   ['math skills', ['.chip-math', '.grade-tab >> nth=4']],
