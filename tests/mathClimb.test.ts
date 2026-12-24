@@ -29,7 +29,7 @@ describe('Just Play warm-up', () => {
     expect(levelAt(5)).toBe(2);
   });
 
-  it('asks 10 questions, each from the grade at the current step, never the same skill twice', () => {
+  it('asks six questions, each from the grade at the current step, never the same skill twice', () => {
     const pl = startPlacement('4');
     const rand = seeded(7);
     const seen = new Set<string>();
@@ -60,19 +60,20 @@ describe('Just Play warm-up', () => {
     expect(pl.x).toBeLessThan(x1);
   });
 
-  it('lands near what the kid can really do, whatever grade they tapped', () => {
-    for (const chip of ['1', '3', '5', '8', '?']) {
-      for (const skill of [3, 9, 15]) {
-        const at = place(chip, skill);
-        expect(Math.abs(at - skill)).toBeLessThanOrEqual(3);
-        expect(at).toBeLessThanOrEqual(skill);
+  it('lands near what the kid can really do, from a grade within two of theirs', () => {
+    for (const chip of START_CHIPS.filter((c) => c.id !== '?')) {
+      for (let skill = 0; skill <= TOP; skill++) {
+        if (Math.abs(skill - chip.x) > 6) continue;
+        const at = place(chip.id, skill);
+        expect(Math.abs(at - skill), `${chip.id} ${skill}`).toBeLessThanOrEqual(3);
+        expect(at, `${chip.id} ${skill}`).toBeLessThanOrEqual(skill + 1);
       }
     }
   });
 
-  it('all right climbs high, all wrong starts at the bottom', () => {
-    expect(place('3', TOP)).toBeGreaterThanOrEqual(TOP - 2);
-    expect(place('6', -1)).toBe(0);
+  it('all right climbs three grades or more, all wrong starts near the bottom', () => {
+    expect(place('3', TOP)).toBeGreaterThanOrEqual(3 + 9);
+    expect(place('3', -1)).toBe(0);
   });
 });
 

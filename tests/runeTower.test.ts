@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NOT_MISSPELLINGS, SCRAMBLE_REAL, SPELL_UNITS, unitById } from '../src/content/spellingWords';
 import { SPELL_SENTENCES } from '../src/content/spellSentences';
 import { hasBlockedRoot } from '../src/content/safety';
-import { addMyWord, anagramsOf, didYouMean, dueWords, extraLists, isMastered, isRealWord, misspell, misspellings, noteRunes, noteSpell, planRound, scramble, smartGo, startFloor, suggestedUnit, unscrambled, wasRemembered } from '../src/game/runeTower';
+import { TEST_MAX, addMyWord, addTestWord, anagramsOf, didYouMean, dueWords, extraLists, isMastered, isRealWord, misspell, misspellings, noteRunes, noteSpell, planRound, removeTestWord, scramble, smartGo, splitWords, startFloor, suggestedUnit, testReady, unscrambled, wasRemembered } from '../src/game/runeTower';
 import { BOLTS, POWER_STEP_MAX, ROUND_PAY, hasPower, nextPower, powerList, powersBetween, powersGained, roundsToNext } from '../src/game/spellPowers';
 import { pointsFor } from '../src/game/dragonGrowth';
 import type { DrillProgress, OwnedDragon } from '../src/save/store';
@@ -157,6 +157,30 @@ describe('My tricky words', () => {
     expect(addMyWord(st, 'rhythm')).toBeNull();
     expect(st.tricky).toEqual(['rhythm', 'necessary']);
     expect(extraLists(st)[0]).toEqual({ id: 'tricky', label: 'My tricky words', words: ['rhythm', 'necessary'] });
+  });
+
+  it('splits a typed or pasted test list into words', () => {
+    expect(splitWords('1. Cat, 2. dog\nplanet;  rocket.')).toEqual(['cat', 'dog', 'planet', 'rocket']);
+    expect(splitWords("don't")).toEqual(["don't"]);
+    expect(splitWords(' 3) ')).toEqual([]);
+  });
+
+  it('keeps My test in the order typed, with the same safety rules, and counts ready words', () => {
+    const st = fresh();
+    expect(addTestWord(st, 'planet')).toBeNull();
+    expect(addTestWord(st, 'rocket')).toBeNull();
+    expect(addTestWord(st, 'planet')).toBe('have');
+    expect(addTestWord(st, "don't")).toBe('letters');
+    expect(addTestWord(st, 'crapple')).toBe('unsafe');
+    expect(st.tricky).toBeUndefined();
+    expect(extraLists(st)).toEqual([{ id: 'test', label: 'My test', words: ['planet', 'rocket'] }]);
+    noteSpell(st, 'planet', 'look', true, DAY);
+    expect(testReady(st)).toBe(1);
+    st.test!.day = DAY;
+    removeTestWord(st, 'planet');
+    expect(st.test).toEqual({ words: ['rocket'], day: DAY });
+    st.test = { words: Array.from({ length: TEST_MAX }, (_, n) => `w${n}`) };
+    expect(addTestWord(st, 'comet')).toBe('full');
   });
 
   it('puts the wing list after My tricky words', () => {
@@ -365,6 +389,8 @@ describe('Did you mean', () => {
     expect(didYouMean('bat')).toBeNull();
     expect(didYouMean('zebra')).toBeNull();
     expect(didYouMean('there')).toBeNull();
+    // Real words the tower does not teach are not corrected to a look-alike.
+    for (const w of ['planet', 'rocket', 'comet', 'orbit', 'desert', 'stair', 'cloud', 'crown']) expect(didYouMean(w)).toBeNull();
   });
 });
 

@@ -22,7 +22,7 @@ describe('check-in', () => {
     expect(areaGrade('alg', LADDER.indexOf('4') * 3)).toBe('3');
   });
 
-  it('runs 10 questions per area, each from its area, and climbs for a kid who gets them right', () => {
+  it('runs 3 questions per area, each from its area, and climbs for a kid who gets them right', () => {
     const ci = startCheckIn('3', '2026-12-04');
     const r = mulberry32(3);
     let n = 0;
@@ -33,6 +33,7 @@ describe('check-in', () => {
       n++;
     }
     expect(n).toBe(PER_AREA * AREAS.length);
+    expect(n).toBeLessThanOrEqual(12);
     const res = checkInResult(ci);
     for (const a of AREAS) expect(res[a.id]).toBeGreaterThan(4);
   });

@@ -1,8 +1,8 @@
-// Check-in: about 40 quick questions in four areas (10 each) that find where to start. It never
+// Check-in: a dozen quick questions in four areas (3 each) that find where to start. It never
 // moves a SmartScore, a miss just moves on (no steps), Skip is fine, and it can be left and picked
 // up again. The kid only sees "Start here" and a few skills; grade bands are for the teacher.
 
-import { AREAS, PER_AREA, checkInAnswer, checkInDone, checkInDue, checkInPick, checkInResult, nextSkills, startCheckIn } from '../../game/checkIn';
+import { AREAS, CHECK_IN_SIZE, PER_AREA, answeredSoFar, checkInAnswer, checkInDone, checkInDue, checkInPick, checkInResult, nextSkills, startCheckIn } from '../../game/checkIn';
 import { START_CHIPS, newClimb } from '../../game/mathClimb';
 import { skillById } from '../../game/mathSkills/catalog';
 import { drillPoints, recordDrill } from '../../game/progress';
@@ -10,7 +10,9 @@ import { today } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h } from '../dom';
 import { drillState, growthMeter, roundDots } from '../drillParts';
-import { answerArea, padKey, problemCard, type AnswerArea, fitCard } from '../mathAnswer';
+import { answerArea, fitCard, padDock, padKey, problemCard, type AnswerArea } from '../mathAnswer';
+import { covered, infoButton } from '../mathInfo';
+import type { Problem } from '../../game/mathSkills/types';
 import { flushCheckin } from '../classMath';
 import { sfx } from '../sound';
 import { refreshEmbers, topBar } from './hub';
@@ -67,13 +69,20 @@ export const checkInRound = (root: HTMLElement): (() => void) => {
     go(checkInGrade);
     return () => undefined;
   }
+  // A check-in begun when areas were longer picks up as if this area had one question to go.
+  ci.pls.forEach((pl, i) => (pl.n = Math.min(pl.n, i === ci.at ? PER_AREA - 1 : PER_AREA)));
   const started = Date.now();
   const meter = growthMeter(p, 'math');
   const cardHost = h('div', { class: 'mp-host' });
   const padHost = h('div', { class: 'mp-pad-host' });
   const title = h('strong', { class: 'drill-level' });
-  let dots = roundDots(PER_AREA);
-  const dotsHost = h('span', { class: 'ci-dots' }, dots.el);
+  const dock = padDock(padHost);
+  let current: Problem;
+  let skillId = '';
+  const info = infoButton(() => ({ problem: current, skillId }));
+  // One row of dots for the whole check-in, so the end is always in sight.
+  const dots = roundDots(CHECK_IN_SIZE);
+  for (let i = 0; i < answeredSoFar(ci); i++) dots.mark(i, 'first');
   const main = h('main', { class: 'drill-play math-play skill-play warm-up check-in' });
   let area: AnswerArea;
   let right = 0;
@@ -81,26 +90,20 @@ export const checkInRound = (root: HTMLElement): (() => void) => {
   let busy = false;
   let timer = 0;
   let done = false;
-  let shownArea = -1;
 
   const next = (): void => {
     if (checkInDone(ci)) return finish();
     busy = false;
-    if (shownArea !== ci.at) {
-      // A new area: its own title and its own ten dots.
-      shownArea = ci.at;
-      const a = AREAS[ci.at];
-      title.textContent = `${a.icon} ${a.title}`;
-      dots = roundDots(PER_AREA);
-      for (let i = 0; i < ci.pls[ci.at].n; i++) dots.mark(i, 'first');
-      dotsHost.replaceChildren(dots.el);
-    }
-    dots.mark(ci.pls[ci.at].n, 'now');
+    const a = AREAS[ci.at];
+    title.textContent = `${a.icon} ${a.title}`;
+    dots.mark(answeredSoFar(ci), 'now');
     const { skill, level } = checkInPick(ci, Math.random);
     const problem = skill.gen(Math.random, level);
+    current = problem;
+    skillId = skill.id;
     area = answerArea(problem, onAnswer);
     cardHost.replaceChildren(problemCard(problem), area.display ?? '');
-    padHost.replaceChildren(area.pad);
+    dock.show(area);
     fitCard(cardHost);
     cardHost.scrollTop = 0;
   };
@@ -109,7 +112,7 @@ export const checkInRound = (root: HTMLElement): (() => void) => {
     busy = true;
     area.lock(true);
     // Every dot looks the same after an answer: no red marks in a check-in.
-    dots.mark(ci.pls[ci.at].n, 'first');
+    dots.mark(answeredSoFar(ci), 'first');
     checkInAnswer(ci, ok);
     answered++;
     if (ok) {
@@ -160,16 +163,16 @@ export const checkInRound = (root: HTMLElement): (() => void) => {
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (done || busy || document.querySelector('.modal-backdrop')) return;
+    if (done || busy || covered()) return;
     const k = padKey(e);
     if (k && area.key(k)) e.preventDefault();
   };
   window.addEventListener('keydown', onKeyDown);
 
   main.append(
-    h('div', { class: 'drill-head' }, title, dotsHost, button('Skip ›', () => !busy && onAnswer(false), 'btn ghost small wu-skip', { 'aria-label': 'Skip this one' })),
+    h('div', { class: 'drill-head' }, title, h('span', { class: 'ci-dots' }, dots.el), button('Skip ›', () => !busy && onAnswer(false), 'btn ghost small wu-skip', { 'aria-label': 'Skip this one' })),
     meter.el,
-    h('div', { class: 'mp-stage' }, cardHost),
+    h('div', { class: 'mp-stage' }, cardHost, info),
     padHost,
   );
   root.append(

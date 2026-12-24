@@ -196,6 +196,8 @@ export interface DrillProgress {
   goalWords?: Record<string, { m: number; unsent?: boolean }>;
   /** Spelling: words missed or added by the rider, newest first (My tricky words). */
   tricky?: string[];
+  /** Spelling: the words the rider typed in for their next test (My test), and the test day (YYYY-MM-DD). */
+  test?: { words: string[]; day?: string };
   /** Spelling: units mastered, each a rune. */
   runes?: string[];
   /** Spelling: runes carved before the rider had a dragon; the next dragon wears them. */

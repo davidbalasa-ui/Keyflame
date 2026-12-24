@@ -14,7 +14,8 @@ import { drillPoints, recordDrill } from '../../game/progress';
 import { go, persist, profile } from '../app';
 import { button, h, keepFocus, replay, svg } from '../dom';
 import { drillResult, drillState, growthMeter } from '../drillParts';
-import { answerArea, padKey, problemCard, type AnswerArea, fitCard } from '../mathAnswer';
+import { answerArea, fitCard, padDock, padKey, problemCard, type AnswerArea } from '../mathAnswer';
+import { covered, infoButton } from '../mathInfo';
 import { sfx } from '../sound';
 import { canSpeak, hush, speak } from '../speech';
 import { speakMath, speakSteps } from '../../game/mathSpeech';
@@ -94,7 +95,8 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
   const meter = growthMeter(p, 'math');
   const cardHost = h('div', { class: 'mp-host' });
   const praise = h('div', { class: 'mp-cheer', 'aria-live': 'polite' });
-  const stage = h('div', { class: 'mp-stage' }, cardHost, praise);
+  const info = infoButton(() => ({ problem: exampleShown?.p ?? problem, skillId: feed.skillId() }));
+  const stage = h('div', { class: 'mp-stage' }, cardHost, praise, info);
   const streakPill = h('span', { class: 'mp-streak', role: 'status', hidden: true });
   const hintLine = h('p', { class: 'mp-hint-line', 'aria-live': 'polite', hidden: true });
   const hintBtn = button('💡 Hint', () => showHint(), 'btn ghost small mp-hint');
@@ -141,7 +143,7 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     if (!toolsOpen) return;
     toolsOpen = false;
     padHost.style.minHeight = '';
-    padHost.replaceChildren(area.pad);
+    dock.open();
     toolsBtn.setAttribute('aria-pressed', 'false');
     padHost.parentElement?.classList.remove('tools-open');
   };
@@ -152,7 +154,7 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     toolsOpen = true;
     toolsBtn.setAttribute('aria-pressed', 'true');
     padHost.parentElement?.classList.add('tools-open');
-    padHost.replaceChildren(h('div', { class: 'mt-wrap' }, mathToolsPanel(firstNumber(problem.big ?? problem.text), button('✏️ Answer', closeTools, 'btn small mt-back'))));
+    dock.panel(h('div', { class: 'mt-wrap' }, mathToolsPanel(firstNumber(problem.big ?? problem.text), button('✏️ Answer', closeTools, 'btn small mt-back'))));
   }, 'btn ghost small mp-tools-btn', { 'aria-label': 'Hands-on tools', 'aria-pressed': 'false', title: 'Hands-on tools' });
   const tools = h('div', { class: 'mp-tools' }, streakPill, hearBtn, toolsBtn, exampleBtn, hintBtn, backTo ?? '');
   const drawStreak = (): void => {
@@ -173,6 +175,7 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     hintLine.scrollIntoView({ block: 'nearest' });
   };
   const padHost = h('div', { class: 'mp-pad-host' });
+  const dock = padDock(padHost);
   const howTo = h('div', { class: 'mp-howto', hidden: true, 'aria-live': 'polite' });
   const count = h('small', { class: 'mp-count' });
   const drawCount = (): void => {
@@ -245,7 +248,7 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
       taps++;
       sfx.click();
       draw();
-      nextBtn.focus();
+      nextBtn.focus({ preventScroll: true });
     };
     exampleStep = step;
     exampleShown = { p: ex, steps: () => stepsShown(ex.steps.length, taps) };
@@ -254,11 +257,11 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     cardHost.classList.remove('right');
     cardHost.replaceChildren(h('span', { class: 'mp-again-tag mp-ex-tag' }, '📖 Example'), problemCard(ex));
     const panel = h('div', { class: 'mp-howto mp-example', 'aria-live': 'polite' }, h('strong', { class: 'mp-howto-title' }, 'Watch how'), list, model ?? '', ans, nextBtn);
-    padHost.style.minHeight = padHost.offsetHeight ? `${padHost.offsetHeight}px` : '';
-    padHost.replaceChildren(panel);
+    dock.panel(panel);
+    fitCard(cardHost);
     cardHost.scrollTop = 0;
     drawHear();
-    nextBtn.focus();
+    nextBtn.focus({ preventScroll: true });
   };
   const yourTurn = (): void => {
     exampleStep = null;
@@ -303,7 +306,7 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     fadeNext = false;
     cardHost.replaceChildren(tag ?? '', problemCard(problem), hintLine, area.display ?? '');
     padHost.style.minHeight = '';
-    padHost.replaceChildren(area.pad);
+    dock.show(area);
     toolsOpen = false;
     padHost.parentElement?.classList.remove('tools-open');
     toolsBtn.setAttribute('aria-pressed', 'false');
@@ -397,15 +400,14 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
       ),
     );
     // The steps take the pad's place, so the problem stays in view above them.
-    padHost.style.minHeight = `${padHost.offsetHeight}px`;
-    padHost.replaceChildren(howTo);
+    dock.panel(howTo);
     howTo.hidden = false;
     drawHear();
-    (howTo.querySelector('.mp-gotit') as HTMLButtonElement | null)?.focus();
+    (howTo.querySelector('.mp-gotit') as HTMLButtonElement | null)?.focus({ preventScroll: true });
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (document.querySelector('.modal-backdrop')) return;
+    if (covered()) return;
     // The tools are scratch space: keys there (like the number line's Start box) never answer.
     if (toolsOpen) return;
     if (exampleStep) {
