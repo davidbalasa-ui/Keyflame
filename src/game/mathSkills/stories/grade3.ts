@@ -97,7 +97,7 @@ export const STORIES3: Record<string, Story> = {
     const h = int(r, 2, 15);
     if (lv === 2) {
       const p = 2 * (w + h);
-      return num(h, [`Halfway around is one long side plus one short side: ${p} ÷ 2 = ${w + h}.`, `${w + h} − ${w} = ${h} m`], `${c.Name}'s nest wall is ${p} m all the way around. One side is ${w} m.\nHow long is the other side, in m?`, { visual: { kind: 'logRect', w, h, unit: 'm' } });
+      return num(h, [`Halfway around is one long side plus one short side: ${p} ÷ 2 = ${w + h}.`, `${w + h} − ${w} = ${h} m`], `${c.Name}'s nest wall is ${p} m all the way around. One side is ${w} m.\nHow long is the other side, in m?`, { visual: { kind: 'logRect', w: h, h: w, unit: 'm', hideW: true } });
     }
     return num(2 * (w + h), [`Add all four sides.`, `${w} + ${h} + ${w} + ${h} = ${2 * (w + h)} m`], `${c.Name} builds a nest ${w} m long and ${h} m wide.\nHow many meters of ${c.w.logs} go all the way around?`, { visual: { kind: 'logRect', w, h, unit: 'm' } });
   },

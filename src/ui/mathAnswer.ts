@@ -2,21 +2,63 @@
 // only when the problem needs them) or a few big choice buttons. Physical keys work too.
 
 import type { Problem } from '../game/mathSkills/types';
-import { checkTyped, padAccepts } from '../game/mathSkills/num';
+import { answerText, checkTyped, padAccepts } from '../game/mathSkills/num';
+import { slotInBig, slotInVisual } from '../game/mathSkills/slot';
 import { button, h, svg } from './dom';
 import { visualSvg } from './mathVisual';
 import { tapPad } from './drillParts';
 import { sfx } from './sound';
 
-/** The question: words, the big math line, and its picture. */
-export function problemCard(p: Problem, cls = ''): HTMLElement {
-  return h(
-    'div',
-    { class: `mp-card ${cls}`, tabindex: '0', role: 'group', 'aria-label': 'Question' },
-    h('p', { class: 'mp-text' }, p.text),
-    p.big ? h('div', { class: 'mp-big' }, ...p.big.split('\n').map((line) => h('div', {}, line))) : null,
-    p.visual ? svg(visualSvg(p.visual), `mp-visual mv-${p.visual.kind}`) : null,
-  );
+/**
+ * The question: words, the big math line, and its picture. With an answer area, what the kid types
+ * lands where the ? is: in the math line, in the picture, or in a box under the words.
+ */
+export function problemCard(p: Problem, cls = '', area?: AnswerArea): HTMLElement {
+  const inBig = slotInBig(p);
+  const inPic = inBig ? null : slotInVisual(p);
+  const card = h('div', { class: `mp-card ${cls}`, tabindex: '0', role: 'group', 'aria-label': 'Question' }, h('p', { class: 'mp-text' }, p.text));
+  if (p.big) {
+    const big = h('div', { class: 'mp-big' });
+    if (inBig && area) {
+      const box = area.display ?? h('span', { class: 'mp-typed empty' }, '☐');
+      box.classList.add('in-line');
+      const before = inBig.before.split('\n');
+      const last = before.pop() ?? '';
+      // The box stays with the sign before it when a long line wraps.
+      big.append(...before.map((line) => h('div', {}, line)), h('div', {}, last, box, inBig.after));
+      if (!area.display) area.onShow((t, state) => showIn(box, t, state));
+    } else big.append(...p.big.split('\n').map((line) => h('div', {}, line)));
+    card.append(big);
+  }
+  if (p.visual) card.append(svg(visualSvg(p.visual, inPic), `mp-visual mv-${p.visual.kind}`));
+  if (!area) return card;
+  const spot = card.querySelector<SVGTextElement>('.vis-slot');
+  if (spot) {
+    const unit = p.visual?.kind === 'parallel' ? '°' : '';
+    area.onShow((t, state) => {
+      showIn(spot, t && p.answer.kind === 'pair' ? `(${t})` : t && t + unit, state);
+      if (!t) spot.textContent = p.answer.kind === 'choice' ? '' : '?';
+    });
+  }
+  if (area.display && !inBig) {
+    // The picture shows the answer; the box stays for screen readers only.
+    if (spot) area.display.classList.add('sr-only');
+    card.append(area.display);
+  }
+  area.onShow(() => {
+    // The box shows up with the first number, and a long number can outgrow the line: fit again.
+    const host = card.parentElement;
+    if (host?.isConnected && (card.scrollWidth > card.clientWidth + 1 || card.scrollHeight > card.clientHeight + SLACK)) fitCard(host);
+  });
+  return card;
+}
+
+/** How an answer looks in its spot: being typed, right, wrong, or told after a miss. */
+export type AnswerState = 'typed' | 'right' | 'wrong' | 'told';
+function showIn(el: Element, t: string, state: AnswerState): void {
+  if (t) el.textContent = t;
+  el.classList.toggle('empty', !t);
+  for (const s of ['right', 'wrong', 'told'] as const) el.classList.toggle(s, state === s);
 }
 
 /** How far a question may grow or shrink from its base size to fill its card. */
@@ -115,7 +157,7 @@ export function padDock(host: HTMLElement): { show: (area: AnswerArea) => void; 
     const t = e.target as HTMLElement;
     if (!area?.display || t.closest('button')) return;
     if (host.classList.contains('shut')) {
-      if (t.closest('.mp-typed')) open();
+      if (t.closest('.mp-typed, .vis-slot')) open();
     } else if (host.contains(area.pad) && t.closest('.mp-host') && !t.closest('.mp-typed')) set(answerBtn, true);
   };
   return { show, open, panel: (el) => set(el, false) };
@@ -132,11 +174,28 @@ export interface AnswerArea {
   /** Stops input while feedback shows. */
   lock(on: boolean): void;
   clear(): void;
+  /** Tells a listener what the answer spot shows, now and on every change. */
+  onShow(cb: (text: string, state: AnswerState) => void): void;
+  /** Colors the answer in its spot: right, wrong, or 'told' (the right answer takes its place). */
+  mark(state: 'right' | 'wrong' | 'told'): void;
 }
 
 export function answerArea(p: Problem, onAnswer: (right: boolean, given: string) => void): AnswerArea {
   const a = p.answer;
   let locked = false;
+  const listeners: Array<(text: string, state: AnswerState) => void> = [];
+  let shown = '';
+  const tell = (text: string, state: AnswerState = 'typed'): void => {
+    shown = text;
+    for (const cb of listeners) cb(text, state);
+  };
+  const spot = {
+    onShow: (cb: (text: string, state: AnswerState) => void): void => {
+      listeners.push(cb);
+      cb(shown, 'typed');
+    },
+    mark: (state: 'right' | 'wrong' | 'told'): void => tell(state === 'told' ? answerText(a) : shown, state),
+  };
   if (a.kind === 'choice') {
     const buttons = a.options.map((o, i) => {
       const b = h('button', { type: 'button', class: 'mp-choice' }, h('span', { class: 'mp-choice-n', 'aria-hidden': 'true' }, String(i + 1)), h('span', {}, o));
@@ -147,9 +206,11 @@ export function answerArea(p: Problem, onAnswer: (right: boolean, given: string)
       if (locked) return;
       sfx.key();
       buttons[i].classList.add(i === a.correct ? 'right' : 'wrong');
+      tell(a.options[i]);
       onAnswer(i === a.correct, a.options[i]);
     };
     return {
+      ...spot,
       display: null,
       pad: h('div', { class: `mp-choices n${a.options.length}${a.options.some((o) => o.length > 14) ? ' long' : ''}` }, ...buttons),
       key: (k) => {
@@ -172,20 +233,24 @@ export function answerArea(p: Problem, onAnswer: (right: boolean, given: string)
   const extras: string[] = [...(a.keys ?? [])];
   if (a.kind === 'pair') extras.push(',');
   const draw = (): void => {
-    display.textContent = typed ? pretty(typed) : '?';
-    display.classList.toggle('empty', !typed);
+    if (!typed) display.textContent = '?';
+    tell(typed && pretty(typed));
   };
+  spot.onShow((t, state) => showIn(display, t, state));
   const submit = (): void => {
     if (!typed || locked) return;
     onAnswer(checkTyped(a, typed), typed);
   };
   const press = (k: string): boolean => {
     if (locked) return false;
-    if (k === 'enter') submit();
-    else if (k === 'back') typed = typed.slice(0, -1);
+    if (k === 'enter') {
+      submit();
+      return true;
+    }
+    if (k === 'back') typed = typed.slice(0, -1);
     else if (padAccepts(extras, typed, k)) typed += k;
     else return false;
-    if (k !== 'enter') sfx.key();
+    sfx.key();
     draw();
     return true;
   };
@@ -205,6 +270,7 @@ export function answerArea(p: Problem, onAnswer: (right: boolean, given: string)
   else if (extraKeys.length) rows.splice(3, 0, extraKeys);
   const pad = tapPad(rows, (k) => void press(k), `number-pad math-pad${extraKeys.length > 1 ? ' has-extras' : extraKeys.length ? ' has-extra' : ''}`);
   return {
+    ...spot,
     display,
     pad,
     key: (k) => press(k),

@@ -304,7 +304,7 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
       hintBtn.hidden = true;
     }
     fadeNext = false;
-    cardHost.replaceChildren(tag ?? '', problemCard(problem), hintLine, area.display ?? '');
+    cardHost.replaceChildren(tag ?? '', problemCard(problem, '', area), hintLine);
     padHost.style.minHeight = '';
     dock.show(area);
     toolsOpen = false;
@@ -353,6 +353,7 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     drawCount();
     meter.update(drillPoints(right, 0));
     persist();
+    area.mark(ok ? 'right' : 'wrong');
     if (ok) {
       sfx.coin();
       cardHost.classList.add('right');
@@ -373,6 +374,9 @@ export const mathSkill = (src: string, back: () => void, opts: { warmFor?: strin
     }
     sfx.miss();
     replay(cardHost, 'shake');
+    // The right answer then takes its place, beside the steps.
+    const missed = area;
+    window.setTimeout(() => missed.mark('told'), 900);
     // Just Play changes skill each question, so only a single-skill round brings one back.
     if (!isReturn && !feed.just && !feed.limit) comeBack.push({ p: problem, at: answered + 3 });
     howTo.replaceChildren(

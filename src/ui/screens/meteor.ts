@@ -15,6 +15,7 @@ import { go, persist, profile } from '../app';
 import { button, h, keepFocus, replay, svg } from '../dom';
 import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { drillResult, drillState, growthMeter } from '../drillParts';
+import { CHARGE, CHARGE_MS, chargeShot } from '../answerCharge';
 import { answerArea, fitCard, padDock, padKey, problemCard, type AnswerArea } from '../mathAnswer';
 import { covered, infoButton } from '../mathInfo';
 import { hillsSvg, ledgeSvg, meteorSvg } from '../meteorArt';
@@ -28,6 +29,8 @@ export const WAVE = 10;
 export const SHIELDS = 3;
 /** The last meteor of a wave is a big one: it takes this many right answers. */
 export const BOSS_HITS = 3;
+/** The fireball's flight from the dragon to the rock, in ms. */
+const HIT_MS = 260;
 
 /** Meteor Defense for one skill by id, or 'just' for the Just Play mix. */
 export const meteorDefense = (src: string, back: () => void) => (root: HTMLElement): (() => void) => {
@@ -80,8 +83,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
   const bubble = h('div', { class: 'md-bubble', 'aria-hidden': 'true' });
   const sky = h('div', { class: `md-sky${reduced ? ' still' : ''}` }, h('div', { class: 'md-stars', 'aria-hidden': 'true' }), svg(hillsSvg, 'md-hills'), svg(ledgeSvg, 'md-ledge'), rock, dragonEl, bubble, beam, burst, pop, bossTag, hud);
   const cardHost = h('div', { class: 'mp-host md-card' });
-  // The typed answer sits on the hill beside the dragon, not in the question.
-  const answerHost = h('div', { class: 'md-answer' });
+  const stage = h('div', { class: 'mp-stage md-stage' }, sky, cardHost);
   const padHost = h('div', { class: 'mp-pad-host' });
   const dock = padDock(padHost);
   const info = infoButton(() => ({ problem, skillId: feed.skillId() }));
@@ -160,8 +162,8 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     showProblem(n.tag);
   };
   const showProblem = (tag: HTMLElement | null): void => {
-    cardHost.replaceChildren(tag ?? '', problemCard(problem));
-    answerHost.replaceChildren(area.display ?? '');
+    cardHost.style.overflow = '';
+    cardHost.replaceChildren(tag ?? '', problemCard(problem, '', area));
     dock.show(area);
     fitCard(cardHost);
   };
@@ -179,13 +181,17 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     keepFocus(cardHost);
   };
 
+  /** The dragon's mouth, at the right end of the art (viewport px). */
+  const mouth = (): { x: number; y: number } => {
+    const m = dragonEl.getBoundingClientRect();
+    return { x: m.left + m.width * 0.93, y: m.top + m.height * 0.42 };
+  };
   const breathe = (): void => {
     const s = sky.getBoundingClientRect();
     const r = rock.getBoundingClientRect();
-    const m = dragonEl.getBoundingClientRect();
-    // From the dragon's mouth, at the right end of the art.
-    const x1 = m.left + m.width * 0.93 - s.left;
-    const y1 = m.top + m.height * 0.42 - s.top;
+    const m = mouth();
+    const x1 = m.x - s.left;
+    const y1 = m.y - s.top;
     const x2 = r.left + r.width / 2 - s.left;
     const y2 = r.top + r.height / 2 - s.top;
     beam.style.left = `${x1}px`;
@@ -196,7 +202,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     beam.hidden = false;
     replay(beam, 'fire');
     replay(dragonEl, 'shoot');
-    window.setTimeout(() => (beam.hidden = true), 420);
+    window.setTimeout(() => (beam.hidden = true), 600);
   };
 
   const onAnswer = (ok: boolean, given = ''): void => {
@@ -212,6 +218,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
       gradeUp(sky, res.newGrade);
     }
     persist();
+    area.mark(ok ? 'right' : 'wrong');
     if (ok) {
       right++;
       combo++;
@@ -226,41 +233,53 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
       // The big one is still in the sky: it cracks, jumps back up and brings its next problem.
       const cracked = wasBoss && bossHp > 0 && !ends;
       if (!cracked) blasted++;
-      sfx.dash();
-      breathe();
-      // The combo and the points show with the shot, not after the rock breaks.
-      drawHud();
-      if (combo > 1) replay(comboEl, 'pop');
-      pop.textContent = `+${gain}`;
-      atRock(pop);
-      replay(pop, 'go');
-      timer = window.setTimeout(() => {
-        atRock(burst);
-        replay(burst, 'go');
-        sfx.crack();
-        if (cracked) {
-          replay(rock, 'crack');
-          // Say what is left, so the big one never looks like a miss.
-          bossTag.textContent = bossHp === 1 ? 'Cracked! 1 more hit' : `Cracked! ${bossHp} more hits`;
-          replay(bossTag, 'show');
-          y = Math.max(0, y - 0.35);
-          place();
-          load();
-          paused = false;
-          keepFocus(cardHost);
-          return;
-        }
-        bossHp = 0;
-        rock.classList.add('boom');
+      const shoot = (): void => {
+        sfx.dash();
+        breathe();
+        // The combo and the points show with the shot, not after the rock breaks.
         drawHud();
-        timer = window.setTimeout(() => (blasted >= WAVE || ends ? endWave() : launch()), reduced ? 250 : 550);
-      }, reduced ? 50 : 170);
+        if (combo > 1) replay(comboEl, 'pop');
+        pop.textContent = `+${gain}`;
+        atRock(pop);
+        replay(pop, 'go');
+        timer = window.setTimeout(() => {
+          atRock(burst);
+          replay(burst, 'go');
+          sfx.crack();
+          if (cracked) {
+            replay(rock, 'crack');
+            // Say what is left, so the big one never looks like a miss.
+            bossTag.textContent = bossHp === 1 ? 'Cracked! 1 more hit' : `Cracked! ${bossHp} more hits`;
+            replay(bossTag, 'show');
+            y = Math.max(0, y - 0.35);
+            place();
+            load();
+            paused = false;
+            keepFocus(cardHost);
+            return;
+          }
+          bossHp = 0;
+          rock.classList.add('boom');
+          drawHud();
+          timer = window.setTimeout(() => (blasted >= WAVE || ends ? endWave() : launch()), reduced ? 250 : 550);
+        }, reduced ? 50 : HIT_MS);
+      };
+      // The answer powers the shot: the question folds into it and flies to the dragon.
+      const card = cardHost.querySelector<HTMLElement>('.mp-card');
+      if (reduced || !card || !card.animate) return void (timer = window.setTimeout(shoot, 350));
+      sfx.word();
+      chargeShot(problem, card, stage, answerText(problem.answer), mouth);
+      window.setTimeout(() => !over && (sfx.fly(), replay(dragonEl, 'charge')), CHARGE_MS - CHARGE.gulp - CHARGE.fly);
+      timer = window.setTimeout(shoot, CHARGE_MS);
       return;
     }
     combo = 0;
     drawHud();
     sfx.miss();
     replay(cardHost, 'shake');
+    // The right answer then takes its place, beside the steps.
+    const missed = area;
+    window.setTimeout(() => missed.mark('told'), 900);
     howTo.replaceChildren(
       h('strong', { class: 'mp-howto-title' }, 'Here’s how'),
       h('div', { class: 'mp-howto-ans' }, 'Answer: ', h('b', {}, answerText(problem.answer))),
@@ -346,7 +365,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
       settle();
       back();
     }, 'Math'),
-    h('main', { class: `drill-play math-play meteor-play${feed.just ? ' just-play' : ''}` }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, feed.title), info, feed.head, calmBtn), h('div', { class: 'mp-stage md-stage' }, sky, cardHost, answerHost), padHost),
+    h('main', { class: `drill-play math-play meteor-play${feed.just ? ' just-play' : ''}` }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, feed.title), info, feed.head, calmBtn), stage, padHost),
   );
   document.body.classList.add('drill-fit', 'theme-math');
   launch();

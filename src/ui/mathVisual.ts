@@ -3,12 +3,17 @@
 
 import type { Visual } from '../game/mathSkills/types';
 import { show } from '../game/mathSkills/num';
+import type { VisualSlot } from '../game/mathSkills/slot';
 
 const INK = '#f1ecff';
 const SOFT = '#9d8fd6';
 const FILL = '#ffd43b';
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const txt = (x: number, y: number, s: string, size = 14, anchor = 'middle', fill = INK): string => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${fill}" font-family="inherit" font-weight="600">${esc(s)}</text>`;
+
+/** The gap the kid's answer lands in: a gold ? with a dark edge, so it reads over lines and colors. */
+const gap = (x: number, y: number, size = 18, anchor = 'middle', s = '?'): string =>
+  `<text class="vis-slot" x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${FILL}" stroke="#0b1030" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-family="inherit" font-weight="700">${s}</text>`;
 
 /** One flame pip (a dragon shot or an ember), centered at x, y. */
 const flame = (x: number, y: number, r: number, fill = '#ff922b'): string =>
@@ -48,7 +53,8 @@ function pile(n: number, x0: number, faded: boolean): { s: string; w: number; h:
 const log = (x1: number, y1: number, x2: number, y2: number): string =>
   `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#5c3a17" stroke-width="12" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#a9733a" stroke-width="8" stroke-linecap="round"/><circle cx="${x1}" cy="${y1}" r="4" fill="#e0b177" stroke="#5c3a17" stroke-width="1.2"/><circle cx="${x2}" cy="${y2}" r="4" fill="#e0b177" stroke="#5c3a17" stroke-width="1.2"/>`;
 
-export function visualSvg(v: Visual): string {
+/** The picture. With `slot`, it carries a ? where the answer goes (see slot.ts). */
+export function visualSvg(v: Visual, slot: VisualSlot | null = null): string {
   switch (v.kind) {
     case 'clock': {
       const ticks = Array.from({ length: 12 }, (_, i) => {
@@ -62,7 +68,7 @@ export function visualSvg(v: Visual): string {
     case 'fracBar': {
       const w = 220 / v.parts;
       const cells = Array.from({ length: v.parts }, (_, i) => `<rect x="${10 + i * w}" y="10" width="${w}" height="40" fill="${i < v.shaded ? FILL : '#2f2560'}" stroke="${INK}" stroke-width="2"/>`).join('');
-      return `<svg viewBox="0 0 240 60" role="img" aria-label="A bar cut into ${v.parts} equal parts, ${v.shaded} shaded">${cells}</svg>`;
+      return `<svg viewBox="0 0 240 ${slot ? 92 : 60}" role="img" aria-label="A bar cut into ${v.parts} equal parts, ${v.shaded} shaded">${cells}${slot ? gap(120, 82, 28) : ''}</svg>`;
     }
     case 'numberLine': {
       const n = Math.round((v.max - v.min) / v.step);
@@ -75,7 +81,7 @@ export function visualSvg(v: Visual): string {
         if (end || (v.labels && (n <= 10 || i % 5 === 0))) marks += txt(x(val), 72, show(Math.round(val * 1000) / 1000), 13);
       }
       const dot = v.mark === undefined ? '' : `<circle cx="${x(v.mark)}" cy="40" r="8" fill="${FILL}" stroke="#2a1200" stroke-width="2"/>`;
-      return `<svg viewBox="0 0 300 80" role="img" aria-label="A number line from ${v.min} to ${v.max} with a dot"><line x1="14" y1="40" x2="286" y2="40" stroke="${INK}" stroke-width="3"/>${marks}${dot}</svg>`;
+      return `<svg viewBox="0 0 300 80" role="img" aria-label="A number line from ${v.min} to ${v.max} with a dot"><line x1="14" y1="40" x2="286" y2="40" stroke="${INK}" stroke-width="3"/>${marks}${dot}${slot && v.mark !== undefined ? gap(Math.min(272, Math.max(28, x(v.mark))), 20) : ''}</svg>`;
     }
     case 'rect': {
       const s = Math.min(200 / v.w, 120 / v.h, 30);
@@ -85,7 +91,7 @@ export function visualSvg(v: Visual): string {
       if (v.grid) for (let i = 1; i < v.w; i++) grid += `<line x1="${30 + i * s}" y1="20" x2="${30 + i * s}" y2="${20 + H}" stroke="${SOFT}"/>`;
       if (v.grid) for (let j = 1; j < v.h; j++) grid += `<line x1="30" y1="${20 + j * s}" x2="${30 + W}" y2="${20 + j * s}" stroke="${SOFT}"/>`;
       const u = v.unit ? ` ${v.unit}` : '';
-      return `<svg viewBox="0 0 ${W + 70} ${H + 50}" role="img" aria-label="A rectangle ${v.w} by ${v.h}"><rect x="30" y="20" width="${W}" height="${H}" fill="#2f6f73" stroke="${INK}" stroke-width="3"/>${grid}${txt(30 + W / 2, H + 42, `${v.w}${u}`)}${txt(W + 36, 25 + H / 2, `${v.h}${u}`, 14, 'start')}</svg>`;
+      return `<svg viewBox="0 0 ${W + 70} ${H + 50}" role="img" aria-label="A rectangle ${v.w} by ${v.h}"><rect x="30" y="20" width="${W}" height="${H}" fill="#2f6f73" stroke="${INK}" stroke-width="3"/>${grid}${txt(30 + W / 2, H + 42, `${v.w}${u}`)}${txt(W + 36, 25 + H / 2, `${v.h}${u}`, 14, 'start')}${slot ? gap(30 + W / 2, 28 + H / 2, 24) : ''}</svg>`;
     }
     case 'angle': {
       const a = (v.deg * Math.PI) / 180;
@@ -94,12 +100,12 @@ export function visualSvg(v: Visual): string {
       const arcX = 30 + 26 * Math.cos(a);
       const arcY = 100 - 26 * Math.sin(a);
       const mark = v.deg === 90 ? `<path d="M48 100 V82 H30" fill="none" stroke="${FILL}" stroke-width="2"/>` : `<path d="M56 100 A26 26 0 ${v.deg > 180 ? 1 : 0} 0 ${arcX} ${arcY}" fill="none" stroke="${FILL}" stroke-width="3"/>`;
-      return `<svg viewBox="-70 0 210 120" role="img" aria-label="An angle"><line x1="30" y1="100" x2="125" y2="100" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><line x1="30" y1="100" x2="${x2}" y2="${y2}" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>${mark}</svg>`;
+      return `<svg viewBox="-70 0 210 120" role="img" aria-label="An angle"><line x1="30" y1="100" x2="125" y2="100" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><line x1="30" y1="100" x2="${x2}" y2="${y2}" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>${mark}${slot ? gap(30 + 58 * Math.cos(a / 2), 106 - 58 * Math.sin(a / 2), 16, 'middle', '') : ''}</svg>`;
     }
     case 'triangle':
-      return `<svg viewBox="0 0 220 130" role="img" aria-label="A triangle"><path d="M20 110 L200 110 L80 20 Z" fill="#2f6f73" stroke="${INK}" stroke-width="3"/><line x1="80" y1="20" x2="80" y2="110" stroke="${FILL}" stroke-dasharray="5 4" stroke-width="2"/>${txt(110, 128, v.a)}${txt(86, 70, v.b, 13, 'start', FILL)}</svg>`;
+      return `<svg viewBox="0 0 220 130" role="img" aria-label="A triangle"><path d="M20 110 L200 110 L80 20 Z" fill="#2f6f73" stroke="${INK}" stroke-width="3"/><line x1="80" y1="20" x2="80" y2="110" stroke="${FILL}" stroke-dasharray="5 4" stroke-width="2"/>${txt(110, 128, v.a)}${txt(86, 70, v.b, 13, 'start', FILL)}${slot ? gap(112, 100, 20) : ''}</svg>`;
     case 'rightTri':
-      return `<svg viewBox="0 0 220 140" role="img" aria-label="A right triangle"><path d="M30 110 L190 110 L30 20 Z" fill="#2f6f73" stroke="${INK}" stroke-width="3"/><path d="M30 96 H44 V110" fill="none" stroke="${INK}" stroke-width="2"/>${txt(16, 70, v.a, 15, 'end')}${txt(110, 130, v.b, 15)}${txt(120, 58, v.c, 15, 'start', FILL)}</svg>`;
+      return `<svg viewBox="0 0 220 140" role="img" aria-label="A right triangle"><path d="M30 110 L190 110 L30 20 Z" fill="#2f6f73" stroke="${INK}" stroke-width="3"/><path d="M30 96 H44 V110" fill="none" stroke="${INK}" stroke-width="2"/>${txt(16, 70, v.a, 15, 'end')}${slot && v.b === '?' ? gap(110, 132) : txt(110, 130, v.b, 15)}${slot && v.c === '?' ? gap(120, 58, 18, 'start') : txt(120, 58, v.c, 15, 'start', FILL)}</svg>`;
     case 'grid': {
       const n = v.size;
       const lo = v.centered ? -n : 0;
@@ -115,7 +121,9 @@ export function visualSvg(v: Visual): string {
       const ax = v.centered ? 0 : lo;
       lines += `<line x1="${X(lo)}" y1="${Y(ax)}" x2="${X(lo + span)}" y2="${Y(ax)}" stroke="${INK}" stroke-width="2"/><line x1="${X(ax)}" y1="${Y(lo)}" x2="${X(ax)}" y2="${Y(lo + span)}" stroke="${INK}" stroke-width="2"/>`;
       const pts = v.points.map((p) => (p.label === '•' ? `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="${FILL}"/>` : p.label === 'dragon' ? dragonMark(X(p.x), Y(p.y)) : p.label === 'gem' ? gemMark(X(p.x), Y(p.y)) : txt(X(p.x), Y(p.y) + 7, p.label ?? '●', 20))).join('');
-      return `<svg viewBox="0 0 250 235" role="img" aria-label="A coordinate grid">${lines}${pts}</svg>`;
+      const at = v.points[0];
+      const spot = slot && at ? gap(Math.min(212, Math.max(54, X(at.x))), Y(at.y) < 50 ? Y(at.y) + 30 : Y(at.y) - 20, 18) : '';
+      return `<svg viewBox="0 0 250 235" role="img" aria-label="A coordinate grid">${lines}${pts}${spot}</svg>`;
     }
     case 'bars': {
       const max = Math.max(...v.values, v.step * 4);
@@ -158,10 +166,10 @@ export function visualSvg(v: Visual): string {
       const D = v.w * k * 0.45;
       const x0 = 20;
       const y0 = 30 + D;
-      return `<svg viewBox="0 0 ${L + D + 80} ${H + D + 60}" role="img" aria-label="A box ${v.l} by ${v.w} by ${v.h}"><path d="M${x0} ${y0} h${L} v${H} h${-L} Z" fill="#2f6f73" stroke="${INK}" stroke-width="2"/><path d="M${x0} ${y0} l${D} ${-D} h${L} l${-D} ${D} Z" fill="#3c8f8a" stroke="${INK}" stroke-width="2"/><path d="M${x0 + L} ${y0} l${D} ${-D} v${H} l${-D} ${D} Z" fill="#24585b" stroke="${INK}" stroke-width="2"/>${txt(x0 + L / 2, y0 + H + 20, String(v.l))}${txt(x0 + L + D + 8, y0 - D + H / 2, String(v.h), 14, 'start')}${txt(x0 + L + D / 2 + 10, y0 - D / 2 + 2, String(v.w), 14, 'start')}</svg>`;
+      return `<svg viewBox="0 0 ${L + D + 80} ${H + D + 60}" role="img" aria-label="A box ${v.l} by ${v.w} by ${v.h}"><path d="M${x0} ${y0} h${L} v${H} h${-L} Z" fill="#2f6f73" stroke="${INK}" stroke-width="2"/><path d="M${x0} ${y0} l${D} ${-D} h${L} l${-D} ${D} Z" fill="#3c8f8a" stroke="${INK}" stroke-width="2"/><path d="M${x0 + L} ${y0} l${D} ${-D} v${H} l${-D} ${D} Z" fill="#24585b" stroke="${INK}" stroke-width="2"/>${txt(x0 + L / 2, y0 + H + 20, String(v.l))}${txt(x0 + L + D + 8, y0 - D + H / 2, String(v.h), 14, 'start')}${txt(x0 + L + D / 2 + 10, y0 - D / 2 + 2, String(v.w), 14, 'start')}${slot ? gap(x0 + L / 2, y0 + H / 2 + 8, 24) : ''}</svg>`;
     }
     case 'circle':
-      return `<svg viewBox="0 0 160 140" role="img" aria-label="A circle"><circle cx="80" cy="70" r="60" fill="#2f6f73" stroke="${INK}" stroke-width="3"/>${v.show === 'r' ? `<line x1="80" y1="70" x2="140" y2="70" stroke="${FILL}" stroke-width="3"/>${txt(110, 62, `r = ${v.r}`, 13)}` : `<line x1="20" y1="70" x2="140" y2="70" stroke="${FILL}" stroke-width="3"/>${txt(80, 62, `d = ${2 * v.r}`, 13)}`}<circle cx="80" cy="70" r="3" fill="${INK}"/></svg>`;
+      return `<svg viewBox="0 0 160 140" role="img" aria-label="A circle"><circle cx="80" cy="70" r="60" fill="#2f6f73" stroke="${INK}" stroke-width="3"/>${v.show === 'r' ? `<line x1="80" y1="70" x2="140" y2="70" stroke="${FILL}" stroke-width="3"/>${txt(110, 62, `r = ${v.r}`, 13)}` : `<line x1="20" y1="70" x2="140" y2="70" stroke="${FILL}" stroke-width="3"/>${txt(80, 62, `d = ${2 * v.r}`, 13)}`}<circle cx="80" cy="70" r="3" fill="${INK}"/>${slot ? gap(80, 108, 22) : ''}</svg>`;
     case 'meteors': {
       const cell = 48;
       let out = '';
@@ -203,7 +211,7 @@ export function visualSvg(v: Visual): string {
       const right = pile(v.b, opX + 18, v.op === '−');
       const H = Math.max(left.h, right.h);
       const W = opX + 18 + right.w + 10;
-      return `<svg viewBox="0 0 ${W} ${H + 26}" role="img" aria-label="${v.a} gems ${v.op === '−' ? 'take away' : 'and'} ${v.b} gems: chests are 100, pouches are 10">${left.s}${label(8, left.w, H, v.a)}${txt(opX, H / 2 + 12, v.op ?? '+', 24)}${right.s}${label(opX + 18, right.w, H, v.b, v.op === '−')}</svg>`;
+      return `<svg viewBox="0 0 ${W + (slot ? 74 : 0)} ${H + 26}" role="img" aria-label="${v.a} gems ${v.op === '−' ? 'take away' : 'and'} ${v.b} gems: chests are 100, pouches are 10">${left.s}${label(8, left.w, H, v.a)}${txt(opX, H / 2 + 12, v.op ?? '+', 24)}${right.s}${label(opX + 18, right.w, H, v.b, v.op === '−')}${slot ? txt(W + 6, H / 2 + 12, '=', 24) + gap(W + 20, H / 2 + 12, 24, 'start') : ''}</svg>`;
     }
     case 'logs': {
       // A regular nest shape; each log is labeled with its length on the outside.
@@ -235,7 +243,7 @@ export function visualSvg(v: Visual): string {
         for (let j = 1; j < v.h; j++) out += `<line x1="${x0}" y1="${y0 + j * k}" x2="${x0 + W}" y2="${y0 + j * k}" stroke="${SOFT}" stroke-width="1"/>`;
       }
       out += log(x0, y0, x0 + W, y0) + log(x0 + W, y0, x0 + W, y0 + H) + log(x0, y0 + H, x0 + W, y0 + H) + log(x0, y0, x0, y0 + H);
-      out += txt(x0 + W / 2, y0 + H + 26, v.hideW ? '?' : `${v.w} ${v.unit}`, 14, 'middle', v.hideW ? FILL : INK) + txt(x0 - 12, y0 + H / 2 + 5, `${v.h} ${v.unit}`, 14, 'end');
+      out += (slot === 'side' ? gap(x0 + W / 2, y0 + H + 28) : v.hideW ? '' : txt(x0 + W / 2, y0 + H + 26, `${v.w} ${v.unit}`)) + (slot === 'spot' ? gap(x0 + W / 2, y0 + H / 2 + 8, 24) : '') + txt(x0 - 12, y0 + H / 2 + 5, `${v.h} ${v.unit}`, 14, 'end');
       return `<svg viewBox="0 0 ${x0 + W + 30} ${y0 + H + 36}" role="img" aria-label="A nest of logs, ${v.hideW ? 'unknown' : v.w} by ${v.h} ${v.unit}">${out}</svg>`;
     }
     case 'areaModel': {
@@ -284,7 +292,7 @@ export function visualSvg(v: Visual): string {
               : `<path d="M${Q.x + 22 * Math.cos(a)} ${Q.y - 22 * Math.sin(a)} A22 22 0 0 0 ${Q.x - 22} ${Q.y}" fill="none" stroke="${FILL}" stroke-width="3"/>`;
       const mx = v.ask === 'vertical' ? P.x - 36 : v.ask === 'alternate' ? Q.x - 40 : v.ask === 'corresponding' ? Q.x + 26 : Q.x - 30;
       const my = v.ask === 'vertical' ? P.y + 22 : v.ask === 'alternate' ? Q.y + 22 : Q.y - 10;
-      return `<svg viewBox="0 0 260 160" role="img" aria-label="Two parallel lines crossed by a third line"><line x1="10" y1="${P.y}" x2="250" y2="${P.y}" stroke="${INK}" stroke-width="3"/><line x1="10" y1="${Q.y}" x2="250" y2="${Q.y}" stroke="${INK}" stroke-width="3"/><line x1="${P.x + 40 / Math.tan(a)}" y1="${P.y - 40}" x2="${Q.x - 40 / Math.tan(a)}" y2="${Q.y + 40}" stroke="${INK}" stroke-width="3"/>${given}${qm}${txt(mx, my, '?', 16, 'middle', FILL)}</svg>`;
+      return `<svg viewBox="0 0 260 160" role="img" aria-label="Two parallel lines crossed by a third line"><line x1="10" y1="${P.y}" x2="250" y2="${P.y}" stroke="${INK}" stroke-width="3"/><line x1="10" y1="${Q.y}" x2="250" y2="${Q.y}" stroke="${INK}" stroke-width="3"/><line x1="${P.x + 40 / Math.tan(a)}" y1="${P.y - 40}" x2="${Q.x - 40 / Math.tan(a)}" y2="${Q.y + 40}" stroke="${INK}" stroke-width="3"/>${given}${qm}${gap(mx, my, 16)}</svg>`;
     }
   }
 }

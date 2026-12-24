@@ -9,6 +9,7 @@ import { GEN_VERSION, buildProblem } from '../game/mathSeed';
 import { givenText, handText, rankSpots, type HandWhy } from '../game/stickySpots';
 import type { Kid } from '../game/goals';
 import { teacherHelp, teacherSticky, type HelpRow, type StickyRow, type TeacherClass } from '../net/classApi';
+import { slotInVisual } from '../game/mathSkills/slot';
 import { visualSvg } from './mathVisual';
 import { button, h } from './dom';
 
@@ -73,7 +74,7 @@ export function stickyPanel(t: TeacherClass, kids: () => Kid[], family: boolean)
     const opts = p.answer.kind === 'choice' ? p.answer.options : undefined;
     const said = givenText(s.given, opts);
     const pic = h('div', { class: 'ts-pic' });
-    if (p.visual) pic.innerHTML = visualSvg(p.visual);
+    if (p.visual) pic.innerHTML = visualSvg(p.visual, slotInVisual(p));
     return h(
       'div',
       { class: 'ts-q' },
