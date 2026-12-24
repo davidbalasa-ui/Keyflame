@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [all, no-charge, no-orb, no-pieces, no-slotpop, no-beam, no-shadow, no-effect]
+        variant: [all-1, all-2, all-3, no-charge]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

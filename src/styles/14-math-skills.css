@@ -99,8 +99,13 @@
   position: absolute; left: 0; top: 0; min-width: 46px; height: 46px; padding: 0 8px; border-radius: 23px; z-index: 5; pointer-events: none; display: grid; place-items: center;
   font-weight: 800; font-size: 1.15rem; color: #1a1040; background: radial-gradient(circle at 40% 35%, #fff 0%, #fff 25%, var(--glow, #ffd43b) 90%); box-shadow: 0 0 18px 6px var(--glow, #ffd43b), 0 0 44px 14px #ffffff33;
 }
+/* The dragon gathers the light: a glow behind the art, never a filter on it (animating one crashed WebKit). */
+.md-dragon { isolation: isolate; }
+.md-dragon::before { content: ''; position: absolute; inset: -14%; z-index: -1; border-radius: 50%; opacity: 0; pointer-events: none; background: radial-gradient(closest-side, #fff3bfcc, #ffd43b80 45%, #ffd43b00); }
 .md-dragon.charge { animation: md-charge 0.62s ease-in; }
-@keyframes md-charge { 0%, 45% { transform: none; filter: none; } 100% { transform: translateX(-4px) scale(1.07); filter: brightness(1.35) drop-shadow(0 0 10px #ffd43b); } }
+.md-dragon.charge::before { animation: md-charge-glow 0.8s ease-in; }
+@keyframes md-charge { 0%, 45% { transform: none; } 100% { transform: translateX(-4px) scale(1.07); } }
+@keyframes md-charge-glow { 0%, 40% { opacity: 0; transform: scale(0.7); } 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.1); } }
 body.reduced-motion :is(.mp-typed, .vis-slot) { animation: none; }
 @media (prefers-reduced-motion: reduce) { .mp-typed.right, .vis-slot.right { animation: none; } }
 .mp-pad-host { flex: none; display: flex; flex-direction: column; }

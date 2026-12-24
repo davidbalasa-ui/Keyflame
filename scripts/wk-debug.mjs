@@ -18,7 +18,7 @@ const SKIP = { 'no-orb': '.ac-orb', 'no-pieces': '.ac-word,.ac-piece,.mp-visual 
 const one = async (n) => {
   const browser = await pw[process.env.BROWSER === 'chromium' ? 'chromium' : 'webkit'].launch();
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 })).newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(20000);
   await page.addInitScript(({ css, skip }) => {
     addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); });
     const real = Element.prototype.animate;

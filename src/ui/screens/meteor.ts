@@ -269,7 +269,13 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
       if (reduced || !card || !card.animate) return void (timer = window.setTimeout(shoot, 350));
       sfx.word();
       chargeShot(problem, card, stage, answerText(problem.answer), mouth);
-      window.setTimeout(() => !over && (sfx.fly(), replay(dragonEl, 'charge')), CHARGE_MS - CHARGE.gulp - CHARGE.fly);
+      window.setTimeout(() => {
+        if (over) return;
+        sfx.fly();
+        // The last shot's move would win over this one.
+        dragonEl.classList.remove('shoot');
+        replay(dragonEl, 'charge');
+      }, CHARGE_MS - CHARGE.gulp - CHARGE.fly);
       timer = window.setTimeout(shoot, CHARGE_MS);
       return;
     }
