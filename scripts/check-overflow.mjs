@@ -17,7 +17,7 @@ try {
   process.exit(2);
 }
 
-const PORT = 4179;
+const PORT = Number(process.env.PORT || 4179);
 const URL = `http://localhost:${PORT}/`;
 // Phones, then iPads (mini, 10.2", Air 11", Pro 12.9") held upright and sideways.
 const SIZES = [
@@ -188,7 +188,16 @@ for (const size of SIZES) {
     await check(name);
     if (name.endsWith(' round')) {
       // Math and Spelling rounds fit one screen: the whole pad and the question card show without scrolling.
-      const cut = await page.evaluate(() => {
+      // Math keeps its pad behind an Answer button: that has to be on the screen, then the pad has to fit.
+      const answer = page.locator('.mp-answer-btn');
+      if (await answer.isVisible()) {
+        if (await answer.evaluate((b) => b.getBoundingClientRect().bottom > innerHeight + 1)) failures.push(`${label} ${name}: the Answer button is cut off`);
+        await answer.click();
+      }
+      const cut = await page.evaluate(async () => {
+        await Promise.all(document.querySelector('.mp-pad-host > *')?.getAnimations().map((a) => a.finished.catch(() => {})) ?? []);
+        const question = document.querySelector('.mp-card');
+        if (question && question.scrollHeight > question.clientHeight + 6) return true;
         const pad = document.querySelector('.tap-pad')?.getBoundingClientRect();
         const card = document.querySelector('.drill-card, .mp-host')?.getBoundingClientRect();
         return !pad || !card || pad.bottom > innerHeight + 1 || card.height < 60 || (card.right > pad.left && card.left < pad.right && card.bottom > pad.top + 1) || document.documentElement.scrollHeight > innerHeight + 1;
