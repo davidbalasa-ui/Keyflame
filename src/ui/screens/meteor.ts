@@ -1,6 +1,6 @@
-// Meteor Defense: the main way to play Math. Meteors fall toward your dragon's nest, each one
-// carrying a problem from the skill you picked. Answer it and your dragon breathes fire to blast
-// it. SmartScore moves exactly as in practice, so the game is real learning.
+// Meteor Defense: the main way to play Math. Your dragon stands guard on its ledge at the left;
+// meteors streak in from the top right. The problem is written big across the sky, over the scene.
+// Answer it and your dragon breathes fire to blast the rock. SmartScore moves exactly as in practice, so the game is real learning.
 // No game over screen: if the shield runs out, the wave just ends and you keep what you earned.
 
 import { lightChapters } from '../../game/questMap';
@@ -15,7 +15,9 @@ import { go, persist, profile } from '../app';
 import { button, h, keepFocus, replay, svg } from '../dom';
 import { newTally, praiseLine, tallyAnswer } from '../../game/praise';
 import { drillResult, drillState, growthMeter } from '../drillParts';
-import { answerArea, padKey, problemCard, type AnswerArea } from '../mathAnswer';
+import { answerArea, fitCard, padDock, padKey, problemCard, type AnswerArea } from '../mathAnswer';
+import { covered, infoButton } from '../mathInfo';
+import { hillsSvg, ledgeSvg, meteorSvg } from '../meteorArt';
 import { sfx } from '../sound';
 import { flushSkillScores } from '../classMath';
 import { refreshEmbers, topBar } from './hub';
@@ -26,11 +28,6 @@ export const WAVE = 10;
 export const SHIELDS = 3;
 /** The last meteor of a wave is a big one: it takes this many right answers. */
 export const BOSS_HITS = 3;
-
-/** What fits on the rock itself: a short math line, else a question mark. */
-const rockLabel = (p: Problem): string => (p.big && p.big.length <= 12 && !p.big.includes('\n') ? p.big : '?');
-
-const ROCK = `<svg viewBox="0 0 100 100"><defs><radialGradient id="mrock" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#b08968"/><stop offset="1" stop-color="#5c4033"/></radialGradient></defs><path d="M50 6 C74 6 94 24 94 50 C94 76 76 94 50 94 C24 94 6 78 6 52 C6 26 26 6 50 6 Z" fill="url(#mrock)" stroke="#ffb347" stroke-width="3"/><circle cx="34" cy="36" r="8" fill="#7f5539" opacity="0.7"/><circle cx="66" cy="64" r="10" fill="#7f5539" opacity="0.6"/><circle cx="64" cy="30" r="5" fill="#7f5539" opacity="0.6"/></svg>`;
 
 /** Meteor Defense for one skill by id, or 'just' for the Just Play mix. */
 export const meteorDefense = (src: string, back: () => void) => (root: HTMLElement): (() => void) => {
@@ -68,8 +65,8 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
 
   const meter = growthMeter(p, 'math');
   const pips = h('span', { class: 'boss-pips', hidden: true }, ...Array.from({ length: BOSS_HITS }, () => h('i', {})));
-  const rock = h('div', { class: 'meteor' }, svg(ROCK, 'meteor-rock'), h('span', { class: 'meteor-label' }), pips);
-  const label = rock.querySelector('.meteor-label') as HTMLElement;
+  const rock = h('div', { class: 'meteor' }, h('div', { class: 'meteor-rock' }), pips);
+  const rockArt = rock.querySelector('.meteor-rock') as HTMLElement;
   const beam = h('div', { class: 'fire-beam', hidden: true });
   const shieldEl = h('div', { class: 'md-shield', role: 'status' });
   const hud = h('div', { class: 'md-hud' });
@@ -79,9 +76,15 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
   const pop = h('div', { class: 'md-pop', 'aria-hidden': 'true' });
   const bossTag = h('div', { class: 'md-boss-tag', role: 'status' });
   const dragonEl = h('div', { class: 'md-dragon' }, svg(d ? dragonSvg(d.tribe, d.palette, stageFor(d.xp), '', d.skin, d.marking, d.stars) : dragonSvg('emberback', 0, 'young', ''), 'md-dragon-art'));
-  const sky = h('div', { class: `md-sky${reduced ? ' still' : ''}` }, h('div', { class: 'md-stars', 'aria-hidden': 'true' }), rock, beam, burst, pop, h('div', { class: 'md-ground', 'aria-hidden': 'true' }), dragonEl, bossTag, shieldEl, hud);
+  // The shield, seen only when a meteor lands on it.
+  const bubble = h('div', { class: 'md-bubble', 'aria-hidden': 'true' });
+  const sky = h('div', { class: `md-sky${reduced ? ' still' : ''}` }, h('div', { class: 'md-stars', 'aria-hidden': 'true' }), svg(hillsSvg, 'md-hills'), svg(ledgeSvg, 'md-ledge'), rock, dragonEl, bubble, beam, burst, pop, bossTag, hud);
   const cardHost = h('div', { class: 'mp-host md-card' });
+  // The typed answer sits on the hill beside the dragon, not in the question.
+  const answerHost = h('div', { class: 'md-answer' });
   const padHost = h('div', { class: 'mp-pad-host' });
+  const dock = padDock(padHost);
+  const info = infoButton(() => ({ problem, skillId: feed.skillId() }));
   const howTo = h('div', { class: 'mp-howto', hidden: true, 'aria-live': 'polite' });
   const calmBtn = button('', () => toggleCalm(), 'btn ghost small md-calm');
 
@@ -90,7 +93,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     shieldEl.setAttribute('aria-label', `${shields} shields left`);
     comboEl.textContent = combo > 1 ? `🔥 ×${combo}` : '';
     comboEl.className = `md-combo${combo >= 5 ? ' c5' : combo >= 3 ? ' c3' : ''}`;
-    hud.replaceChildren(h('span', {}, `☄️ ${blasted}/${WAVE}`), comboEl, h('span', {}, `⭐ ${waveScore}`));
+    hud.replaceChildren(h('span', {}, `☄️ ${blasted}/${WAVE}`), h('span', {}, `⭐ ${waveScore}`), shieldEl, comboEl);
     pips.hidden = bossHp <= 0;
     pips.setAttribute('aria-label', `${bossHp} hits to go`);
     Array.from(pips.children).forEach((c, i) => c.classList.toggle('off', i >= bossHp));
@@ -103,7 +106,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     el.style.top = `${r.top + r.height / 2 - s.top}px`;
   };
   const drawCalm = (): void => {
-    calmBtn.textContent = calm ? '🐢 Wait for me: on' : '🐢 Wait for me: off';
+    calmBtn.textContent = calm ? '🐢 Wait: on' : '🐢 Wait: off';
     calmBtn.setAttribute('aria-pressed', String(calm));
   };
   const toggleCalm = (): void => {
@@ -114,8 +117,18 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
   };
 
   const place = (): void => {
-    // Starts below the score line in the top corner, lands on the shield at the same spot as before.
-    rock.style.top = `${(14 + y * 60).toFixed(2)}%`;
+    // From the top right corner straight at the dragon, bigger as it gets close.
+    const W = sky.clientWidth;
+    const H = sky.clientHeight;
+    const x0 = W * 0.96;
+    const y0 = H * 0.05;
+    const x1 = dragonEl.offsetLeft + dragonEl.offsetWidth * 1.02;
+    const y1 = dragonEl.offsetTop + dragonEl.offsetHeight * 0.3;
+    rock.style.left = `${(x0 + (x1 - x0) * y).toFixed(1)}px`;
+    rock.style.top = `${(y0 + (y1 - y0) * y).toFixed(1)}px`;
+    rock.style.setProperty('--near', (0.62 + 0.38 * y).toFixed(3));
+    // The tail streams back along the path.
+    rock.style.setProperty('--ang', `${Math.atan2(y0 - y1, x0 - x1).toFixed(3)}rad`);
   };
   const launch = (): void => {
     howTo.hidden = true;
@@ -131,7 +144,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     }
     load();
     if (boss) fall *= 1.3;
-    rock.style.left = boss ? '50%' : `${18 + Math.random() * 54}%`;
+    rockArt.innerHTML = meteorSvg(blasted % 3, boss);
     rock.classList.remove('boom', 'hit', 'crack');
     rock.classList.toggle('boss', boss);
     y = 0;
@@ -144,10 +157,13 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     problem = n.problem;
     fall = fallSeconds(problem, n.level);
     area = answerArea(problem, onAnswer);
-    cardHost.replaceChildren(n.tag ?? '', problemCard(problem), area.display ?? '');
-    padHost.style.minHeight = '';
-    padHost.replaceChildren(area.pad);
-    label.textContent = rockLabel(problem);
+    showProblem(n.tag);
+  };
+  const showProblem = (tag: HTMLElement | null): void => {
+    cardHost.replaceChildren(tag ?? '', problemCard(problem));
+    answerHost.replaceChildren(area.display ?? '');
+    dock.show(area);
+    fitCard(cardHost);
   };
   /** A wrong answer swaps in a new problem on the same rock, like practice does. */
   const swapProblem = (): void => {
@@ -159,10 +175,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     problem = feed.again().problem;
     afterSteps = true;
     area = answerArea(problem, onAnswer);
-    cardHost.replaceChildren(cardHost.querySelector('.jp-tag') ?? '', problemCard(problem), area.display ?? '');
-    padHost.style.minHeight = '';
-    padHost.replaceChildren(area.pad);
-    label.textContent = rockLabel(problem);
+    showProblem(cardHost.querySelector<HTMLElement>('.jp-tag'));
     keepFocus(cardHost);
   };
 
@@ -170,8 +183,9 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     const s = sky.getBoundingClientRect();
     const r = rock.getBoundingClientRect();
     const m = dragonEl.getBoundingClientRect();
-    const x1 = m.left + m.width / 2 - s.left;
-    const y1 = m.top + m.height * 0.25 - s.top;
+    // From the dragon's mouth, at the right end of the art.
+    const x1 = m.left + m.width * 0.93 - s.left;
+    const y1 = m.top + m.height * 0.42 - s.top;
     const x2 = r.left + r.width / 2 - s.left;
     const y2 = r.top + r.height / 2 - s.top;
     beam.style.left = `${x1}px`;
@@ -181,6 +195,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     beam.style.transform = `rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
     beam.hidden = false;
     replay(beam, 'fire');
+    replay(dragonEl, 'shoot');
     window.setTimeout(() => (beam.hidden = true), 420);
   };
 
@@ -253,10 +268,9 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
       button('Got it ›', () => swapProblem(), 'btn mp-gotit'),
     );
     // The steps take the pad's place, so the problem stays in view above them.
-    padHost.style.minHeight = `${padHost.offsetHeight}px`;
-    padHost.replaceChildren(howTo);
+    dock.panel(howTo);
     howTo.hidden = false;
-    (howTo.querySelector('.mp-gotit') as HTMLButtonElement | null)?.focus();
+    (howTo.querySelector('.mp-gotit') as HTMLButtonElement | null)?.focus({ preventScroll: true });
   };
 
   const hitShield = (): void => {
@@ -264,6 +278,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     shields--;
     combo = 0;
     rock.classList.add('hit');
+    replay(bubble, 'pop');
     sfx.miss();
     replay(shieldEl, 'shake');
     drawHud();
@@ -274,7 +289,8 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     raf = requestAnimationFrame(tick);
     const dt = last ? Math.min(0.1, (t - last) / 1000) : 0;
     last = t;
-    if (over || paused) return;
+    // Reading what the question means never costs time.
+    if (over || paused || covered()) return;
     y += dt / fall;
     // Calm mode: the meteor stops above the shield and waits.
     if (calm && y > 0.8) y = 0.8;
@@ -305,7 +321,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (document.querySelector('.modal-backdrop')) return;
+    if (covered()) return;
     if (!howTo.hidden) {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -330,7 +346,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
       settle();
       back();
     }, 'Math'),
-    h('main', { class: `drill-play math-play meteor-play${feed.just ? ' just-play' : ''}` }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, feed.title), feed.head, calmBtn), sky, h('div', { class: 'mp-stage' }, cardHost), padHost),
+    h('main', { class: `drill-play math-play meteor-play${feed.just ? ' just-play' : ''}` }, h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, feed.title), info, feed.head, calmBtn), h('div', { class: 'mp-stage md-stage' }, sky, cardHost, answerHost), padHost),
   );
   document.body.classList.add('drill-fit', 'theme-math');
   launch();

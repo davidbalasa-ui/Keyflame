@@ -3,7 +3,7 @@
 
 import type { Problem } from '../game/mathSkills/types';
 import { checkTyped, padAccepts } from '../game/mathSkills/num';
-import { h, svg } from './dom';
+import { button, h, svg } from './dom';
 import { visualSvg } from './mathVisual';
 import { tapPad } from './drillParts';
 import { sfx } from './sound';
@@ -19,24 +19,106 @@ export function problemCard(p: Problem, cls = ''): HTMLElement {
   );
 }
 
+/** How far a question may grow or shrink from its base size to fill its card. */
+const FIT_MIN = 0.62;
+const FIT_MAX = 2.1;
+/** Big letters may poke this many px out of their line box; nothing is cut off. */
+const SLACK = 5;
+const watched = new WeakSet<HTMLElement>();
+
 /**
- * Keeps the whole question in view on a small screen. In practice the hint and the answer box
- * always show; the question (words and picture) takes the room that is left. When that is too
- * little, the picture shrinks until it fits. It never shrinks past what a kid can still read
- * (graphs and grids have small numbers): then the question scrolls inside its card instead.
- * Call it after the card's content changes (a new problem, a hint, a note under the answer).
+ * Makes the question as big as its card allows, so a kid never scrolls to see it: words, the math
+ * line and the picture grow or shrink together (--q). The math line stays on one row unless it
+ * would get too small to read. Runs again by itself when the card changes size (the keypad opens,
+ * the phone turns); call it after the card's content changes (a new problem, a hint, a note).
  */
 export function fitCard(host: HTMLElement): void {
   // Not on the page yet (the first problem is drawn before the screen is added): fit once it is.
   if (!host.isConnected) return void requestAnimationFrame(() => host.isConnected && fitCard(host));
+  if (!watched.has(host)) {
+    watched.add(host);
+    new ResizeObserver(() => host.isConnected && fitCard(host)).observe(host);
+  }
   const card = host.querySelector<HTMLElement>('.mp-card');
-  const v = card?.querySelector<HTMLElement>(':scope > .mp-visual');
-  if (!card || !v) return;
-  v.style.maxHeight = '';
-  const over = Math.max(host.scrollHeight - host.clientHeight, card.scrollHeight - card.clientHeight);
-  const least = /mv-(bars|grid)\b/.test(v.className) ? 140 : /mv-(clock|numberLine)\b/.test(v.className) ? 96 : 120;
-  if (over > 0) v.style.maxHeight = `${Math.max(least, Math.floor(v.getBoundingClientRect().height - over))}px`;
+  if (!card) return;
+  const fits = (q: number): boolean => {
+    card.style.setProperty('--q', q.toFixed(3));
+    return host.scrollHeight <= host.clientHeight + 1 && card.scrollHeight <= card.clientHeight + SLACK && card.scrollWidth <= card.clientWidth + 1;
+  };
+  const big = card.querySelector<HTMLElement>('.mp-big');
+  const pad = getComputedStyle(host);
+  const room = host.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 8;
+  /** Sizes the card in one layout and returns the size it reached. */
+  const size = (side: boolean): number => {
+    card.classList.toggle('side', side);
+    // The math line stops growing at its room's width; the words and picture may still grow past it.
+    card.classList.remove('wrap');
+    card.style.removeProperty('--qb');
+    if (big) {
+      card.style.setProperty('--q', '1');
+      const widest = Math.max(...Array.from(big.children, (line) => {
+        const r = document.createRange();
+        r.selectNodeContents(line);
+        return r.getBoundingClientRect().width;
+      }));
+      const cap = (side ? room / 2 - 8 : room) / Math.max(1, widest);
+      if (cap < 0.85) card.classList.add('wrap');
+      else card.style.setProperty('--qb', cap.toFixed(3));
+    }
+    let lo = FIT_MIN;
+    let hi = FIT_MAX;
+    if (fits(hi)) return hi;
+    for (let i = 0; i < 7; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) lo = mid;
+      else hi = mid;
+    }
+    return fits(lo) ? lo : 0;
+  };
+  // Little height (a small phone, or one on its side): the picture may stand beside the words.
+  const q = size(false);
+  if (q < 1 && card.querySelector('.mp-visual') && size(true) <= q) size(false);
   card.scrollTop = 0;
+}
+
+/**
+ * The keypad stays out of the way until the kid is ready: an Answer button sits at the bottom, and
+ * a tap brings the pad up (a tap on the question puts it away again). Choices show straight away,
+ * and a real keyboard always works.
+ */
+export function padDock(host: HTMLElement): { show: (area: AnswerArea) => void; open: () => void; panel: (el: HTMLElement) => void } {
+  let area: AnswerArea | null = null;
+  const set = (el: HTMLElement, shut: boolean): void => {
+    host.classList.toggle('shut', shut);
+    host.replaceChildren(el);
+  };
+  const open = (): void => {
+    if (area) set(area.pad, false);
+  };
+  const answerBtn = button('✏️ Answer', () => {
+    sfx.click();
+    open();
+    // The focus goes with the pad, so Enter and Space are not left on a button that is gone.
+    area?.pad.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  }, 'btn mp-answer-btn');
+  let listening = false;
+  const show = (a: AnswerArea): void => {
+    area = a;
+    if (!a.display) return set(a.pad, false);
+    set(answerBtn, true);
+    if (listening) return;
+    listening = true;
+    document.addEventListener('click', onTap);
+  };
+  const onTap = (e: MouseEvent): void => {
+    if (!host.isConnected) return document.removeEventListener('click', onTap);
+    const t = e.target as HTMLElement;
+    if (!area?.display || t.closest('button')) return;
+    if (host.classList.contains('shut')) {
+      if (t.closest('.mp-typed')) open();
+    } else if (host.contains(area.pad) && t.closest('.mp-host') && !t.closest('.mp-typed')) set(answerBtn, true);
+  };
+  return { show, open, panel: (el) => set(el, false) };
 }
 
 const pretty = (t: string): string => t.replace(/-/g, '−').replace(/,/g, ', ');

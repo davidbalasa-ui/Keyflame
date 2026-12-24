@@ -1,8 +1,8 @@
-// Just Play: Math with no setup. Tap your grade, answer a 10-question warm-up that gets harder
+// Just Play: Math with no setup. Tap your grade, answer a short warm-up that gets harder
 // after each right answer and easier after each wrong one, then play an endless mix that keeps
 // climbing. Only the grade chip and scores are kept, and only on this device.
 
-import { START_CHIPS, type AnswerFormat, newClimb, placementAnswer, placementDone, placementPick, placementResult, startPlacement, PLACEMENT_SIZE } from '../../game/mathClimb';
+import { START_CHIPS, newClimb, placementAnswer, placementDone, placementPick, placementResult, startPlacement, PLACEMENT_SIZE } from '../../game/mathClimb';
 import { answerText } from '../../game/mathSkills/num';
 import { activeDragon, drillPoints, recordDrill } from '../../game/progress';
 import { dragonSvg, stageFor } from '../../game/dragons';
@@ -11,7 +11,8 @@ import { today } from '../../save/store';
 import { go, persist, profile } from '../app';
 import { button, h, svg } from '../dom';
 import { drillState, growthMeter, roundDots } from '../drillParts';
-import { answerArea, fitCard, padKey, problemCard, type AnswerArea } from '../mathAnswer';
+import { answerArea, fitCard, padDock, padKey, problemCard, type AnswerArea } from '../mathAnswer';
+import { FORMAT_TIPS, covered, infoButton } from '../mathInfo';
 import { climbBadge } from '../mathFeed';
 import { sheet } from '../picker';
 import { sfx } from '../sound';
@@ -49,7 +50,7 @@ function playPicks(after?: () => void): HTMLElement {
 export function justPlayButton(): HTMLElement {
   const c = drillState(profile(), 'math').climb;
   const b: HTMLElement = button(
-    h('span', { class: 'jp-btn-in' }, h('strong', {}, '▶ Just play'), c ? climbBadge(c.x).el : h('small', {}, '10-question warm-up')),
+    h('span', { class: 'jp-btn-in' }, h('strong', {}, '▶ Just play'), c ? climbBadge(c.x).el : h('small', {}, `${PLACEMENT_SIZE} quick questions`)),
     () => {
       sfx.click();
       if (!c) return go(gradePick);
@@ -81,16 +82,8 @@ export const gradePick = (root: HTMLElement): (() => void) => {
   return () => document.body.classList.remove('theme-math');
 };
 
-/** How to type an answer the first time its keys show up in the warm-up. */
-const FORMAT_TIPS: Record<AnswerFormat, string> = {
-  frac: 'Fractions: for 1/4 tap 1, then a/b, then 4.',
-  decimal: 'Use the . key for numbers like 2.5.',
-  negative: 'Use the − key for numbers below zero, like −3.',
-  pair: 'Two numbers: tap the , key between them, like 3, 5.',
-};
-
 /**
- * Ten questions that find a good starting step. The first two are easy wins. A right answer
+ * A few questions that find a good starting step. The first two are easy wins. A right answer
  * glows with a ✓; a miss shows "Not yet" and the answer for a moment, then moves on.
  */
 export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
@@ -102,9 +95,12 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
   const meter = growthMeter(p, 'math');
   const cardHost = h('div', { class: 'mp-host' });
   const padHost = h('div', { class: 'mp-pad-host' });
+  const dock = padDock(padHost);
+  const info = infoButton(() => ({ problem: current, skillId }));
   const main = h('main', { class: 'drill-play math-play skill-play warm-up' });
   let area: AnswerArea;
   let current: Problem;
+  let skillId = '';
   let right = 0;
   let busy = false;
   let timer = 0;
@@ -114,12 +110,13 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
     if (placementDone(pl)) return finish();
     busy = false;
     dots.mark(pl.n, 'now');
-    const { problem, intro } = placementPick(pl, Math.random);
+    const { skill, problem, intro } = placementPick(pl, Math.random);
     current = problem;
+    skillId = skill.id;
     area = answerArea(problem, onAnswer);
     const tips = intro.map((f) => h('p', { class: 'wu-tip' }, h('span', { 'aria-hidden': 'true' }, '💡 '), FORMAT_TIPS[f]));
     cardHost.replaceChildren(problemCard(problem), ...tips, area.display ?? '');
-    padHost.replaceChildren(area.pad);
+    dock.show(area);
     fitCard(cardHost);
     cardHost.scrollTop = 0;
   };
@@ -173,7 +170,7 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (done || busy || document.querySelector('.modal-backdrop')) return;
+    if (done || busy || covered()) return;
     const k = padKey(e);
     if (k && area.key(k)) e.preventDefault();
   };
@@ -182,7 +179,7 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
   main.append(
     h('div', { class: 'drill-head' }, h('strong', { class: 'drill-level' }, 'Warm-up'), dots.el, button('Skip ›', () => !busy && onAnswer(false, '', true), 'btn ghost small wu-skip', { 'aria-label': 'Skip this one' })),
     meter.el,
-    h('div', { class: 'mp-stage' }, cardHost),
+    h('div', { class: 'mp-stage' }, cardHost, info),
     padHost,
   );
   root.append(topBar(backHome, 'Math'), main);

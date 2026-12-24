@@ -14,7 +14,7 @@ export const LADDER: GradeId[] = ['2', '3', '4', '5', '6', '7', '8', 'alg1', 'ge
 /** The highest step: Geometry's challenge problems. */
 export const TOP = LADDER.length * 3 - 1;
 /** Warm-up length. */
-export const PLACEMENT_SIZE = 10;
+export const PLACEMENT_SIZE = 6;
 
 /** The grade chips a kid taps to start. No birthday, no name: just a starting step. */
 export const START_CHIPS: Array<{ id: string; label: string; x: number }> = [
@@ -213,13 +213,14 @@ export function placementAnswer(pl: Placement, right: boolean): void {
 export const placementDone = (pl: Placement): boolean => pl.n >= PLACEMENT_SIZE;
 
 /**
- * Where Just Play starts: the average of the steps around where answers flipped, one level
+ * Where Just Play starts: halfway between the average of the steps around where answers flipped
+ * and the last step (the best guess from few questions), one level
  * lower so the first questions feel winnable. All right climbs; all wrong starts at the bottom.
  */
 export function placementResult(pl: Placement): number {
   const pts = [...pl.after, pl.x];
   const avg = pts.reduce((a, b) => a + b, 0) / pts.length;
-  return clampStep(Math.floor(avg) - 1);
+  return clampStep(Math.floor((avg + pl.x) / 2) - 1);
 }
 
 export function newClimb(chip: string, x: number, day: string): Climb {

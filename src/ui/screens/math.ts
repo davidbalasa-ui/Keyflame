@@ -1,7 +1,7 @@
 // Keyflame Math. Opens from keyflame.org/math or the Math chip on Home.
 // Facts: ten Spark facts a round on a big number pad, no timer. Grades 2 to 8, Algebra 1 and
 // Geometry: pick a skill, then play Meteor Defense or Practice toward a SmartScore of 100.
-// Just Play (top button): tap a grade, a 10-question warm-up, then a mix that keeps climbing.
+// Just Play (top button): tap a grade, a short warm-up, then a mix that keeps climbing.
 
 import { factsSky } from '../factsSky';
 import { newTally, praiseLine, tallyAnswer } from '../../game/praise';

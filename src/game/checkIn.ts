@@ -17,8 +17,10 @@ export const AREAS: Array<{ id: AreaId; title: string; icon: string; strands: St
   { id: 'alg', title: 'Algebra and data', icon: '📊', strands: ['Expressions', 'Equations', 'Functions', 'Data', 'Probability'] },
 ];
 
-/** Questions per area. */
-export const PER_AREA = 10;
+/** Questions per area. Few on purpose: each area starts where the one before it landed. */
+export const PER_AREA = 3;
+/** Questions in the whole check-in. */
+export const CHECK_IN_SIZE = PER_AREA * AREAS.length;
 /** A new check-in is offered this many days after the last one. */
 export const CHECK_AGAIN_DAYS = 30;
 
@@ -65,7 +67,11 @@ export function checkInAnswer(ci: CheckIn, right: boolean): void {
   const pl = ci.pls[ci.at];
   if (!pl) return;
   placementAnswer(pl, right);
-  if (pl.n >= PER_AREA) ci.at++;
+  if (pl.n < PER_AREA) return;
+  ci.at++;
+  const next = ci.pls[ci.at];
+  // What this area showed is the best first guess for the next one.
+  if (next && !next.n) next.x = clampStep(placementResult(pl) + 1);
 }
 
 /** Where each area landed, as a ladder step (not the "one lower" start Just Play uses). */

@@ -15,7 +15,7 @@ try {
   process.exit(2);
 }
 
-const PORT = 4187;
+const PORT = Number(process.env.PORT || 4187);
 const URL = `http://localhost:${PORT}/`;
 const ALL_SIZES = [
   { name: 'phone', width: 390, height: 844 },
@@ -54,7 +54,9 @@ const visible = (page, sel) => page.locator(sel).first().isVisible().catch(() =>
 
 /** Layout problems right now: sideways scroll, or the answer area below the screen. */
 const layout = (page) =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
+    // The pad slides up: measure where it stops.
+    await Promise.all(document.querySelector('.mp-pad-host > *')?.getAnimations().map((a) => a.finished.catch(() => {})) ?? []);
     const out = [];
     if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`scrolls sideways (${document.documentElement.scrollWidth} > ${innerWidth})`);
     for (const sel of ['.mp-pad-host', '.tap-pad:not([hidden])', '.mp-choices']) {
@@ -204,6 +206,21 @@ async function playSpelling(page, label, name) {
   return false;
 }
 
+/** The question card is never cut off or scrolled, and every answer key is on the screen. */
+async function questionFits(page, where) {
+  const bad = await page.evaluate(async () => {
+    // The pad slides up: measure where it stops.
+    await Promise.all(document.querySelector('.mp-pad-host > *')?.getAnimations().map((a) => a.finished.catch(() => {})) ?? []);
+    await new Promise((r) => setTimeout(r, 40));
+    const card = document.querySelector('.mp-card');
+    if (!card) return 'no question';
+    if (card.scrollHeight > card.clientHeight + 6) return `the question is cut off by ${card.scrollHeight - card.clientHeight}px`;
+    const off = [...document.querySelectorAll('.mp-pad-host button')].find((b) => b.getBoundingClientRect().bottom > innerHeight + 1);
+    return off ? `"${off.textContent}" is below the screen` : '';
+  });
+  if (bad) failures.push(`${where}: ${bad}`);
+}
+
 for (const size of SIZES) {
   const label = `${size.name} (${size.width}x${size.height})`;
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: true, isMobile: size.name === 'phone', deviceScaleFactor: 1 });
@@ -222,7 +239,7 @@ for (const size of SIZES) {
   if (await playMath(page, label, 'Spark facts')) rounds++;
   log(`${label} Spark facts done`);
 
-  // Just play: grade chip, then the 10-question warm-up to its finish.
+  // Just play: grade chip, then the short warm-up to its finish.
   for (const grade of ['Grade 3', 'Not sure']) {
     await page.goto(`${URL}math/`);
     await page.waitForSelector('.grade-tabs');
@@ -279,6 +296,19 @@ for (const size of SIZES) {
         if (steps !== 1) failures.push(`${label} ${skillName}: the example opened with ${steps} steps showing, not 1`);
         for (let i = 0; i < 12 && (await visible(page, '.mp-ex-next')); i++) await page.click('.mp-ex-next');
         if (!(await visible(page, '.mp-hint-line'))) failures.push(`${label} ${skillName}: Your turn did not give the first step`);
+      }
+      // The keypad waits behind Answer, and the whole question shows without scrolling, before and after it opens.
+      if (await visible(page, '.mp-answer-btn')) {
+        if (await visible(page, '.math-pad')) failures.push(`${label} ${skillName}: the keypad shows before Answer is tapped`);
+        await questionFits(page, `${label} ${skillName}`);
+        await page.click('.mp-answer-btn');
+        if (!(await visible(page, '.math-pad'))) failures.push(`${label} ${skillName}: Answer did not open the keypad`);
+      }
+      await questionFits(page, `${label} ${skillName} (answering)`);
+      if (s === 0) {
+        await page.click('.mp-info');
+        if (!(await visible(page, '.mi-what'))) failures.push(`${label} ${skillName}: the i button did not explain the question`);
+        await page.click('.ps-close');
       }
       await playMath(page, label, skillName, 4, false);
     }
