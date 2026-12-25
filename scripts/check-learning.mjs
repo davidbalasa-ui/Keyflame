@@ -105,8 +105,8 @@ async function playMath(page, label, name, maxSteps = 80, untilResult = true) {
       await page.keyboard.type(String(wrong ? ans + 1 : ans));
       await page.keyboard.press('Enter');
     } else {
-      // Plain sums on the big line ("345 + 278") get the right answer, so rounds can be won.
-      const big = ((await page.locator('.mp-big').first().textContent().catch(() => '')) ?? '').replace(/,/g, '').replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/').trim();
+      // Plain sums on the big line ("345 + 278 = ?") get the right answer, so rounds can be won.
+      const big = ((await page.locator('.mp-big').first().textContent().catch(() => '')) ?? '').replace(/,/g, '').replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/').replace(/ = \D*$/, '').trim();
       let ans = '1';
       if (/^[\d\s+\-*/().]+$/.test(big) && /[+\-*/]/.test(big)) {
         let v = NaN;
@@ -321,11 +321,14 @@ for (const size of SIZES) {
       await page.locator('.skill-tile').first().click();
       await page.click('.pick-meteor', { timeout: 3000 }).catch(() => failures.push(`${label} ${tabName}: no Meteor button`));
       let finished = false;
-      for (let step = 0; step < 120 && !finished; step++) {
+      let charged = false;
+      for (let step = 0; step < 200 && !finished; step++) {
         finished = await visible(page, '.drill-result');
+        charged ||= (await page.locator('.ac-orb').count()) > 0;
         if (!finished) await playMath(page, label, `${tabName} Meteor Defense`, 1, false);
       }
       log(`${label} ${tabName} meteor finished=${finished}`);
+      if (!charged) failures.push(`${label} ${tabName} Meteor Defense: a right answer never became a ball of light`);
       if (!finished) failures.push(`${label} ${tabName} Meteor Defense: no finish card`);
       else rounds++;
     }
@@ -407,7 +410,7 @@ for (const size of SIZES) {
       for (let i = 0; i < 12 && (await visible(page, '.mp-ex-next')); i++) await page.click('.mp-ex-next');
       for (let i = 0; i < 20 && !(await visible(page, '.mp-back-to')); i++) {
         // Times tables: the big line "7 × 8", or a story's first two numbers.
-        const big = ((await page.locator('.mp-big').first().textContent().catch(() => '')) ?? '').replace(/×/g, '*').trim();
+        const big = ((await page.locator('.mp-big').first().textContent().catch(() => '')) ?? '').replace(/×/g, '*').replace(/ = \D*$/, '').trim();
         const words = (await page.locator('.mp-host .mp-text').first().textContent().catch(() => '')) ?? '';
         const nums = (words.match(/\d+/g) ?? []).map(Number);
         const v = /^\d+ \* \d+$/.test(big) ? Function(`return (${big})`)() : nums.length >= 2 ? nums[0] * nums[1] : 1;

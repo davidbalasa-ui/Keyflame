@@ -115,7 +115,7 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
     skillId = skill.id;
     area = answerArea(problem, onAnswer);
     const tips = intro.map((f) => h('p', { class: 'wu-tip' }, h('span', { 'aria-hidden': 'true' }, '💡 '), FORMAT_TIPS[f]));
-    cardHost.replaceChildren(problemCard(problem), ...tips, area.display ?? '');
+    cardHost.replaceChildren(problemCard(problem, '', area), ...tips);
     dock.show(area);
     fitCard(cardHost);
     cardHost.scrollTop = 0;
@@ -126,6 +126,8 @@ export const warmUp = (chip: string) => (root: HTMLElement): (() => void) => {
     area.lock(true);
     dots.mark(pl.n, ok ? 'first' : 'miss');
     placementAnswer(pl, ok);
+    // A miss shows the right answer in its spot, with no red.
+    area.mark(ok ? 'right' : 'told');
     if (ok) {
       right++;
       // The Strength bar fills as the warm-up goes, like every other round.

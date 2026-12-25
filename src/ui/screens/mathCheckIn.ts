@@ -102,7 +102,7 @@ export const checkInRound = (root: HTMLElement): (() => void) => {
     current = problem;
     skillId = skill.id;
     area = answerArea(problem, onAnswer);
-    cardHost.replaceChildren(problemCard(problem), area.display ?? '');
+    cardHost.replaceChildren(problemCard(problem, '', area));
     dock.show(area);
     fitCard(cardHost);
     cardHost.scrollTop = 0;
@@ -119,6 +119,7 @@ export const checkInRound = (root: HTMLElement): (() => void) => {
       right++;
       meter.update(drillPoints(right, 0));
       sfx.coin();
+      area.mark('right');
       cardHost.classList.add('right');
     } else sfx.click();
     persist();
