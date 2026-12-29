@@ -15,6 +15,28 @@ const txt = (x: number, y: number, s: string, size = 14, anchor = 'middle', fill
 const gap = (x: number, y: number, size = 18, anchor = 'middle', s = '?'): string =>
   `<text class="vis-slot" x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${FILL}" stroke="#0b1030" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-family="inherit" font-weight="700">${s}</text>`;
 
+/** One marked angle: its corner, and the two directions it opens between (radians, counterclockwise). */
+export interface AngleMark {
+  at: { x: number; y: number };
+  from: number;
+  to: number;
+}
+
+/** Two flat lines crossed by a slanted one: where the given angle and the asked one sit. */
+export function parallelMarks(deg: number, ask: 'corresponding' | 'alternate' | 'same-side' | 'vertical'): { up: AngleMark['at']; low: AngleMark['at']; a: number; given: AngleMark; asked: AngleMark } {
+  const a = (deg * Math.PI) / 180;
+  const lean = 42 / Math.tan(a);
+  const up = { x: 130 + lean, y: 44 };
+  const low = { x: 130 - lean, y: 128 };
+  const topRight = (at: AngleMark['at']): AngleMark => ({ at, from: 0, to: a });
+  const bottomLeft = (at: AngleMark['at']): AngleMark => ({ at, from: Math.PI, to: Math.PI + a });
+  const bottomRight = (at: AngleMark['at']): AngleMark => ({ at, from: Math.PI + a, to: 2 * Math.PI });
+  // Interior pairs sit between the two lines: alternate on opposite sides, same-side on one side.
+  if (ask === 'alternate') return { up, low, a, given: topRight(low), asked: bottomLeft(up) };
+  if (ask === 'same-side') return { up, low, a, given: topRight(low), asked: bottomRight(up) };
+  return { up, low, a, given: topRight(up), asked: ask === 'vertical' ? bottomLeft(up) : topRight(low) };
+}
+
 /** One flame pip (a dragon shot or an ember), centered at x, y. */
 const flame = (x: number, y: number, r: number, fill = '#ff922b'): string =>
   `<path d="M${x} ${y - r * 1.4} C${x + r} ${y - r * 0.4} ${x + r} ${y + r} ${x} ${y + r} C${x - r} ${y + r} ${x - r} ${y - r * 0.4} ${x} ${y - r * 1.4} Z" fill="${fill}" stroke="#7a2e00" stroke-width="0.8"/><circle cx="${x}" cy="${y + r * 0.3}" r="${r * 0.4}" fill="#ffe066"/>`;
@@ -273,26 +295,22 @@ export function visualSvg(v: Visual, slot: VisualSlot | null = null): string {
       return `<svg viewBox="0 0 ${W} ${y + 8}" role="img" aria-label="An area model of ${v.w} by ${v.h}, split into tens and ones">${out}</svg>`;
     }
     case 'parallel': {
-      // Two flat lines crossed by a slanted one; the given angle is top right at the upper crossing.
-      const a = (v.deg * Math.PI) / 180;
-      const dx = 60 / Math.tan(a);
-      const P = { x: 120, y: 50 };
-      const Q = { x: 120 - dx, y: 110 };
-      const markAt = v.ask === 'corresponding' ? Q : v.ask === 'vertical' ? P : Q;
-      const label = v.ask === 'corresponding' ? 'top right' : v.ask === 'vertical' ? 'bottom left' : v.ask === 'alternate' ? 'top left' : 'top right';
-      void label;
-      const given = `<path d="M${P.x + 22} ${P.y} A22 22 0 0 0 ${P.x + 22 * Math.cos(a)} ${P.y - 22 * Math.sin(a)}" fill="none" stroke="${INK}" stroke-width="3"/>${txt(P.x + 30, P.y - 10, `${v.deg}°`, 13, 'start')}`;
-      const qm =
-        v.ask === 'corresponding'
-          ? `<path d="M${markAt.x + 22} ${markAt.y} A22 22 0 0 0 ${markAt.x + 22 * Math.cos(a)} ${markAt.y - 22 * Math.sin(a)}" fill="none" stroke="${FILL}" stroke-width="3"/>`
-          : v.ask === 'vertical'
-            ? `<path d="M${P.x - 22} ${P.y} A22 22 0 0 0 ${P.x - 22 * Math.cos(a)} ${P.y + 22 * Math.sin(a)}" fill="none" stroke="${FILL}" stroke-width="3"/>`
-            : v.ask === 'alternate'
-              ? `<path d="M${Q.x - 22} ${Q.y} A22 22 0 0 1 ${Q.x - 22 * Math.cos(a)} ${Q.y + 22 * Math.sin(a)}" fill="none" stroke="${FILL}" stroke-width="3"/>`
-              : `<path d="M${Q.x + 22 * Math.cos(a)} ${Q.y - 22 * Math.sin(a)} A22 22 0 0 0 ${Q.x - 22} ${Q.y}" fill="none" stroke="${FILL}" stroke-width="3"/>`;
-      const mx = v.ask === 'vertical' ? P.x - 36 : v.ask === 'alternate' ? Q.x - 40 : v.ask === 'corresponding' ? Q.x + 26 : Q.x - 30;
-      const my = v.ask === 'vertical' ? P.y + 22 : v.ask === 'alternate' ? Q.y + 22 : Q.y - 10;
-      return `<svg viewBox="0 0 260 160" role="img" aria-label="Two parallel lines crossed by a third line"><line x1="10" y1="${P.y}" x2="250" y2="${P.y}" stroke="${INK}" stroke-width="3"/><line x1="10" y1="${Q.y}" x2="250" y2="${Q.y}" stroke="${INK}" stroke-width="3"/><line x1="${P.x + 40 / Math.tan(a)}" y1="${P.y - 40}" x2="${Q.x - 40 / Math.tan(a)}" y2="${Q.y + 40}" stroke="${INK}" stroke-width="3"/>${given}${qm}${gap(mx, my, 16)}</svg>`;
+      const { up, low, a, given, asked } = parallelMarks(v.deg, v.ask);
+      const run = 34 / Math.tan(a);
+      const arc = (m: AngleMark, color: string): string => {
+        const at = (t: number): string => `${(m.at.x + 22 * Math.cos(t)).toFixed(1)} ${(m.at.y - 22 * Math.sin(t)).toFixed(1)}`;
+        return `<path d="M${at(m.from)} A22 22 0 0 0 ${at(m.to)}" fill="none" stroke="${color}" stroke-width="3"/>`;
+      };
+      // A label sits on the middle line of its angle, farther out when the angle is narrow.
+      const spot = (m: AngleMark): { x: number; y: number } => {
+        const mid = (m.from + m.to) / 2;
+        const d = Math.max(39, 14 / Math.sin((m.to - m.from) / 2));
+        return { x: m.at.x + d * Math.cos(mid) * 1.1, y: m.at.y - d * Math.sin(mid) + 5 };
+      };
+      const g = spot(given);
+      const q = spot(asked);
+      const flat = (y: number): string => `<line x1="10" y1="${y}" x2="250" y2="${y}" stroke="${INK}" stroke-width="3"/>`;
+      return `<svg viewBox="0 0 260 172" role="img" aria-label="Two parallel lines crossed by a third line">${flat(up.y)}${flat(low.y)}<line x1="${(up.x + run).toFixed(1)}" y1="${up.y - 34}" x2="${(low.x - run).toFixed(1)}" y2="${low.y + 34}" stroke="${INK}" stroke-width="3"/>${arc(given, INK)}${arc(asked, FILL)}${txt(g.x, g.y, `${v.deg}°`, 13)}${gap(q.x, q.y, 16)}</svg>`;
     }
   }
 }

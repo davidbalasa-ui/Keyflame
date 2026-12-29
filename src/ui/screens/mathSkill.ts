@@ -38,7 +38,7 @@ export function scoreBar(score: number): { el: HTMLElement; set: (s: number, del
   const num = h('strong', { class: 'ss-num' });
   const fill = h('span', { class: 'ss-fill' });
   const pill = h('span', { class: 'ss-delta', 'aria-hidden': 'true' });
-  const el = h('div', { class: 'smartscore', role: 'status' }, h('small', { class: 'ss-label' }, 'Score'), num, h('span', { class: 'ss-bar', 'aria-hidden': 'true' }, fill, h('span', { class: 'ss-zone' })), h('span', { class: 'ss-star', 'aria-hidden': 'true' }, '⭐'), pill);
+  const el = h('div', { class: 'smartscore', role: 'status' }, h('small', { class: 'ss-label' }, 'Skill'), num, h('span', { class: 'ss-bar', 'aria-hidden': 'true' }, fill, h('span', { class: 'ss-zone' })), h('span', { class: 'ss-star', 'aria-hidden': 'true' }, '⭐'), pill);
   const set = (s: number, delta = 0): void => {
     if (delta) {
       // A quick +10 or −4 shows how far one answer moved the score.
@@ -50,7 +50,7 @@ export function scoreBar(score: number): { el: HTMLElement; set: (s: number, del
     fill.style.width = `${s}%`;
     el.classList.toggle('zone', s >= CHALLENGE);
     el.classList.toggle('done', s >= MASTERED);
-    el.setAttribute('aria-label', s >= MASTERED ? 'Score 100. Star earned' : `Score ${s} of 100`);
+    el.setAttribute('aria-label', s >= MASTERED ? 'Skill score 100. Star earned' : `Skill score ${s} of 100`);
   };
   set(score);
   return { el, set };
