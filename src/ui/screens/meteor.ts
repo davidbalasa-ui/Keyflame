@@ -95,7 +95,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     shieldEl.setAttribute('aria-label', `${shields} shields left`);
     comboEl.textContent = combo > 1 ? `🔥 ×${combo}` : '';
     comboEl.className = `md-combo${combo >= 5 ? ' c5' : combo >= 3 ? ' c3' : ''}`;
-    hud.replaceChildren(h('span', {}, `☄️ ${blasted}/${WAVE}`), h('span', {}, `⭐ ${waveScore}`), shieldEl, comboEl);
+    hud.replaceChildren(h('span', {}, `☄️ ${blasted}/${WAVE}`), h('span', { role: 'img', 'aria-label': `${waveScore} points this wave` }, `⭐ ${waveScore}`), shieldEl, comboEl);
     pips.hidden = bossHp <= 0;
     pips.setAttribute('aria-label', `${bossHp} hits to go`);
     Array.from(pips.children).forEach((c, i) => c.classList.toggle('off', i >= bossHp));
@@ -129,6 +129,9 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     rock.style.left = `${(x0 + (x1 - x0) * y).toFixed(1)}px`;
     rock.style.top = `${(y0 + (y1 - y0) * y).toFixed(1)}px`;
     rock.style.setProperty('--near', (0.62 + 0.38 * y).toFixed(3));
+    // Behind the question it fades, so the words win; it is bright again as it nears the dragon.
+    const under = Math.max(0, Math.min(1, (y - 0.03) / 0.1, (0.9 - y) / 0.12));
+    rockArt.style.opacity = (1 - 0.55 * under).toFixed(2);
     // The tail streams back along the path.
     rock.style.setProperty('--ang', `${Math.atan2(y0 - y1, x0 - x1).toFixed(3)}rad`);
   };
@@ -233,6 +236,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
       // The big one is still in the sky: it cracks, jumps back up and brings its next problem.
       const cracked = wasBoss && bossHp > 0 && !ends;
       if (!cracked) blasted++;
+      rockArt.style.opacity = '';
       const shoot = (): void => {
         sfx.dash();
         breathe();
@@ -342,7 +346,7 @@ export const meteorDefense = (src: string, back: () => void) => (root: HTMLEleme
     const title = masteredNow ? 'Skill mastered! ⭐' : shields > 0 ? 'Nest defended!' : 'The shield needs a rest';
     const lit = lightChapters(p);
     if (lit.length) persist();
-    drillResult(root, p, 'math', { lit, title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(src, back)), levels: back, praise: praiseLine(tally), tile: { icon: '☄️', value: String(waveScore), label: 'Score' } });
+    drillResult(root, p, 'math', { lit, title: `${title}${newBest ? ' New best!' : ''}`, firstTry: right, total: answered, reward, again: () => go(meteorDefense(src, back)), levels: back, praise: praiseLine(tally), tile: { icon: '☄️', value: String(waveScore), label: 'Points' } });
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {

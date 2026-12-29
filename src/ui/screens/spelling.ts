@@ -455,7 +455,7 @@ export const testScreen = (root: HTMLElement): (() => void) => {
       }),
     );
     const over = !!st.test?.day && st.test.day < today();
-    ready.textContent = !words.length ? 'Type this week’s words. Space adds each one.' : over ? 'Test done? Start a new one.' : `${testReady(st)} of ${words.length} ready`;
+    ready.textContent = !words.length ? 'Type this week’s words. Space adds each one.' : over ? 'Test done? Start a new one.' : words.some((w) => st.log[w]) ? `${testReady(st)} of ${words.length} spelled right` : `${words.length} ${words.length === 1 ? 'word' : 'words'} added`;
     practice.hidden = !words.length;
     fresh.hidden = !words.length;
     // The next seven days, school days only; tap the picked one again to clear it.

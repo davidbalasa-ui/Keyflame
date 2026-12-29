@@ -13,8 +13,9 @@ export const GEOMETRY: MathSkill[] = [
       const deg = int(r, 35, 145);
       const ask = pick(r, ['corresponding', 'alternate', 'same-side', 'vertical'] as const);
       const v = ask === 'same-side' ? 180 - deg : deg;
-      const why = ask === 'same-side' ? 'Same-side interior angles add to 180°.' : `${ask[0].toUpperCase() + ask.slice(1)} angles are equal.`;
-      return { text: `Two parallel lines are crossed by a third line. One angle is ${deg}°. What is the marked ${ask === 'same-side' ? 'same-side interior' : ask} angle, in degrees?`, visual: { kind: 'parallel', deg, ask }, answer: { kind: 'num', value: v }, steps: [why, `${v}`] };
+      const name = ask === 'same-side' || ask === 'alternate' ? `${ask} interior` : ask;
+      const why = `${name[0].toUpperCase() + name.slice(1)} angles ${ask === 'same-side' ? 'add to 180°' : 'are equal'}.`;
+      return { text: `Two parallel lines are crossed by a third line. One angle is ${deg}°. What is the marked ${name} angle, in degrees?`, visual: { kind: 'parallel', deg, ask }, answer: { kind: 'num', value: v }, steps: [why, `${v}`] };
     },
   },
   {
