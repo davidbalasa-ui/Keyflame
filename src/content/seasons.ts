@@ -215,7 +215,7 @@ export function challengeText(kind: ChallengeKind, goal: number): string {
   switch (kind) {
     case 'races': return `Finish ${n('race', 'races')}`;
     case 'wins': return `Win ${n('race', 'races')}`;
-    case 'clean': return `Finish ${n('race', 'races')} with 98% accuracy`;
+    case 'clean': return `Finish ${n('race', 'races')} with 95% correct`;
     case 'perfect': return goal === 1 ? 'Finish a race with no mistakes' : `Finish ${n('race', 'races')} with no mistakes`;
     case 'keys': return `Type ${n('correct key', 'correct keys')}`;
     case 'days': return `Play on ${n('different day', 'different days')}`;
