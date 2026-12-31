@@ -199,10 +199,17 @@ function perkChip(text: string): { chip: HTMLElement; full: HTMLElement; close: 
   return { chip, full, close };
 }
 
-/** Results buttons beyond the main three sit behind one "More" chip. */
+/**
+ * Results buttons beyond the main three. One or two show as they are (a "More" chip beside
+ * "+2 rewards" read as two of the same button); three sit behind one "More" chip.
+ */
 function moreChips(extras: Array<HTMLElement | null>): HTMLElement[] {
   const rest = extras.filter((e): e is HTMLElement => !!e);
   if (!rest.length) return [];
+  if (rest.length <= 2) {
+    rest.forEach((b) => b.classList.add('fin-chip'));
+    return rest;
+  }
   const more = button('More', () => {
     rest.forEach((b) => b.classList.add('fin-chip'));
     more.replaceWith(...rest);
