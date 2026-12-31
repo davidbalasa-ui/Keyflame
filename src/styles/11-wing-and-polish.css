@@ -155,6 +155,8 @@ body.reduced-motion .tap-hand, body.reduced-motion .ready-ring, body.reduced-mot
 .lr-card strong { font-size: 1.15rem; overflow-wrap: anywhere; }
 .lr-card small { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
 .lr-hint { margin: 2px 0 12px; }
+.lr-stats { margin: -4px 0 10px; color: var(--muted); font-weight: 700; }
+.lr-more { align-self: center; }
 
 /* The middle tab says Nest, like the other tabs say what they are. */
 .tab-mid { display: flex; flex-direction: column; align-items: center; justify-self: center; margin-top: -30px; }

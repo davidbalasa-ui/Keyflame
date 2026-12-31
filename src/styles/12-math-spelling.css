@@ -7,6 +7,8 @@
   border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.28); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
 }
 .mode-chip:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+.mode-chip .chip-in { display: inline-flex; align-items: center; gap: 6px; }
+.mode-chip .kf-icon { width: 1.3em; height: 1.3em; }
 .chip-math { background: linear-gradient(180deg, #38d9a9, #0ca678); border-color: #96f2d7; }
 .chip-spell { background: linear-gradient(180deg, #da77f2, #ae3ec9); border-color: #eebefa; }
 @media (max-height: 500px) and (min-aspect-ratio: 3 / 2) {

@@ -287,8 +287,11 @@ export function celebration(info: CelebrationInfo): HTMLElement {
 
   // On short screens the sticky Home/Nest/Race again bar can sit over the last rewards:
   // scroll just enough that a reward shows above the bar.
-  const showAboveBar = (el: Element): void => {
-    const gap = el.getBoundingClientRect().bottom + actions.offsetHeight + 8 - overlay.getBoundingClientRect().bottom;
+  // keepBanner: the automatic scroll at the end never pushes the place banner off the top,
+  // so a phone still shows "1st Place!" (the kid can scroll for the rest).
+  const showAboveBar = (el: Element, keepBanner = false): void => {
+    let gap = el.getBoundingClientRect().bottom + actions.offsetHeight + 8 - overlay.getBoundingClientRect().bottom;
+    if (keepBanner) gap = Math.min(gap, banner.getBoundingClientRect().top - overlay.getBoundingClientRect().top - 8);
     if (gap > 0) overlay.scrollBy({ top: gap, behavior: calm ? 'auto' : 'smooth' });
   };
 
@@ -302,7 +305,7 @@ export function celebration(info: CelebrationInfo): HTMLElement {
     for (const c of cards) if (typeof c.reward.value === 'number') c.valueEl.textContent = `${c.reward.prefix ?? '+'}${c.reward.value}`;
     const last = moreBtn?.isConnected ? moreBtn : shownCards[shownCards.length - 1]?.card;
     requestAnimationFrame(() => {
-      if (last) showAboveBar(last);
+      if (last) showAboveBar(last, true);
       peekFact();
     });
   };
@@ -347,7 +350,7 @@ export function celebration(info: CelebrationInfo): HTMLElement {
     shownCards.forEach((c, i) => {
       later(1100 + i * 380, () => {
         c.card.classList.add('in');
-        showAboveBar(c.card);
+        showAboveBar(c.card, true);
         sfx.coin();
         burst(c.card, 16);
         if (typeof c.reward.value === 'number') {

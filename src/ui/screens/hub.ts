@@ -20,7 +20,7 @@ import { wing } from './wing';
 import { offerKeepOnHome, openRiders } from './riders';
 import { riderLabel } from '../../game/wing';
 import { mathHome, spellingHome } from '../lazyScreens';
-import { DRAGON_ICON, EGG_ICON, EMBER_ICON } from '../../game/art/icons';
+import { DRAGON_ICON, EGG_ICON, EMBER_ICON, MATH_ICON, SPELL_ICON } from '../../game/art/icons';
 import { greetingFor } from '../../game/greeting';
 import { seasonAt } from '../../content/seasons';
 import { happyFor, petButton } from '../dragonPet';
@@ -206,8 +206,8 @@ export const hub = (root: HTMLElement): (() => void) => {
       h(
         'div',
         { class: 'mode-chips' },
-        button(h('span', {}, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), () => (sfx.click(), go(mathHome)), 'mode-chip chip-math'),
-        button(h('span', {}, h('span', { 'aria-hidden': 'true' }, '🔤 '), 'Spelling'), () => (sfx.click(), go(spellingHome)), 'mode-chip chip-spell'),
+        button(h('span', { class: 'chip-in' }, icon(MATH_ICON), 'Math'), () => (sfx.click(), go(mathHome)), 'mode-chip chip-math'),
+        button(h('span', { class: 'chip-in' }, icon(SPELL_ICON), 'Spelling'), () => (sfx.click(), go(spellingHome)), 'mode-chip chip-spell'),
       ),
     ),
   );

@@ -34,3 +34,32 @@ export const BOOK_ICON = wrap(
     '<path d="M2.6 16 C6 15.2 9.6 15.6 12 17.4 C14.4 15.6 18 15.2 21.4 16 L21.4 18.6 C18 17.8 14.4 18.2 12 20 C9.6 18.2 6 17.8 2.6 18.6Z" fill="#e8c98a"/>' +
     '<path d="M5.2 8.6 C6.8 8.4 8.4 8.6 9.8 9.2 M5.2 11.6 C6.8 11.4 8.4 11.6 9.8 12.2 M14.2 9.2 C15.6 8.6 17.2 8.4 18.8 8.6 M14.2 12.2 C15.6 11.6 17.2 11.4 18.8 11.6" stroke="#ff922b" stroke-width="1.3" fill="none" stroke-linecap="round"/>',
 );
+
+/** A chalk slate with a plus and a times: Math. */
+export const MATH_ICON = wrap(
+  '<rect x="2.4" y="3.6" width="19.2" height="16.8" rx="3" fill="#c98a4b" stroke="#3a1d05" stroke-width="1.7"/>' +
+    '<rect x="5" y="6.2" width="14" height="11.6" rx="1.6" fill="#2b7a62"/>' +
+    '<path d="M8.6 9 L8.6 14 M6.1 11.5 L11.1 11.5 M13.8 9.6 L17.4 13.4 M17.4 9.6 L13.8 13.4" stroke="#fff9db" stroke-width="1.7" stroke-linecap="round"/>',
+);
+
+/** A rune stone with a glowing letter: Spelling. */
+export const SPELL_ICON = wrap(
+  '<path d="M6 3.4 C9.4 1.8 15 1.8 18.4 3.6 C21 5 21.4 9 21 13 C20.6 17.6 18.6 21.4 12.2 21.6 C6 21.8 3.4 18.4 3 13.4 C2.6 8.8 3.4 4.6 6 3.4Z" fill="#8f86b8" stroke="#2a2045" stroke-width="1.7" stroke-linejoin="round"/>' +
+    '<path d="M4.4 15.6 C6 19.4 9 20.4 12.2 20.4 C16.4 20.4 18.8 18.6 19.8 15 C17.6 17.8 15.2 18.6 12 18.6 C8.8 18.6 6.4 17.6 4.4 15.6Z" fill="#6b6294"/>' +
+    '<path d="M8.4 16 L12 6.4 L15.6 16 M9.8 12.6 L14.2 12.6" stroke="#ffe066" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+);
+
+/** A cracked-open egg with a little dragon peeking out: Hatch. */
+export const HATCH_ICON = wrap(
+  '<path d="M7.6 9.6 C6.6 5.6 9 2.6 12.4 2.8 C15.8 3 17.6 6 16.4 9.4Z" fill="#ff6b3d" stroke="#3a1d05" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<ellipse cx="10.6" cy="6.4" rx="1.3" ry="1.5" fill="#fffdf6"/><ellipse cx="14.2" cy="6.4" rx="1.3" ry="1.5" fill="#fffdf6"/><circle cx="10.9" cy="6.7" r="0.7" fill="#120c22"/><circle cx="14.5" cy="6.7" r="0.7" fill="#120c22"/>' +
+    '<path d="M4.4 12 L7 9.4 L9.4 11.6 L12 9 L14.6 11.6 L17 9.4 L19.6 12 C19.8 18.4 16.4 22 12 22 C7.6 22 4.2 18.4 4.4 12Z" fill="#fff3d6" stroke="#5c3a12" stroke-width="1.7" stroke-linejoin="round"/>' +
+    '<circle cx="9" cy="16" r="1.4" fill="#ff922b"/><circle cx="14.8" cy="17.6" r="1.6" fill="#ff922b"/>',
+);
+
+/** A little house: Home. */
+export const HOME_ICON = wrap(
+  '<path d="M5 11 L5 20.4 L19 20.4 L19 11" fill="#fff3d6" stroke="#3a1d05" stroke-width="1.7" stroke-linejoin="round"/>' +
+    '<path d="M2.4 12.2 L12 3.4 L21.6 12.2" fill="#ff6b3d" stroke="#3a1d05" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' +
+    '<rect x="10" y="14" width="4" height="6.4" rx="1" fill="#c98a4b" stroke="#3a1d05" stroke-width="1.2"/>',
+);

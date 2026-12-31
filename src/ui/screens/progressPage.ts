@@ -116,7 +116,10 @@ export const progressPage = (root: HTMLElement): (() => void) => {
         stat(String(Math.max(best.keyboardWpm, best.touchWpm)), 'Top speed', 'WPM'),
         stat(acc === null ? '–' : pct(acc), 'Accuracy', 'Last 10'),
         stat(`${lessons.passed}/${lessons.total}`, 'Lessons'),
-        stat(String(best.streak), 'Day streak', best.bestStreak > best.streak ? `Best ${best.bestStreak}` : ''),
+        // No streak right now: count the days played instead of showing a big 0.
+        best.streak > 0
+          ? stat(String(best.streak), 'Day streak', best.bestStreak > best.streak ? `Best ${best.bestStreak}` : '')
+          : stat(String(p.totals.playDays ?? 0), 'Days played', best.bestStreak > 1 ? `Best streak ${best.bestStreak}` : ''),
         stat(String(p.totals.races), 'Races', best.wins ? `${best.wins} ${best.wins === 1 ? 'win' : 'wins'}` : ''),
         stat(String(Math.round(p.totals.minutes)), 'Minutes'),
       ),

@@ -18,7 +18,8 @@ import { createTypingView } from '../typingView';
 import { createLessonFlight } from '../lessonFlight';
 import { eggMeter } from '../eggMeter';
 import { seasonAt } from '../../content/seasons';
-import { hub, refreshEmbers, topBar } from './hub';
+import { hub, icon, refreshEmbers, topBar } from './hub';
+import { EGG_ICON, EMBER_ICON, HATCH_ICON } from '../../game/art/icons';
 import { CHALLENGE_EMBERS } from '../../game/seasons';
 import { countPlay } from '../usage';
 
@@ -160,6 +161,30 @@ function missedKeys(stats: KeyStats, known: Set<string>): string[] {
     .map(([k]) => k);
 }
 
+/**
+ * Result cards, like the race results: the embers card, then the two biggest other rewards
+ * (an egg first). Anything else waits behind one "+N more" button, so nothing is lost and the
+ * card stays short. Rank: bigger shows first.
+ */
+function foldRewards(items: Array<{ el: HTMLElement; rank: number } | null>): HTMLElement {
+  const list = items.filter((x): x is { el: HTMLElement; rank: number } => !!x);
+  const box = h('div', { class: 'lr-cards' });
+  if (list.length <= 3) {
+    box.append(...list.map((x) => x.el));
+    return box;
+  }
+  const keep = new Set([list[0], ...list.slice(1).sort((a, b) => b.rank - a.rank).slice(0, 2)]);
+  const folded = list.filter((x) => !keep.has(x));
+  box.append(...list.filter((x) => keep.has(x)).map((x) => x.el));
+  const more = button(`+${folded.length} more`, () => more.replaceWith(...folded.map((x) => x.el)), 'btn ghost small lr-more');
+  box.append(more);
+  return box;
+}
+
+/** Correct and WPM as one short line under the stars (the race shows these on its dial). */
+const statLine = (accuracy: number, wpm: number | null): HTMLElement =>
+  h('p', { class: 'lr-stats' }, `${pct(accuracy)} correct`, wpm === null ? null : ` · ${Math.round(wpm)} WPM`);
+
 function showResult(root: HTMLElement, lesson: Lesson, wpm: number | null, accuracy: number, stars: number, embers: number, newEgg: string | null, eggReady: boolean, fresh: Achievement[] = [], seasonDone: string[] = [], better: Improvement[] = [], missed: string[] = []): void {
   const idx = LESSONS.indexOf(lesson);
   const next = LESSONS[idx + 1];
@@ -167,18 +192,16 @@ function showResult(root: HTMLElement, lesson: Lesson, wpm: number | null, accur
   // Picture cards instead of sentences: one card per thing earned.
   const card = (icon: Child, value: string, label: string, cls = ''): HTMLElement =>
     h('div', { class: `lr-card ${cls}` }, h('span', { class: 'lr-icon', 'aria-hidden': 'true' }, icon), h('strong', {}, value), h('small', {}, label));
-  const cards = [
-    card('🔥', `+${embers}`, 'Embers'),
-    card('🎯', pct(accuracy), 'Correct'),
-    wpm === null ? null : card('⚡', String(Math.round(wpm)), 'WPM'),
-    newEgg ? card('🥚', 'New egg!', newEgg, 'gold') : null,
-    eggReady ? card('🐣', 'Ready!', 'Egg can hatch', 'gold') : eggLeft > 0 ? card('🥚', String(eggLeft), 'Keys to hatch') : null,
+  const cards = foldRewards([
+    { el: card(icon(EMBER_ICON), `+${embers}`, 'Embers'), rank: 100 },
+    newEgg ? { el: card(icon(EGG_ICON), 'New egg!', newEgg, 'gold'), rank: 90 } : null,
+    eggReady ? { el: card(icon(HATCH_ICON), 'Ready!', 'Egg can hatch', 'gold'), rank: 80 } : eggLeft > 0 ? { el: card(icon(EGG_ICON), String(eggLeft), 'Keys to hatch'), rank: 70 } : null,
+    fresh.length === 1 ? { el: card(svg(medalSvg(fresh[0].medal, fresh[0].icon), 'ach-mini'), `“${fresh[0].title}”`, 'New title', 'gold'), rank: 60 } : null,
+    fresh.length > 1 ? { el: card(svg(medalSvg(fresh[0].medal, fresh[0].icon), 'ach-mini'), `+${fresh.length}`, 'Achievements', 'gold'), rank: 60 } : null,
+    ...seasonDone.map((t) => ({ el: card('🌟', `+${CHALLENGE_EMBERS}`, t, 'gold'), rank: 50 })),
     // A key mastered from earlier typing, not one this lesson teaches, says so.
-    ...better.map((b) => card(svg(improvementArt(b), 'lr-art'), `+${b.embers}`, b.key && !lesson.keys.includes(b.key) ? `Bonus: ${improvementTitle(b)}` : improvementTitle(b), 'gold')),
-    ...seasonDone.map((t) => card('🌟', `+${CHALLENGE_EMBERS}`, t, 'gold')),
-    fresh.length === 1 ? card(svg(medalSvg(fresh[0].medal, fresh[0].icon), 'ach-mini'), `“${fresh[0].title}”`, 'New title', 'gold') : null,
-    fresh.length > 1 ? card(svg(medalSvg(fresh[0].medal, fresh[0].icon), 'ach-mini'), `+${fresh.length}`, 'Achievements', 'gold') : null,
-  ];
+    ...better.map((b) => ({ el: card(svg(improvementArt(b), 'lr-art'), `+${b.embers}`, b.key && !lesson.keys.includes(b.key) ? `Bonus: ${improvementTitle(b)}` : improvementTitle(b), 'gold'), rank: 40 })),
+  ]);
   // One short line on how to get the next star, only when there is one to get.
   const hint =
     stars === 0
@@ -211,7 +234,8 @@ function showResult(root: HTMLElement, lesson: Lesson, wpm: number | null, accur
       { class: 'modal lesson-result' },
       h('h2', {}, stars > 0 ? 'Lesson passed!' : 'Almost there'),
       h('p', { class: 'big-stars' }, starText(stars)),
-      h('div', { class: 'lr-cards' }, ...cards),
+      statLine(accuracy, wpm),
+      cards,
       hint ? h('p', { class: 'fine lr-hint' }, hint) : null,
       finishBar(
         primary,
@@ -478,16 +502,13 @@ export function playChallenge(c: Challenge) {
               { class: 'modal lesson-result' },
               h('h2', {}, stars > 0 ? 'Challenge done!' : 'Almost there'),
               h('p', { class: 'big-stars' }, starText(stars)),
-              h(
-                'div',
-                { class: 'lr-cards' },
-                card('🔥', `+${reward.embers}`, 'Embers'),
-                card('🎯', pct(sum.accuracy), 'Correct'),
-                relaxed ? null : card('⚡', String(Math.round(sum.wpm)), 'WPM'),
-                reward.newEgg ? card('🥚', 'New egg!', TRIBES[reward.newEgg].name, 'gold') : null,
-                ...better.map((b) => card(svg(improvementArt(b), 'lr-art'), `+${b.embers}`, improvementTitle(b), 'gold')),
-                fresh.length ? card(svg(medalSvg(fresh[0].medal, fresh[0].icon), 'ach-mini'), `+${fresh.length}`, 'Achievements', 'gold') : null,
-              ),
+              statLine(sum.accuracy, relaxed ? null : sum.wpm),
+              foldRewards([
+                { el: card(icon(EMBER_ICON), `+${reward.embers}`, 'Embers'), rank: 100 },
+                reward.newEgg ? { el: card(icon(EGG_ICON), 'New egg!', TRIBES[reward.newEgg].name, 'gold'), rank: 90 } : null,
+                fresh.length ? { el: card(svg(medalSvg(fresh[0].medal, fresh[0].icon), 'ach-mini'), `+${fresh.length}`, 'Achievements', 'gold'), rank: 60 } : null,
+                ...better.map((b) => ({ el: card(svg(improvementArt(b), 'lr-art'), `+${b.embers}`, improvementTitle(b), 'gold'), rank: 40 })),
+              ]),
               stars === 0 ? h('p', { class: 'fine lr-hint' }, 'Get 90% correct to pass. Go slow!') : null,
               finishBar(primary, [stars > 0 ? button('↻ Try again', () => go(playChallenge(c)), 'btn ghost small') : null, next || stars === 0 ? button('📚 Lessons', () => go(lessons), 'btn ghost small') : null], { nestGlow: !!reward.newEgg }),
             ),
