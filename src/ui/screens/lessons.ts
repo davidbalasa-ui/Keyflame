@@ -19,7 +19,7 @@ import { createLessonFlight } from '../lessonFlight';
 import { eggMeter } from '../eggMeter';
 import { seasonAt } from '../../content/seasons';
 import { hub, icon, refreshEmbers, topBar } from './hub';
-import { EGG_ICON, EMBER_ICON, HATCH_ICON } from '../../game/art/icons';
+import { EGG_ICON, EMBER_ICON, HATCH_ICON, PACK_ICONS } from '../../game/art/icons';
 import { CHALLENGE_EMBERS } from '../../game/seasons';
 import { countPlay } from '../usage';
 
@@ -435,7 +435,7 @@ function challengeSection(): HTMLElement {
         h(
           'div',
           { class: 'pack-card' },
-          h('div', { class: 'pack-head' }, h('span', { class: 'pack-icon', 'aria-hidden': 'true' }, pack.icon), h('strong', {}, pack.title)),
+          h('div', { class: 'pack-head' }, (PACK_ICONS[pack.id] ? icon(PACK_ICONS[pack.id], 'pack-icon') : h('span', { class: 'pack-icon', 'aria-hidden': 'true' }, pack.icon)), h('strong', {}, pack.title)),
           h(
             'div',
             { class: 'pack-levels' },
@@ -524,7 +524,7 @@ export function playChallenge(c: Challenge) {
     tick();
     root.append(
       topBar(() => go(lessons), 'Lessons'),
-      h('main', { class: 'play-lesson' }, h('h1', {}, `${pack.icon} ${pack.title}`, h('span', { class: 'warm-tag' }, levelName(c.level))), flight.el, stats, view.el),
+      h('main', { class: 'play-lesson' }, h('h1', {}, PACK_ICONS[pack.id] ? icon(PACK_ICONS[pack.id]) : `${pack.icon}`, ` ${pack.title}`, h('span', { class: 'warm-tag' }, levelName(c.level))), flight.el, stats, view.el),
     );
     view.focus();
     return () => {

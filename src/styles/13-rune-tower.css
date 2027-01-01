@@ -136,6 +136,7 @@ body.theme-rune .spell-reveal { color: #99e9f2; }
 .rt-list-btn { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 6px 8px; font-size: 1rem; }
 .rt-list-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; line-height: 1.2; }
 .rt-list-in .rt-count { margin: 0; color: #fff; white-space: nowrap; }
+.rt-list-label { display: inline-flex; align-items: center; gap: 6px; }
 .rt-test-btn { background: linear-gradient(180deg, #9775fa, #6741d9); color: #fff; box-shadow: 0 4px 0 #3b1f9e; }
 .rt-class-btn { background: linear-gradient(180deg, #99e9f2, #3bc9db); color: #082a33; border-color: #e3fafc; box-shadow: 0 4px 0 #0c6f7d; }
 
@@ -177,6 +178,7 @@ body.theme-rune .spell-reveal { color: #99e9f2; }
 .rt-card.rt-intro { flex-direction: column; gap: 8px; }
 .art svg.intro-rune { width: 34px; height: 42px; color: #c5f6fa; filter: drop-shadow(0 0 6px #66d9e8); margin: 0 auto; }
 .intro-icon { font-size: 2rem; }
+.kf-icon.intro-icon { width: 2.2rem; height: 2.2rem; }
 .rt-intro-title { font-size: 1.4rem; }
 .rt-tip { margin: 0; max-width: 34ch; font-size: 1.1rem; line-height: 1.35; color: #e3fafc; }
 .rt-start { min-width: 160px; min-height: 52px; font-size: 1.2rem; }

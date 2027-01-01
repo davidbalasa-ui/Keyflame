@@ -23,7 +23,8 @@ import { sfx } from '../sound';
 import { powerArt, powerDragon, runeCarveSvg, runeSvg, waitingEgg } from '../spellFx';
 import { petButton } from '../dragonPet';
 import { dragonSvg, stageFor } from '../../game/dragons';
-import { hub, refreshEmbers, topBar } from './hub';
+import { hub, icon, refreshEmbers, topBar } from './hub';
+import { PENCIL_ICON, SCROLL_ICON } from '../../game/art/icons';
 
 export { canSpeak, sayWord } from '../speech';
 import { canSpeak, sayWord, speak as speak2, speechSilent, warmVoice } from '../speech';
@@ -267,14 +268,14 @@ export const spellingHome = (root: HTMLElement): (() => void) => {
 
   // The word lists share one row right under Go: the wing's list, My test and My tricky words.
   // The wing's list refreshes from the wing in the background.
-  const listBtn = (icon: string, label: string, count: string, cls: string, act: () => void): HTMLButtonElement =>
-    button(h('span', { class: 'rt-list-in' }, h('span', {}, `${icon} ${label}`), count ? h('small', { class: 'rt-count' }, count) : null), () => (sfx.click(), act()), `btn rt-list-btn ${cls}`);
+  const listBtn = (art: string, label: string, count: string, cls: string, act: () => void): HTMLButtonElement =>
+    button(h('span', { class: 'rt-list-in' }, h('span', { class: 'rt-list-label' }, icon(art), label), count ? h('small', { class: 'rt-count' }, count) : null), () => (sfx.click(), act()), `btn rt-list-btn ${cls}`);
   const testWords = st.test?.words.length ?? 0;
   const testDay = testWords && st.test?.day && st.test.day >= today() ? dayName(st.test.day) : '';
-  const testBtn = listBtn('📝', !testDay ? 'My test' : st.test?.day === today() ? 'Test today' : `${testDay.slice(0, 3)} test`, testWords ? `${testReady(st)}/${testWords}` : '+', 'rt-test-btn', () => go(testScreen));
-  testBtn.setAttribute('aria-label', testWords ? `${testBtn.textContent}, my test words ready` : '📝 My test +, add your words');
-  const trickyBtn = listBtn('📜', 'Tricky', String(st.tricky?.length ?? 0), 'ghost rt-tricky-btn', () => go(trickyScreen));
-  trickyBtn.setAttribute('aria-label', `📜 Tricky ${st.tricky?.length ?? 0}, words to practice`);
+  const testBtn = listBtn(PENCIL_ICON, !testDay ? 'My test' : st.test?.day === today() ? 'Test today' : `${testDay.slice(0, 3)} test`, testWords ? `${testReady(st)}/${testWords}` : '+', 'rt-test-btn', () => go(testScreen));
+  testBtn.setAttribute('aria-label', testWords ? `${testBtn.textContent}, my test words ready` : 'My test +, add your words');
+  const trickyBtn = listBtn(SCROLL_ICON, 'Tricky', String(st.tricky?.length ?? 0), 'ghost rt-tricky-btn', () => go(trickyScreen));
+  trickyBtn.setAttribute('aria-label', `Tricky ${st.tricky?.length ?? 0}, words to practice`);
   const lists = h('div', { class: 'rt-lists' });
   const drawClass = (): void => {
     lists.replaceChildren(
@@ -384,7 +385,7 @@ export const trickyScreen = (root: HTMLElement): (() => void) => {
     add();
   });
   draw();
-  root.append(topBar(() => go(spellingHome), 'Tower'), h('main', { class: 'drill-home rt-tricky' }, h('h1', { class: 'drill-title' }, '📜 My tricky words'), practice, list, form, msg));
+  root.append(topBar(() => go(spellingHome), 'Tower'), h('main', { class: 'drill-home rt-tricky' }, h('h1', { class: 'drill-title' }, icon(SCROLL_ICON), ' My tricky words'), practice, list, form, msg));
   return () => document.body.classList.remove(...THEME);
 };
 
@@ -538,7 +539,7 @@ export const testScreen = (root: HTMLElement): (() => void) => {
     input.focus();
   }, 'btn ghost small rt-new-test');
   draw();
-  root.append(topBar(() => go(spellingHome), 'Tower'), h('main', { class: 'drill-home rt-tricky rt-test' }, h('h1', { class: 'drill-title' }, '📝 My test'), form, msg, ready, chips, days, h('div', { class: 'rt-test-go' }, practice, fresh)));
+  root.append(topBar(() => go(spellingHome), 'Tower'), h('main', { class: 'drill-home rt-tricky rt-test' }, h('h1', { class: 'drill-title' }, icon(PENCIL_ICON), ' My test'), form, msg, ready, chips, days, h('div', { class: 'rt-test-go' }, practice, fresh)));
   if (!st.test?.words.length) input.focus();
   return () => {
     // A last word typed but not added still counts.
@@ -974,7 +975,7 @@ export const towerRound = (src: Source) => (root: HTMLElement): (() => void) => 
   if (d) card.style.setProperty('--hit', boltOf(d).colors[0]);
   card.classList.add('rt-intro');
   card.append(
-    from.rune ? svg(runeSvg(from.rune, 'rune intro-rune'), '') : h('span', { class: 'intro-icon', 'aria-hidden': 'true' }, '📜'),
+    from.rune ? svg(runeSvg(from.rune, 'rune intro-rune'), '') : icon(SCROLL_ICON, 'intro-icon'),
     h('strong', { class: 'rt-intro-title' }, from.label),
     h('p', { class: 'rt-tip' }, from.tip),
     from.due && from.rune ? h('small', { class: 'rt-ready' }, `🧠 ${from.due} ready ${from.due === 1 ? 'word' : 'words'} first`) : '',

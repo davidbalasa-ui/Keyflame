@@ -82,9 +82,13 @@
 .celebrate.calm, .celebrate.calm * { animation: none !important; transition: none !important; }
 
 @media (max-width: 600px) {
-  .cel-rewards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .cel-reward { padding: 8px 6px; border-radius: 14px; }
-  .cel-reward-art { width: 44px; height: 44px; }
+  /* Three small cards in one row (the "+N rewards" button gets its own row below), so the
+     cards sit above the button bar instead of under its chips. */
+  .cel-rewards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .cel-rewards .cel-more { grid-column: 1 / -1; min-height: 40px; }
+  .cel-reward { padding: 6px 4px; border-radius: 14px; }
+  .cel-reward-art { width: 38px; height: 38px; }
+  .cel-reward-note { font-size: 0.72rem; }
   .cel-value { font-size: 1.35rem; }
   .cel-value.text { font-size: 1.05rem; }
   .cel-reward-title { font-size: 0.9rem; }
