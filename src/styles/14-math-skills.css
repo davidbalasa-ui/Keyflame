@@ -628,3 +628,17 @@ body.reduced-motion .mp-pad-host > * { animation: none; }
   body.theme-math.drill-fit .top-bar :is(.rank, .bar, .rider-title) { display: none; }
 }
 .mp-card:focus { outline: none; } .mp-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* Math home: one column on phones; on a wide screen the dragon and big buttons sit beside the skills. */
+.mh-hero { display: none; }
+@media (min-width: 900px) and (min-aspect-ratio: 5 / 4) {
+  .drill-home.math-home { max-width: 1180px; display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 0 28px; align-items: start; text-align: center; }
+  .math-home .mh-side { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .math-home .mh-hero { display: block; margin: 4px 0 12px; padding: 14px; border-radius: 20px; background: radial-gradient(ellipse at 50% 70%, rgba(81, 207, 102, 0.18), transparent 70%); }
+  .math-home .mh-hero .growth-meter { flex-direction: column; max-width: none; gap: 10px; }
+  .math-home .mh-hero .gm-dragon { width: 190px; }
+  .math-home .mh-hero .gm-egg { width: 90px; }
+  .math-home .mh-hero .gm-bar { flex: none; width: 80%; }
+  .math-home .mh-main { min-width: 0; padding-top: 6px; }
+  .math-home .grade-tabs { max-width: none; }
+}

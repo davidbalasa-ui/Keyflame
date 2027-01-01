@@ -28,7 +28,8 @@ import { QUEST_LIT, questCtx, questFor, type Chapter } from '../../game/questMap
 import { freshDue } from '../mathFeed';
 import { goalProgress, goalStatus, kidDayLabel, kidOrder } from '../../game/goals';
 import type { DrillProgress } from '../../save/store';
-import { hub, refreshEmbers, topBar } from './hub';
+import { hub, icon, refreshEmbers, topBar } from './hub';
+import { MATH_ICON } from '../../game/art/icons';
 
 type TabId = 'class' | 'facts' | GradeId;
 /** The tabs across the top of Math: what the wing assigned (if anything), Spark facts, then every grade. */
@@ -274,7 +275,14 @@ export const mathHome = (root: HTMLElement): (() => void) => {
   const start = (): TabId => (st.assigned && st.grade !== 'facts' && !GRADES.some((g) => g.id === st.grade) ? 'class' : ((st.grade as TabId | undefined) ?? 'facts'));
   root.append(
     topBar(() => go(hub), 'Home'),
-    h('main', { class: 'drill-home math-home' }, h('h1', { class: 'drill-title' }, h('span', { 'aria-hidden': 'true' }, '🔢 '), 'Math'), justPlayButton(), checkInButton(), freshButton(), tabRow, body),
+    // Two columns on a wide screen (iPad sideways): the dragon and the big buttons on the left,
+    // grades and skills on the right. A phone stacks them as before (the dragon stays hidden there).
+    h(
+      'main',
+      { class: 'drill-home math-home' },
+      h('div', { class: 'mh-side' }, h('h1', { class: 'drill-title' }, icon(MATH_ICON), ' Math'), h('div', { class: 'mh-hero' }, growthMeter(p, 'math').el), justPlayButton(), checkInButton(), freshButton()),
+      h('div', { class: 'mh-main' }, tabRow, body),
+    ),
   );
   drawTabs();
   show(start());

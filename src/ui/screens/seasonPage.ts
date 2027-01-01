@@ -8,7 +8,8 @@ import { CHALLENGE_EMBERS, SEASON_COLOR_CHANCE, seasonChallenges, seasonPalette,
 import { go, profile } from '../app';
 import { button, h, pct, svg } from '../dom';
 import { sfx } from '../sound';
-import { hub, topBar } from './hub';
+import { hub, icon, topBar } from './hub';
+import { EGG_ICON } from '../../game/art/icons';
 import { withTabs } from '../tabBar';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -84,13 +85,19 @@ export const seasonPage = (root: HTMLElement): (() => void) => {
     parts.push(
       hero(s, `${monthOf(s)} season`, s.name, [
         h('p', {}, s.idea),
-        h('p', { class: 'fine' }, `Eggs that hatch this month may come out ${s.color.name}. Every race flies under the ${s.name} sky.`),
+        // Two picture chips instead of a sentence: this month's egg color and the new race sky.
+        h(
+          'div',
+          { class: 'season-perks' },
+          h('span', { class: 'season-perk', 'aria-label': `Eggs may hatch ${s.color.name}` }, icon(EGG_ICON), `${s.color.name} eggs`),
+          h('span', { class: 'season-perk', 'aria-label': `Every race flies under the ${s.name} sky` }, h('span', { class: 'season-sky-dot', 'aria-hidden': 'true' }), 'New race sky'),
+        ),
         h(
           'ul',
           { class: 'season-challenges' },
-          ...challenges.map((c) => h('li', { class: c.done ? 'done' : '' }, h('span', {}, `${c.done ? '✓' : '○'} ${c.text}`), h('span', { class: 'bar' }, h('span', { style: `width:${pct(c.value / c.goal)}` })), h('small', { class: 'fine' }, c.done ? `Done · +${CHALLENGE_EMBERS} embers` : `${c.value.toLocaleString('en-US')} / ${c.goal.toLocaleString('en-US')}`))),
+          ...challenges.map((c) => h('li', { class: c.done ? 'done' : '' }, h('span', { class: 'sc-text' }, h('span', { class: `sc-check${c.done ? ' on' : ''}`, 'aria-hidden': 'true' }, c.done ? '✓' : ''), c.text), h('span', { class: 'bar' }, h('span', { style: `width:${pct(c.value / c.goal)}` })), h('small', { class: 'fine' }, c.done ? `Done · +${CHALLENGE_EMBERS} embers` : `${c.value.toLocaleString('en-US')} / ${c.goal.toLocaleString('en-US')}`))),
         ),
-        h('small', { class: 'fine' }, done === challenges.length ? `All done! You earned the title “${s.title}”.` : `Finish all ${challenges.length} for the title “${s.title}”.`),
+        h('small', { class: 'fine' }, done === challenges.length ? `All done! Title “${s.title}”` : `All ${challenges.length} = title “${s.title}”`),
       ]),
       next ? h('section', { class: 'season-how' }, h('h2', {}, 'Next month'), h('div', { class: 'season-cards' }, seasonCard(next, `${monthOf(next)} · ${next.color.name} dragons`))) : null,
       past.length ? h('section', { class: 'season-how' }, h('h2', {}, 'Seasons you finished'), h('div', { class: 'season-cards' }, ...past.map((x) => seasonCard(x, `Title “${x.title}”`)))) : null,

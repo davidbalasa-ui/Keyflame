@@ -41,6 +41,14 @@ export function parallelMarks(deg: number, ask: 'corresponding' | 'alternate' | 
 const flame = (x: number, y: number, r: number, fill = '#ff922b'): string =>
   `<path d="M${x} ${y - r * 1.4} C${x + r} ${y - r * 0.4} ${x + r} ${y + r} ${x} ${y + r} C${x - r} ${y + r} ${x - r} ${y - r * 0.4} ${x} ${y - r * 1.4} Z" fill="${fill}" stroke="#7a2e00" stroke-width="0.8"/><circle cx="${x}" cy="${y + r * 0.3}" r="${r * 0.4}" fill="#ffe066"/>`;
 
+/** A falling meteor: a lumpy rock with a flame tail streaming up and to the right (where it came from). */
+const meteorPip = (cx: number, cy: number): string =>
+  `<path d="M${cx + 9} ${cy + 7} Q${cx + 15} ${cy - 5} ${cx + 21} ${cy - 23} Q${cx + 5} ${cy - 15} ${cx - 7} ${cy - 9} Z" fill="#ff6b1a" opacity="0.9"/>` +
+  `<path d="M${cx + 6} ${cy + 3} Q${cx + 11} ${cy - 5} ${cx + 15} ${cy - 16} Q${cx + 5} ${cy - 11} ${cx - 2} ${cy - 6} Z" fill="#ffd43b"/>` +
+  `<path d="M${cx - 11} ${cy - 3} L${cx - 6} ${cy - 10} L${cx + 2} ${cy - 11} L${cx + 9} ${cy - 6} L${cx + 11} ${cy + 2} L${cx + 7} ${cy + 9} L${cx - 1} ${cy + 11} L${cx - 8} ${cy + 8} Z" fill="#8c6a4f" stroke="#3d2b1f" stroke-width="1.8" stroke-linejoin="round"/>` +
+  `<path d="M${cx - 8} ${cy - 2} L${cx - 4} ${cy - 7} L${cx + 2} ${cy - 8}" fill="none" stroke="#b08a68" stroke-width="1.6" stroke-linecap="round"/>` +
+  `<circle cx="${cx - 2}" cy="${cy + 2}" r="3" fill="#6b4f3a"/><circle cx="${cx + 5}" cy="${cy - 2}" r="2" fill="#6b4f3a"/>`;
+
 /** A small dragon head, drawn in the game's own shapes, that marks a point on a grid (its nose ring sits on the point). */
 const dragonMark = (x: number, y: number): string =>
   `<g transform="translate(${x} ${y})"><path d="M-9 -3 L-13 -15 L-4 -9 Z M9 -3 L13 -15 L4 -9 Z" fill="#ffd43b" stroke="#5c3b0a" stroke-width="1.2" stroke-linejoin="round"/><path d="M0 -12 C8 -12 11 -6 10 0 C9 6 5 10 0 10 C-5 10 -9 6 -10 0 C-11 -6 -8 -12 0 -12 Z" fill="#ff6b3d" stroke="#7a1f0a" stroke-width="1.4"/><circle cx="-4" cy="-3" r="2" fill="#fff"/><circle cx="4" cy="-3" r="2" fill="#fff"/><circle cx="-4" cy="-3" r="0.9" fill="#1a1a2e"/><circle cx="4" cy="-3" r="0.9" fill="#1a1a2e"/><circle cx="0" cy="0" r="2.2" fill="#fff3bf" stroke="#1a1a2e" stroke-width="1"/></g>`;
@@ -197,10 +205,10 @@ export function visualSvg(v: Visual, slot: VisualSlot | null = null): string {
       let out = '';
       for (let i = 0; i < v.count; i++) {
         const cx = 10 + i * cell + cell / 2;
-        out += `<path d="M${cx + 10} ${18} L${cx + 26} ${2}" stroke="#ff922b" stroke-width="6" stroke-linecap="round" opacity="0.7"/><circle cx="${cx}" cy="24" r="14" fill="#8c6a4f" stroke="#3d2b1f" stroke-width="2"/><circle cx="${cx - 4}" cy="20" r="3.5" fill="#6b4f3a"/><circle cx="${cx + 5}" cy="28" r="2.5" fill="#6b4f3a"/>`;
-        for (let k = 0; k < v.shots; k++) out += flame(cx - 12 + (k % 3) * 12, 52 + Math.floor(k / 3) * 14, 4.2);
+        out += meteorPip(cx, 27);
+        for (let k = 0; k < v.shots; k++) out += flame(cx - 12 + (k % 3) * 12, 54 + Math.floor(k / 3) * 14, 4.2);
       }
-      const h = 52 + Math.ceil(v.shots / 3) * 14;
+      const h = 54 + Math.ceil(v.shots / 3) * 14;
       return `<svg viewBox="0 0 ${20 + v.count * cell} ${h}" role="img" aria-label="${v.count} meteors, each with ${v.shots} shots under it">${out}</svg>`;
     }
     case 'nests': {

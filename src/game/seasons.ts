@@ -70,7 +70,7 @@ export function noteSeasonRace(p: Profile, s: SessionSummary, place: number, now
   return note(p, s, now, (log) => {
     log.races++;
     if (place === 1) log.wins++;
-    if (s.accuracy >= 0.98) log.clean++;
+    if (s.accuracy >= 0.95) log.clean++;
     if (s.accuracy >= 1) log.perfect++;
   });
 }

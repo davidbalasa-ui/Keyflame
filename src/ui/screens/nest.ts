@@ -247,7 +247,7 @@ export const nest = (root: HTMLElement): (() => void) => {
                 ),
               ),
             )
-          : h('p', { class: 'fine' }, egg && prog >= 0.75 ? 'No dragons yet. Your first egg is almost ready!' : 'No dragons yet. Type in lessons and races to warm your egg!'),
+          : h('p', { class: 'fine' }, egg && prog >= 1 ? 'No dragons yet. Your first egg is ready: tap it to open!' : egg && prog >= 0.75 ? 'No dragons yet. Your first egg is almost ready!' : 'No dragons yet. Type in lessons and races to warm your egg!'),
       ),
       h(
         'section',

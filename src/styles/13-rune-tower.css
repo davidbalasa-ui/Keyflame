@@ -352,3 +352,14 @@ body.reduced-motion .rc-stroke { animation: none; stroke-dashoffset: 0; }
 body.reduced-motion .rt-result.has-hero .lr-cards, body.reduced-motion .rt-result.has-hero .rt-nextpow, body.reduced-motion .rt-floor-lit .rt-win, body.reduced-motion .rt-result .power-hero .rt-hero-icon, body.reduced-motion .rt-card.right .slot { animation: none; }
 body.reduced-motion .rt-burst { display: none; }
 body.reduced-motion .rt-card-dragon.blast .pd-breath { animation: none; opacity: 1; transform: rotate(38deg) scaleX(1.5); }
+
+/* iPads: the doors' words were phone-sized. Bigger words, and a bigger tower when the screen is tall. */
+@media (min-width: 700px) and (min-height: 760px) {
+  .rt-side .level-tile { min-height: 58px; padding: 6px 10px 7px; }
+  .rt-side .level-in { grid-template-columns: 26px 1fr; column-gap: 8px; }
+  .rt-side .level-sample { font-size: 1.25rem; }
+  .rt-side .level-in strong { font-size: 0.95rem; }
+  .rt-side-head { font-size: 1.2rem; }
+  .rt-list-btn { min-height: 52px; font-size: 1.1rem; }
+}
+@media (min-width: 700px) and (min-height: 1000px) { .rt-tower-row { zoom: 1.25; } }

@@ -199,10 +199,17 @@ function perkChip(text: string): { chip: HTMLElement; full: HTMLElement; close: 
   return { chip, full, close };
 }
 
-/** Results buttons beyond the main three sit behind one "More" chip. */
+/**
+ * Results buttons beyond the main three. One or two show as they are (a "More" chip beside
+ * "+2 rewards" read as two of the same button); three sit behind one "More" chip.
+ */
 function moreChips(extras: Array<HTMLElement | null>): HTMLElement[] {
   const rest = extras.filter((e): e is HTMLElement => !!e);
   if (!rest.length) return [];
+  if (rest.length <= 2) {
+    rest.forEach((b) => b.classList.add('fin-chip'));
+    return rest;
+  }
   const more = button('More', () => {
     rest.forEach((b) => b.classList.add('fin-chip'));
     more.replaceWith(...rest);
@@ -618,7 +625,7 @@ function run(root: HTMLElement, course: Course, live?: LiveRace): () => void {
     }
     if (reward.warmthAdded && p.nest) {
       const ready = eggProgress(p) >= 1;
-      rewards.push({ art: eggSvg(p.nest.tribe, eggProgress(p), p.nest.seed), title: ready ? 'Ready to hatch!' : 'Egg warmth', value: reward.warmthAdded, note: ready ? 'Tap 🐣 Hatch! below' : `${keysToHatch(p)} more ${keysToHatch(p) === 1 ? 'key' : 'keys'} to hatch`, tone: 'warm', slot: 'egg' });
+      rewards.push({ art: eggSvg(p.nest.tribe, eggProgress(p), p.nest.seed), title: ready ? 'Ready to hatch!' : 'Egg warmth', value: reward.warmthAdded, note: ready ? 'Tap Hatch! below' : `${keysToHatch(p)} more ${keysToHatch(p) === 1 ? 'key' : 'keys'} to hatch`, tone: 'warm', slot: 'egg' });
     }
     for (const c of reward.seasonDone ?? []) rewards.push({ art: medalSvg('gold', '🌟'), title: 'Season challenge', value: `+${CHALLENGE_EMBERS}`, note: c.text, tone: 'gold', rank: 5 });
     for (const b of better) rewards.push({ art: improvementArt(b), title: improvementTitle(b), value: b.embers, note: 'bonus embers', tone: 'gold', rank: 4 });

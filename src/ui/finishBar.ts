@@ -2,7 +2,8 @@ import { eggProgress } from '../game/progress';
 import { go, profile } from './app';
 import { button, h, pct } from './dom';
 import { sfx } from './sound';
-import { hub } from './screens/hub';
+import { hub, icon } from './screens/hub';
+import { EGG_ICON, HATCH_ICON, HOME_ICON } from '../game/art/icons';
 import { hatchNow, nest } from './screens/nest';
 import { eggToBuy } from '../game/collection';
 
@@ -18,10 +19,10 @@ export function finishBar(primary: HTMLElement, extras: Array<HTMLElement | null
   const buyNow = eggToBuy(p);
   const nestNote = ready ? '' : p.nest ? pct(prog) : buyNow ? 'Get egg' : '';
   const glow = ready || buyNow || opts.nestGlow;
-  const home = button(h('span', { class: 'fin-in' }, h('span', { class: 'fin-icon', 'aria-hidden': 'true' }, '🏠'), h('span', {}, 'Home')), () => (sfx.click(), go(hub)), 'btn ghost fin-btn fin-home');
+  const home = button(h('span', { class: 'fin-in' }, h('span', { class: 'fin-icon', 'aria-hidden': 'true' }, icon(HOME_ICON)), h('span', {}, 'Home')), () => (sfx.click(), go(hub)), 'btn ghost fin-btn fin-home');
   const nestBtn = button(
     // A ready egg: the button says Hatch and cracks it open right away.
-    h('span', { class: 'fin-in' }, h('span', { class: 'fin-icon', 'aria-hidden': 'true' }, ready ? '🐣' : '🥚'), h('span', {}, ready ? 'Hatch!' : 'Nest'), nestNote ? h('small', { class: 'fin-note' }, nestNote) : null),
+    h('span', { class: 'fin-in' }, h('span', { class: 'fin-icon', 'aria-hidden': 'true' }, icon(ready ? HATCH_ICON : EGG_ICON)), h('span', {}, ready ? 'Hatch!' : 'Nest'), nestNote ? h('small', { class: 'fin-note' }, nestNote) : null),
     () => (sfx.click(), ready ? hatchNow() : go(nest)),
     `btn ${ready ? '' : 'ghost '}fin-btn fin-nest${glow ? ' glow-btn lit' : ''}${ready ? ' hatch-ready' : ''}`,
     { 'aria-label': ready ? 'Hatch your egg' : buyNow ? 'Nest: get an egg' : p.nest ? `Nest: egg ${pct(prog)} warm` : 'Nest' },
