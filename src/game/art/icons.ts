@@ -63,3 +63,44 @@ export const HOME_ICON = wrap(
     '<path d="M2.4 12.2 L12 3.4 L21.6 12.2" fill="#ff6b3d" stroke="#3a1d05" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' +
     '<rect x="10" y="14" width="4" height="6.4" rx="1" fill="#c98a4b" stroke="#3a1d05" stroke-width="1.2"/>',
 );
+
+/** A pencil: My test (the kid's own words). */
+export const PENCIL_ICON = wrap(
+  '<path d="M4.2 19.8 L5.4 14.6 L15.8 4.2 C16.8 3.2 18.4 3.2 19.4 4.2 L19.8 4.6 C20.8 5.6 20.8 7.2 19.8 8.2 L9.4 18.6Z" fill="#ffd43b" stroke="#3a1d05" stroke-width="1.6" stroke-linejoin="round"/>' +
+    '<path d="M15.8 4.2 L19.8 8.2 L18.2 9.8 L14.2 5.8Z" fill="#ff8787" stroke="#3a1d05" stroke-width="1.3" stroke-linejoin="round"/>' +
+    '<path d="M5.4 14.6 L9.4 18.6 L4.2 19.8Z" fill="#ffe8cc" stroke="#3a1d05" stroke-width="1.3" stroke-linejoin="round"/><path d="M4.6 18.2 L4.2 19.8 L5.8 19.4Z" fill="#3a1d05"/>',
+);
+
+/** A rolled scroll: tricky words. */
+export const SCROLL_ICON = wrap(
+  '<path d="M6 4 L17.4 4 C19 4 19.6 5.2 19.6 6.4 L19.6 17.6 C19.6 19 18.6 20 17.2 20 L6.6 20 C5 20 4.4 18.8 4.4 17.6 L4.4 6.2" fill="#fff3d6" stroke="#3a1d05" stroke-width="1.6" stroke-linejoin="round"/>' +
+    '<path d="M4.4 6.2 C4.4 4.8 5.2 4 6.2 4 C7.4 4 8 4.8 8 6 L8 7.6 L4.4 7.6Z" fill="#e8c98a" stroke="#3a1d05" stroke-width="1.4" stroke-linejoin="round"/>' +
+    '<path d="M10.4 9.6 L16.6 9.6 M10.4 12.6 L16.6 12.6 M10.4 15.6 L14.6 15.6" stroke="#ff922b" stroke-width="1.5" stroke-linecap="round"/>',
+);
+
+// Word challenge topics, one small drawing each (they used to be system emoji).
+const FOX = wrap(
+  '<path d="M3.4 3 L9 8.4 L15 8.4 L20.6 3 L20 12.4 C19.4 17.4 15.8 20.8 12 21.2 C8.2 20.8 4.6 17.4 4 12.4Z" fill="#ff922b" stroke="#3a1d05" stroke-width="1.6" stroke-linejoin="round"/>' +
+    '<path d="M4.4 13 C6 16 8.6 17 12 21.2 C15.4 17 18 16 19.6 13 C17 14.6 14.6 14.6 12 16.4 C9.4 14.6 7 14.6 4.4 13Z" fill="#fff3d6"/>' +
+    '<circle cx="9" cy="11.6" r="1.2" fill="#120c22"/><circle cx="15" cy="11.6" r="1.2" fill="#120c22"/><circle cx="12" cy="17.6" r="1.3" fill="#120c22"/>',
+);
+const PLANET = wrap(
+  '<circle cx="12" cy="12" r="6.6" fill="#b197fc" stroke="#2a2045" stroke-width="1.6"/>' +
+    '<path d="M7 10.4 C9.4 11.2 13 11 17 9.6" stroke="#845ef7" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+    '<path d="M5.4 14.4 C2 16.4 1.6 18.2 3.4 18.6 C6 19.2 12.6 16.8 17.6 13.6 C21.6 11 22.8 8.8 21 8.2 C20.2 7.9 19 8.1 18.4 8.4" stroke="#ffd43b" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
+);
+const FISH = wrap(
+  '<path d="M3 12 C6 6.4 13 5.4 17.4 10 L21.4 6.8 L20.6 12 L21.4 17.2 L17.4 14 C13 18.6 6 17.6 3 12Z" fill="#4dabf7" stroke="#0b2a4a" stroke-width="1.6" stroke-linejoin="round"/>' +
+    '<path d="M9.6 7.6 C11 9.8 11 14.2 9.6 16.4" stroke="#a5d8ff" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="6.8" cy="11" r="1.2" fill="#0b2a4a"/>',
+);
+const CLOUD = wrap(
+  '<circle cx="15.6" cy="8" r="4.4" fill="#ffd43b" stroke="#7a4a00" stroke-width="1.5"/>' +
+    '<path d="M6.4 20 C3.6 20 2.4 18 2.6 16.2 C2.8 14.2 4.6 13 6.6 13.2 C7.2 10.6 9.4 9.2 11.8 9.6 C14.2 10 15.6 12 15.6 13.8 C18 13.6 20.2 15 20.2 17.2 C20.2 19 18.8 20 17 20Z" fill="#f1f3f5" stroke="#343a40" stroke-width="1.6" stroke-linejoin="round"/>',
+);
+const FLOWER = wrap(
+  '<path d="M12 14 L12 22" stroke="#2f9e44" stroke-width="2" stroke-linecap="round"/><path d="M12 19 C9.6 17 7.6 17.4 6.6 18.6 C8.6 19.8 10.4 19.8 12 19Z" fill="#51cf66" stroke="#1b5e20" stroke-width="1"/>' +
+    '<g fill="#ffd43b" stroke="#7a4a00" stroke-width="1.2"><ellipse cx="12" cy="4.6" rx="2.2" ry="3"/><ellipse cx="12" cy="13.4" rx="2.2" ry="3"/><ellipse cx="7.6" cy="9" rx="3" ry="2.2"/><ellipse cx="16.4" cy="9" rx="3" ry="2.2"/></g>' +
+    '<circle cx="12" cy="9" r="3" fill="#8a4b1c" stroke="#3a1d05" stroke-width="1.3"/>',
+);
+export const PACK_ICONS: Record<string, string> = { animals: FOX, space: PLANET, ocean: FISH, weather: CLOUD, garden: FLOWER, dragons: DRAGON_ICON };
